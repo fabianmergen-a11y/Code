@@ -56,6 +56,7 @@
       ${canLv && !opts.noUp ? '<span class="up">+</span>' : ''}
       <span class="nm">${esc(h.name)}</span>
       ${FR.nationBadge(h.nation)}
+      ${freshHeroes.has(id) && !opts.noTeam ? '<span class="newtag">Neu</span>' : ''}
       <span class="st">${owned ? FR.icon('stern').repeat(stars) : '<span class="small muted">Nicht gefunden</span>'}</span>
     </button>`;
   }
@@ -78,15 +79,39 @@
       <button class="iconbtn" data-act="settings" aria-label="Einstellungen">${FR.icon('zahnrad')}</button>`;
   }
   const TABS = [['kampf', 'Kampf', 'kampf'], ['team', 'Team', 'team'], ['festung', 'Festung', 'festung'], ['truhen', 'Truhen', 'truhe'], ['buendnis', 'Bündnis', 'buendnis'], ['arena', 'Arena', 'arena']];
+  // Gesehen-Liste: Hinweise in der Leiste nur für wirklich Neues
+  const buildSum = () => Object.values(S.buildings).reduce((a, b) => a + b.lvl, 0);
+  const starReady = () => Object.keys(S.heroes).filter((id) => S.heroes[id].stars < 5 && S.heroes[id].shards >= FR.starCost(S, id));
+  let freshHeroes = new Set(); // im Team-Bereich als „Neu“ markiert, bis man ihn verlässt
+  function seenInit() {
+    if (S.seen) return;
+    S.seen = { heroes: Object.keys(S.heroes), stars: starReady(), built: buildSum(), tabs: ['kampf', 'team', 'truhen'].concat(FR.UNLOCKS.filter((u) => FR.isUnlocked(S, u.id)).map((u) => u.id)), day: {} };
+  }
+  function markSeen(t) {
+    const sn = S.seen;
+    if (t === 'team') {
+      Object.keys(S.heroes).filter((id) => !sn.heroes.includes(id)).forEach((id) => freshHeroes.add(id));
+      sn.heroes = Object.keys(S.heroes);
+      sn.stars = starReady();
+    } else freshHeroes = new Set();
+    if (t === 'festung') sn.built = buildSum();
+    if (!sn.tabs.includes(t)) sn.tabs.push(t);
+    sn.day[t] = S.day;
+  }
   function navBadge(t) {
-    if (t === 'team') return Object.keys(S.heroes).some((id) => S.team.includes(id) && FR.canLevel(S, id)) || Object.keys(S.heroes).some((id) => S.heroes[id].shards >= FR.starCost(S, id) && S.heroes[id].stars < 5) ? '!' : '';
-    if (t === 'festung') return FR.busyBuilders(S) < S.builders && Object.keys(S.buildings).some((b) => FR.canUpgrade(S, b)) ? '!' : '';
+    const sn = S.seen;
+    if (!sn.tabs.includes(t)) return '!';
+    if (t === 'team') return Object.keys(S.heroes).some((id) => !sn.heroes.includes(id)) || starReady().some((id) => !sn.stars.includes(id)) ? '!' : '';
+    if (t === 'festung') return buildSum() > sn.built ? '!' : '';
     if (t === 'truhen') return S.chests.kampf + (FR.freeChestReady(S) ? 1 : 0) || '';
-    if (t === 'buendnis') return !S.alliance ? '!' : (S.alliance.attempts || '') ;
+    if (sn.day[t] === S.day) return '';
+    if (t === 'buendnis') return S.alliance ? (S.alliance.attempts || '') : '';
     if (t === 'arena') return S.arena.tickets || '';
     return '';
   }
   function renderNav() {
+    seenInit();
+    markSeen(tab);
     const list = TABS.filter(([id]) => FR.isUnlocked(S, id));
     const nu = FR.UNLOCKS.find((u) => !FR.isUnlocked(S, u.id));
     let html = list.map(([id, label, ic]) => {

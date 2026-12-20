@@ -467,3 +467,5 @@ img.chest-art,img.bld{object-fit:contain;display:block}
 .slot .hcard .nbadge{width:18px;height:20px;right:3px;bottom:3px}
 .slot .hcard .nm{padding-right:22px}
 .hcard .nbadge{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--nc) 70%,transparent)) drop-shadow(0 1px 2px #000)}
+.hcard .newtag{position:absolute;z-index:3;top:30px;left:5px;padding:1px 6px;border-radius:6px;background:linear-gradient(#ff8a7a,#d9483b);color:#fff;font-size:10px;font-weight:900;box-shadow:0 0 8px rgba(255,90,70,.7);animation:pulse 1.4s ease-in-out infinite}
+.hcard .up+.newtag,.hcard .newtag{top:auto;bottom:36px}

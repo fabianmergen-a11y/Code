@@ -32,11 +32,13 @@ Am Anfang gibt es nur **Kampf, Team und Truhen**. Weitere Bereiche kommen mit de
 
 | Bereich | Freigeschaltet nach |
 |---|---|
-| Festung | Stufe 8 |
-| Arena | Stufe 15 |
-| Bündnis | Stufe 25 |
+| Festung | Stufe 20 (etwa nach 10 Minuten) |
+| Arena | Stufe 50 (etwa am ersten Tag) |
+| Bündnis | Stufe 80 (etwa nach zwei Wochen) |
 
 Im Menü ist immer nur der nächste gesperrte Bereich mit Schloss zu sehen. Nach dem Sieg, der etwas freischaltet, zeigt das Ergebnis den neuen Bereich mit direktem Sprung dorthin. Aufgaben für gesperrte Bereiche sind ausgeblendet.
+
+Hinweise in der unteren Leiste erscheinen nur für Neues: Team bei neuen Helden oder einem neu möglichen Stern (neue Helden tragen ein „Neu“-Schild), Festung bei fertigem Ausbau, Truhen bei ungeöffneten Truhen, Arena und Bündnis einmal pro Tag bei neuen Tickets bzw. Angriffen und jeder Bereich direkt nach der Freischaltung. Was gesehen wurde, steht in `S.seen`.
 
 ## Kampfbühne
 

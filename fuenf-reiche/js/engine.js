@@ -127,9 +127,9 @@
 
   // Freischaltungen: neue Bereiche erst nach geschafften Stufen, damit der Einstieg übersichtlich bleibt
   FR.UNLOCKS = [
-    { id: 'festung', stage: 8, name: 'Festung', text: 'Baue Goldmine, Kaserne und Schmiede aus. Die Kaserne hebt die Heldenstufen-Grenze an.' },
-    { id: 'arena', stage: 15, name: 'Arena', text: 'Kämpfe täglich gegen Teams anderer Spieler und steige in der Rangliste auf.' },
-    { id: 'buendnis', stage: 25, name: 'Bündnis', text: 'Schließe dich einem Bündnis an: Wochenboss, Bauhilfe und +10 % Gold.' },
+    { id: 'festung', stage: 20, name: 'Festung', text: 'Baue Goldmine, Kaserne und Schmiede aus. Die Kaserne hebt die Heldenstufen-Grenze an.' },
+    { id: 'arena', stage: 50, name: 'Arena', text: 'Kämpfe täglich gegen Teams anderer Spieler und steige in der Rangliste auf.' },
+    { id: 'buendnis', stage: 80, name: 'Bündnis', text: 'Schließe dich einem Bündnis an: Wochenboss, Bauhilfe und +10 % Gold.' },
   ];
   FR.activeQuests = (S) => FR.QUESTS.filter((q) => !q.needs || FR.isUnlocked(S, q.needs));
   FR.isUnlocked = (S, id) => { const u = FR.UNLOCKS.find((x) => x.id === id); return !u || S.stage - 1 >= u.stage; };
