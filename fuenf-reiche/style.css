@@ -147,14 +147,14 @@ img{max-width:100%}
 .slot .hcard .nm{bottom:4px;font-size:11px}
 .slot .hcard .tag{height:18px;font-size:10px}
 .syn{display:grid;gap:6px;margin-top:12px}
-.synrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--nc) 22%,transparent),rgba(0,0,0,.25) 60%);border:1px solid color-mix(in srgb,var(--nc) 40%,transparent)}
+.synrow{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:linear-gradient(90deg,color-mix(in srgb,var(--nc) 22%,transparent),rgba(0,0,0,.25) 60%);border:1px solid color-mix(in srgb,var(--nc) 40%,transparent)}
 .synrow>b{font-family:"Cinzel",serif;font-size:18px;color:var(--gold-hi)}
 .synrow.off{opacity:.5}
 .pips{display:flex;gap:4px;margin-top:3px}
 .pips span{font-size:12px;font-weight:900;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.08);color:var(--soft)}
 .pips span.on{background:var(--nc);color:#111}
 .filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
-.filters button{flex:none;padding:6px 14px;border-radius:999px;background:rgba(20,14,22,.9);border:1px solid var(--rim);font-weight:800;font-size:14px;min-height:36px}
+.filters button{flex:none;display:inline-flex;align-items:center;gap:5px;padding:6px 14px;border-radius:999px;background:rgba(20,14,22,.9);border:1px solid var(--rim);font-weight:800;font-size:14px;min-height:36px}
 .filters button[aria-pressed=true]{background:linear-gradient(#fff0b8,#f1c75b 50%,#c48a26);color:#3a2300}
 
 /* Festung */
@@ -457,3 +457,13 @@ img.chest-art,img.bld{object-fit:contain;display:block}
 .motes i{position:absolute;bottom:-10px;width:5px;height:5px;border-radius:50%;background:radial-gradient(circle,#fff6d0,#f1c75b 40%,transparent 70%);opacity:0;transform:scale(var(--z));animation:mote var(--t) linear infinite}
 @keyframes mote{0%{transform:translate(0,0) scale(var(--z));opacity:0}10%{opacity:.8}90%{opacity:.6}100%{transform:translate(var(--x),-105vh) scale(var(--z));opacity:0}}
 @media (prefers-reduced-motion:reduce){.motes,#title .t-art,.ci-lines,.rays{animation:none!important}}
+
+/* Reichs-Abzeichen */
+.nbadge{display:inline-block;width:24px;height:26px;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+.nbadge svg{display:block;width:100%;height:100%}
+.nbadge.sm{width:20px;height:22px}
+.hcard .nbadge{position:absolute;z-index:2;right:4px;bottom:4px}
+.hcard .nm{padding-right:30px}
+.slot .hcard .nbadge{width:18px;height:20px;right:3px;bottom:3px}
+.slot .hcard .nm{padding-right:22px}
+.hcard .nbadge{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--nc) 70%,transparent)) drop-shadow(0 1px 2px #000)}

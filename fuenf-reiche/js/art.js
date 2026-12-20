@@ -192,4 +192,18 @@
     const cls = 'sprite art' + (opts.enemy ? ' foe' : '') + (opts.mono ? ' mono' : '') + (h.tier === 'E' ? ' elite' : '');
     return `<span class="${cls}" style="--nc:${FR.NATIONS[h.nation].color}">${svgFigure(heroId, opts)}<img src="art/heroes/${heroId}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
   };
+
+  // Reichs-Abzeichen: Wappenschild in der Reichsfarbe mit Element-Symbol
+  const NATION_SYMBOL = {
+    eisen: '<path d="M12 5.5l4.5 1.6v3.6c0 3-1.9 5.2-4.5 6.3-2.6-1.1-4.5-3.3-4.5-6.3V7.1z" fill="#fff"/><path d="M12 7.3v8.2M9.2 10.3h5.6" stroke="#3c4a5a" stroke-width="1.5"/>',
+    glut: '<path d="M12 4.8c.6 2.6 3.9 4 3.9 7.6a3.9 3.9 0 0 1-7.8 0c0-1.7.9-2.7 1.8-3.5 0 1.3.6 2.1 1.4 2.4-.5-2.3.2-4.6.7-6.5z" fill="#fff"/>',
+    nebel: '<path d="M16.8 5.6C10 5.4 6.6 9.4 7.3 15.6c5.6.4 9.8-2.9 9.5-10z" fill="#fff"/><path d="M8.4 15.4l6-6.5" stroke="#1f5a2e" stroke-width="1.1"/>',
+    frost: '<g stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"><path d="M12 4.6v11.8M6.9 7.5l10.2 5.9M6.9 13.4l10.2-5.9"/><path d="M10.4 5.6 12 7l1.6-1.4M10.4 15.4 12 14l1.6 1.4"/></g>',
+    sturm: '<path d="M13.6 4.4 8.4 11.6h3.2l-1.4 6 5.4-7.6h-3.3z" fill="#fff"/>',
+  };
+  FR.nationBadge = function (nation, cls = '') {
+    const n = FR.NATIONS[nation];
+    if (!n) return '';
+    return `<span class="nbadge ${cls}" title="${n.name}" style="--nc:${n.color};--nd:${n.dark}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 21.5 5v7.2c0 5.4-4 9.2-9.5 10.8C6.5 21.4 2.5 17.6 2.5 12.2V5z" fill="var(--nd)" stroke="var(--nc)" stroke-width="1.6"/>${NATION_SYMBOL[nation] || ''}</svg></span>`;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

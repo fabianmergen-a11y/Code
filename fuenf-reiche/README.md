@@ -61,18 +61,28 @@ Bei 2× und 4× wird die Partikelmenge reduziert, bei 4× entfallen Einblendung 
 
 `js/audio.js` erzeugt alle Klänge im Browser (Web Audio, keine Dateien): Hiebe, Pfeile, Zauber, Heilung, eine eigene Sieges-Fanfare und Truhen-Klänge. Ton lässt sich im Kampf und in den Einstellungen abschalten. Beim Start erscheint ein Titelbildschirm mit den fünf Kristallen; Truhen werden als Beschwörung mit Lichtsäule in der Farbe der gezogenen Stufe geöffnet. Nach dem Kampf zeigt der Siegerbildschirm den besten Kämpfer und den Schaden jedes Helden.
 
+## Heldenstufen
+
+Der Stufenfaktor multipliziert Leben und Angriff eines Helden (vor Level, Sternen und Schmiede):
+
+| C | B | A | S | SS | SS+ | Elite SS+ |
+|---|---|---|---|---|---|---|
+| 1,0 | 1,45 | 2,1 | 3,4 | 6,8 (2× S) | 10,2 (3× S) | 17 (5× S) |
+
+Jede Heldenkarte trägt das Wappen ihres Reichs (Eisenmark Schild, Glutwüste Flamme, Nebelwald Blatt, Frostklan Schneeflocke, Sturmküste Blitz).
+
 ## Fortschritt (Balance-Simulation)
 
 `node sim/balance.js` spielt einen Gratis-Spieler und einen Zahler (Starterpaket + 1000 Reddit-Gold pro Woche) über 90 Tage. Beide sammeln regelmäßig ein, verbessern ihre Helden, bauen aus und kämpfen.
 
 | Zeitpunkt | Gratis | Zahler |
 |---|---|---|
-| 15 Min | Stufe ~32 | ~39 |
-| 1 Std | ~39 | ~48 |
-| Tag 1 | ~48 | ~49 |
-| Tag 7 | ~67 | ~69–74 |
-| Tag 30 | ~86 | ~89–95 |
-| Tag 90 | ~106 | ~123 |
+| 15 Min | Stufe ~33 | ~45 |
+| 1 Std | ~43 | ~59 |
+| Tag 1 | ~49 | ~59 |
+| Tag 7 | ~69 | ~79 |
+| Tag 30 | ~89 | ~99 |
+| Tag 90 | ~108 | ~128 |
 
 Am Anfang geht es sehr schnell, danach immer langsamer, aber man kommt nie ganz zum Stehen. Wer zahlt, erreicht dieselben Stufen etwa doppelt so schnell. Alle Stellschrauben stehen zentral in `FR.BAL` in `js/engine.js`.
 

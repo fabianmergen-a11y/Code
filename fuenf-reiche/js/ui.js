@@ -55,6 +55,7 @@
       ${owned ? `<span class="lv">Lv ${o.lvl}</span>` : ''}
       ${canLv && !opts.noUp ? '<span class="up">+</span>' : ''}
       <span class="nm">${esc(h.name)}</span>
+      ${FR.nationBadge(h.nation)}
       <span class="st">${owned ? FR.icon('stern').repeat(stars) : '<span class="small muted">Nicht gefunden</span>'}</span>
     </button>`;
   }
@@ -164,13 +165,13 @@
       const pips = [2, 3, 4, 5].map((x) => `<span class="${act && x <= act ? 'on' : ''}">${x}</span>`).join('');
       const b = act ? nat.tiers[act] : null;
       const btxt = b ? Object.entries(b).map(([k, v]) => '+' + Math.round(v * 100) + ' % ' + ({ hp: 'Leben', atk: 'Angriff', spd: 'Tempo', crit: 'Krit', dodge: 'Ausweichen', ls: 'Lebensraub', dr: 'Rüstung' }[k])).join(', ') : nat.bonusText;
-      return `<div class="synrow${act ? '' : ' off'}" style="--nc:${nat.color}"><b>${c}×</b><div><b>${nat.name}</b> <span class="small muted">${esc(btxt)}</span><div class="pips">${pips}</div>${act === 5 ? `<p class="small" style="margin-top:4px">${esc(nat.special)}</p>` : ''}</div></div>`;
+      return `<div class="synrow${act ? '' : ' off'}" style="--nc:${nat.color}">${FR.nationBadge(n, 'sm')}<b>${c}×</b><div><b>${nat.name}</b> <span class="small muted">${esc(btxt)}</span><div class="pips">${pips}</div>${act === 5 ? `<p class="small" style="margin-top:4px">${esc(nat.special)}</p>` : ''}</div></div>`;
     }).join('');
     const owned = Object.keys(S.heroes);
     let list = FR.HEROES.map((h) => h.id);
     if (rosterFilter !== 'alle') list = list.filter((id) => FR.HERO[id].nation === rosterFilter);
     list.sort((a, b) => (!!S.heroes[b] - !!S.heroes[a]) || FR.tierIdx(FR.HERO[b].tier) - FR.tierIdx(FR.HERO[a].tier) || ((S.heroes[b] || {}).lvl || 0) - ((S.heroes[a] || {}).lvl || 0));
-    const filters = [['alle', 'Alle']].concat(FR.NATION_IDS.map((n) => [n, FR.NATIONS[n].name])).map(([k, l]) => `<button data-act="filter" data-f="${k}" aria-pressed="${rosterFilter === k}">${l}</button>`).join('');
+    const filters = [['alle', 'Alle']].concat(FR.NATION_IDS.map((n) => [n, FR.NATIONS[n].name])).map(([k, l]) => `<button data-act="filter" data-f="${k}" aria-pressed="${rosterFilter === k}">${k === 'alle' ? '' : FR.nationBadge(k, 'sm')}${l}</button>`).join('');
     return `
     <section class="card sec">
       <div class="h-row"><h2>Dein Team</h2><span class="pw">${fmt(FR.teamPower(S))}</span></div>

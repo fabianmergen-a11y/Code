@@ -5,12 +5,12 @@
   // Stufen von schwach nach stark. "E" ist die Elite SS+ (genau eine pro Reich).
   FR.TIERS = [
     { id: 'C',   name: 'C',         mult: 1.00, color: '#8d939c', cost: 1.0 },
-    { id: 'B',   name: 'B',         mult: 1.30, color: '#4fae5a', cost: 1.2 },
-    { id: 'A',   name: 'A',         mult: 1.70, color: '#3d8fe0', cost: 1.45 },
-    { id: 'S',   name: 'S',         mult: 2.25, color: '#9b5de5', cost: 1.75 },
-    { id: 'SS',  name: 'SS',        mult: 3.00, color: '#f0a020', cost: 2.1 },
-    { id: 'SS+', name: 'SS+',       mult: 4.00, color: '#e8453c', cost: 2.5 },
-    { id: 'E',   name: 'Elite SS+', mult: 5.40, color: '#ffd23f', cost: 3.0 },
+    { id: 'B',   name: 'B',         mult: 1.45, color: '#4fae5a', cost: 1.2 },
+    { id: 'A',   name: 'A',         mult: 2.10, color: '#3d8fe0', cost: 1.45 },
+    { id: 'S',   name: 'S',         mult: 3.40, color: '#9b5de5', cost: 1.75 },
+    { id: 'SS',  name: 'SS',        mult: 6.80, color: '#f0a020', cost: 2.1 },
+    { id: 'SS+', name: 'SS+',       mult: 10.2, color: '#e8453c', cost: 2.5 },
+    { id: 'E',   name: 'Elite SS+', mult: 17.0, color: '#ffd23f', cost: 3.0 },
   ];
   FR.tierIdx = (id) => FR.TIERS.findIndex((t) => t.id === id);
   FR.tier = (id) => FR.TIERS[FR.tierIdx(id)];
