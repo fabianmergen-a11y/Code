@@ -1,0 +1,568 @@
+// Fünf Reiche – Spiellogik und Wirtschaft (ohne Anzeige; läuft auch in Node für die Balance-Simulation)
+(function (G) {
+  const FR = (G.FR = G.FR || {});
+
+  // ---------- Balance-Werte (zentral, damit sie leicht angepasst werden können) ----------
+  FR.BAL = {
+    lvlStat: 1.075,      // Werte pro Heldenstufe
+    lvlCost: 1.13,       // Goldkosten pro Heldenstufe
+    lvlCostBase: 25,
+    starStat: 0.2,       // +20 % pro Stern
+    forgeStat: 0.05,     // +5 % pro Schmiede-Stufe
+    capBase: 10, capPer: 5,
+    enemyBase: 0.5, enemyGrowEarly: 1.08, earlyStages: 20, enemyGrow: 1.11, enemyGrowLate: 1.0, // Gegnerstärke pro Kampagnenstufe
+    stageGoldBase: 70, stageGoldGrow: 1.12,
+    mineBase: 120, mineGrow: 1.27, mineStage: 0.05,
+    buildTimeBase: 5, buildTimeGrow: 1.95, buildTimeMax: 48 * 3600,
+    freeSpeedup: 30,     // Sekunden: kürzere Restzeit ist gratis
+    freeChestEvery: 6 * 3600,
+    bossAttempts: 3, arenaTickets: 5,
+  };
+
+  // ---------- Zeit ----------
+  FR.clock = () => Date.now();
+  FR.now = (S) => FR.clock() + ((S && S.timeOffset) || 0);
+  FR.dayId = (t) => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  FR.weekId = (t) => Math.floor((t - Date.UTC(2024, 0, 1)) / 604800000); // Wochen ab Montag, 1.1.2024
+  FR.weekEnd = (t) => Date.UTC(2024, 0, 1) + (FR.weekId(t) + 1) * 604800000;
+
+  // ---------- Spielstand ----------
+  FR.newState = function () {
+    const t = FR.clock();
+    return {
+      v: 1, created: t, lastTick: t, timeOffset: 0,
+      gold: 150, kronen: 50,
+      heroes: { wendel: { lvl: 1, stars: 1, shards: 0 }, fenn: { lvl: 1, stars: 1, shards: 0 }, amir: { lvl: 1, stars: 1, shards: 0 } },
+      team: ['wendel', null, 'fenn', 'amir', null],
+      stage: 1,
+      buildings: { mine: { lvl: 1, until: 0, start: 0 }, kaserne: { lvl: 1, until: 0, start: 0 }, schmiede: { lvl: 1, until: 0, start: 0 }, schatz: { lvl: 1, until: 0, start: 0 } },
+      builders: 1,
+      mineStored: 0,
+      chests: { kampf: 1 },
+      freeChestAt: t,
+      day: null, quests: {}, questClaimed: {}, questBonus: false,
+      login: { last: null, streak: 0, claimed: false },
+      alliance: null, // {id, week, myDmg, attempts, claimed:[], bossHp, joinedAt, donated}
+      helps: [],
+      arena: { rating: 1000, tickets: 5, wins: 0 },
+      bought: { starter: false },
+      spentReal: 0, // simuliertes Reddit-Gold
+      log: [],
+    };
+  };
+
+  // ---------- Helden-Werte ----------
+  FR.levelCap = (S) => FR.BAL.capBase + FR.BAL.capPer * (S.buildings.kaserne.lvl - 1);
+
+  FR.baseStats = function (heroId, lvl, stars, forgeLvl) {
+    const h = FR.HERO[heroId], r = FR.ROLES[h.role], t = FR.tier(h.tier);
+    const m = t.mult * Math.pow(FR.BAL.lvlStat, lvl - 1) * (1 + FR.BAL.starStat * (stars - 1)) * (1 + FR.BAL.forgeStat * (forgeLvl - 1));
+    return { maxHp: r.hp * m, atk: r.atk * m, spd: r.spd, crit: r.crit, dodge: r.dodge, ls: 0, dr: r.dr };
+  };
+
+  FR.synergy = function (teamIds) {
+    const counts = {};
+    teamIds.filter(Boolean).forEach((id) => { const n = FR.HERO[id].nation; counts[n] = (counts[n] || 0) + 1; });
+    const active = {}, specials = {};
+    for (const n in counts) {
+      const th = [5, 4, 3, 2].find((x) => counts[n] >= x);
+      if (th) active[n] = th;
+      if (th === 5) specials[{ eisen: 'bollwerk', glut: 'inferno', nebel: 'schatten', frost: 'raserei', sturm: 'breitseite' }[n]] = true;
+    }
+    return { counts, active, specials };
+  };
+
+  FR.applyBonus = function (st, bonus) {
+    if (!bonus) return st;
+    return {
+      ...st,
+      maxHp: st.maxHp * (1 + (bonus.hp || 0)),
+      atk: st.atk * (1 + (bonus.atk || 0)),
+      spd: st.spd * (1 + (bonus.spd || 0)),
+      crit: st.crit + (bonus.crit || 0),
+      dodge: st.dodge + (bonus.dodge || 0),
+      ls: st.ls + (bonus.ls || 0),
+      dr: st.dr + (bonus.dr || 0),
+    };
+  };
+
+  FR.heroStats = function (S, id, teamIds) {
+    const o = S.heroes[id];
+    let st = FR.baseStats(id, o.lvl, o.stars, S.buildings.schmiede.lvl);
+    if (teamIds) {
+      const syn = FR.synergy(teamIds), n = FR.HERO[id].nation;
+      if (syn.active[n]) st = FR.applyBonus(st, FR.NATIONS[n].tiers[syn.active[n]]);
+    }
+    return st;
+  };
+
+  // Kampfkraft: Wurzel aus Haltbarkeit × Schaden pro Sekunde, damit Zahlen ungefähr linear mit der Stärke wachsen
+  FR.unitPower = (st) => Math.round(2 * Math.sqrt(st.maxHp / (1 - Math.min(0.5, st.dodge)) / (1 - Math.min(0.6, st.dr)) * st.atk * st.spd * (1 + st.crit * 0.5) * (1 + st.ls)));
+
+  FR.buildSide = function (S, teamIds) {
+    const ids = teamIds.filter(Boolean);
+    const syn = FR.synergy(teamIds);
+    // Reihenfolge der Plätze bleibt; Ziel-Logik nimmt zuerst Frontrollen
+    const units = ids.map((id) => {
+      const h = FR.HERO[id];
+      return { ...FR.heroStats(S, id, teamIds), heroId: id, name: h.name, role: h.role, nation: h.nation, tier: h.tier };
+    });
+    return { units, specials: syn.specials };
+  };
+
+  FR.teamPower = function (S, teamIds) {
+    teamIds = teamIds || S.team;
+    return FR.buildSide(S, teamIds).units.reduce((a, u) => a + FR.unitPower(u), 0);
+  };
+
+  // ---------- Kampagne ----------
+  // Gegnerstärke: die ersten Stufen wachsen langsam (schneller Einstieg), danach steiler, ganz spät noch etwas mehr
+  FR.enemyFactor = (n) => {
+    const early = Math.min(n - 1, FR.BAL.earlyStages);
+    const late = Math.max(0, n - 1 - FR.BAL.earlyStages);
+    return FR.BAL.enemyBase * Math.pow(FR.BAL.enemyGrowEarly, early) * Math.pow(FR.BAL.enemyGrow, late) * Math.pow(FR.BAL.enemyGrowLate, late * late / 2);
+  };
+  FR.enemyCount = (n) => Math.min(5, 1 + Math.floor((n + 1) / 2));
+  FR.isBossStage = (n) => n % 10 === 0;
+  FR.chapterName = (n) => ['Grenzland', 'Ascheebene', 'Nebelpfad', 'Frostgrat', 'Sturmbucht'][Math.floor((n - 1) / 10) % 5];
+
+  // Anführer-Stufen (jede 10.): Eigenschaft mit Konter, damit man umdenken muss
+  FR.TRAITS = [
+    { id: 'gepanzert', name: 'Gepanzert', text: 'Alle Gegner haben +55 % Rüstung.', counter: 'Krieger und Magier durchschlagen den größten Teil der Rüstung.', roles: ['krieger', 'magier'] },
+    { id: 'flink', name: 'Flink', text: 'Alle Gegner weichen 50 % der Angriffe zusätzlich aus.', counter: 'Schützen treffen flinke Gegner viel leichter.', roles: ['schuetze'] },
+    { id: 'dornen', name: 'Dornen', text: 'Nahkämpfer (Tanks, Krieger) erleiden 60 % ihres Schadens selbst.', counter: 'Fernkämpfer sind geschützt: Schützen und Magier nach vorne bringen.', roles: ['schuetze', 'magier'] },
+    { id: 'regeneration', name: 'Regeneration', text: 'Alle Gegner heilen sich um 8 % pro Sekunde.', counter: 'Kritische Treffer stoppen die Heilung: Nebelwald-Bonus und Schützen.', roles: ['schuetze'], nation: 'nebel' },
+  ];
+  FR.stageTrait = (n) => (FR.isBossStage(n) ? FR.TRAITS[(n / 10 - 1) % FR.TRAITS.length] : null);
+
+  FR.stageEnemies = function (n) {
+    const rand = FR.rng(n * 7919 + 13);
+    const count = FR.enemyCount(n);
+    const f = FR.enemyFactor(n);
+    const tierShown = FR.TIERS[Math.min(5, Math.floor((n - 1) / 15))].id;
+    // Kapitel bevorzugen eine Nation, damit Gegner auch Boni haben
+    const homeNation = FR.NATION_IDS[Math.floor((n - 1) / 10) % 5];
+    const pool = FR.HEROES.filter((h) => h.tier !== 'E');
+    const roles = ['tank', 'krieger', 'schuetze', 'magier', 'heiler'];
+    const units = [];
+    for (let i = 0; i < count; i++) {
+      const role = i === 0 ? (rand() < 0.5 ? 'tank' : 'krieger') : roles[Math.floor(rand() * roles.length)];
+      const nation = rand() < 0.6 ? homeNation : FR.NATION_IDS[Math.floor(rand() * 5)];
+      const cand = pool.filter((h) => h.role === role && h.nation === nation);
+      const h = cand.length ? cand[Math.floor(rand() * cand.length)] : pool[Math.floor(rand() * pool.length)];
+      const r = FR.ROLES[h.role];
+      const boss = FR.isBossStage(n) && i === 0;
+      units.push({
+        heroId: h.id, name: boss ? h.name + ' (Anführer)' : h.name, role: h.role, nation: h.nation, tier: boss ? FR.TIERS[Math.min(6, FR.tierIdx(tierShown) + 1)].id : tierShown,
+        maxHp: r.hp * f * (boss ? 1.6 : 1), atk: r.atk * f * (boss ? 1.12 : 1), spd: r.spd, crit: r.crit, dodge: r.dodge, ls: 0, dr: r.dr,
+      });
+    }
+    const tr = FR.stageTrait(n);
+    if (tr) units.forEach((u) => {
+      if (tr.id === 'gepanzert') u.dr += 0.55;
+      if (tr.id === 'flink') u.dodge += 0.5;
+      if (tr.id === 'dornen') u.thorns = 0.6;
+      if (tr.id === 'regeneration') u.regen = 0.08;
+    });
+    return { units, specials: {}, trait: tr };
+  };
+
+  FR.stageReward = function (n) {
+    const r = { gold: Math.round(FR.BAL.stageGoldBase * Math.pow(FR.BAL.stageGoldGrow, n - 1)), kronen: 0, chests: 0 };
+    if (n % 3 === 0) r.chests = 1;
+    if (n % 5 === 0) r.kronen += 10;
+    if (FR.isBossStage(n)) { r.kronen += 20; r.chests += 1; }
+    return r;
+  };
+
+  FR.fightStage = function (S, seed) {
+    const b = new FR.Battle(FR.buildSide(S, S.team), FR.stageEnemies(S.stage), { seed: seed || (S.stage * 31 + FR.now(S)) });
+    return b;
+  };
+
+  FR.resolveStage = function (S, battle) {
+    const res = { win: battle.winner === 0, stage: S.stage };
+    if (res.win) {
+      const r = FR.stageReward(S.stage);
+      S.gold += r.gold; S.kronen += r.kronen; S.chests.kampf += r.chests;
+      res.reward = r;
+      S.stage++;
+      FR.quest(S, 'win');
+    }
+    return res;
+  };
+
+  // ---------- Ratschläge nach einer Niederlage ----------
+  FR.advice = function (S) {
+    const tips = [];
+    const team = S.team.filter(Boolean);
+    const tr = FR.stageTrait(S.stage);
+    if (tr) {
+      const fits = (id) => tr.roles.includes(FR.HERO[id].role) || FR.HERO[id].nation === tr.nation;
+      const have = Object.keys(S.heroes).filter(fits).length;
+      const inT = team.filter(fits).length;
+      tips.push('Anführer „' + tr.name + '“: ' + tr.counter + (have > inT ? ' Du hast ' + have + ' passende Helden, im Team sind ' + inT + '.' : ''));
+    }
+    for (const n of FR.NATION_IDS) {
+      const own = Object.keys(S.heroes).filter((id) => FR.HERO[id].nation === n).length;
+      const inT = team.filter((id) => FR.HERO[id].nation === n).length;
+      if (own >= 3 && inT < 3 && own > inT) { tips.push('Du hast ' + own + ' Helden aus ' + FR.NATIONS[n].name + ', im Team sind ' + inT + '. Ab 3 gibt es einen starken Bonus (' + FR.NATIONS[n].bonusText + ').'); break; }
+    }
+    const cap = FR.levelCap(S);
+    const lvlable = team.filter((id) => FR.canLevel(S, id));
+    if (lvlable.length) tips.push(lvlable.length + ' Helden im Team können mit deinem Gold aufsteigen.');
+    else if (team.length && team.every((id) => S.heroes[id].lvl >= cap)) tips.push('Alle Helden sind auf der Höchststufe ' + cap + '. Baue die Kaserne aus (+' + FR.BAL.capPer + ' Stufen).');
+    const stars = Object.keys(S.heroes).filter((id) => S.heroes[id].stars < 5 && S.heroes[id].shards >= FR.starCost(S, id));
+    if (stars.length) tips.push(FR.HERO[stars[0]].name + ' kann einen Stern aufwerten (+20 % Werte).');
+    if (S.chests.kampf > 0) tips.push('Du hast ' + S.chests.kampf + ' ungeöffnete Kampftruhe(n).');
+    if (S.mineStored >= 1 && team.some((id) => S.heroes[id].lvl < cap)) tips.push('In der Goldmine liegen ' + Math.floor(S.mineStored) + ' Gold bereit.');
+    if (FR.busyBuilders(S) < S.builders && FR.canUpgrade(S, 'schmiede')) tips.push('Die Schmiede kann ausgebaut werden: +5 % Werte für alle Helden.');
+    if (team.length < 5 && Object.keys(S.heroes).length > team.length) tips.push('Im Team ist noch ein Platz frei.');
+    if (!tips.length) tips.push('Sammle Gold und warte auf den nächsten Ausbau. Die Bündnis-Hilfe verkürzt Bauzeiten.');
+    return tips.slice(0, 3);
+  };
+
+  // ---------- Helden verbessern ----------
+  FR.levelCost = (S, id) => Math.round(FR.BAL.lvlCostBase * FR.tier(FR.HERO[id].tier).cost * Math.pow(FR.BAL.lvlCost, S.heroes[id].lvl - 1));
+  FR.canLevel = (S, id) => S.heroes[id].lvl < FR.levelCap(S) && S.gold >= FR.levelCost(S, id);
+  FR.levelUp = function (S, id) {
+    if (!FR.canLevel(S, id)) return false;
+    S.gold -= FR.levelCost(S, id);
+    S.heroes[id].lvl++;
+    FR.quest(S, 'level');
+    return true;
+  };
+  FR.starCost = (S, id) => FR.STAR_COST[S.heroes[id].stars] || Infinity;
+  FR.starUp = function (S, id) {
+    const o = S.heroes[id];
+    if (o.stars >= 5 || o.shards < FR.starCost(S, id)) return false;
+    o.shards -= FR.starCost(S, id);
+    o.stars++;
+    return true;
+  };
+
+  // ---------- Festung ----------
+  FR.upgradeCost = (b, lvl) => Math.round(FR.BUILDINGS[b].costBase * Math.pow(FR.BUILDINGS[b].costGrow, lvl - 1));
+  FR.upgradeTime = (b, lvl) => Math.min(FR.BAL.buildTimeMax, Math.round(FR.BAL.buildTimeBase * Math.pow(FR.BAL.buildTimeGrow, lvl - 1) * FR.BUILDINGS[b].timeMul));
+  FR.busyBuilders = (S) => Object.values(S.buildings).filter((x) => x.until > FR.now(S)).length;
+  FR.canUpgrade = (S, b) => {
+    const x = S.buildings[b];
+    return x.lvl < FR.BUILDINGS[b].max && !(x.until > FR.now(S)) && FR.busyBuilders(S) < S.builders && S.gold >= FR.upgradeCost(b, x.lvl);
+  };
+  FR.startUpgrade = function (S, b) {
+    if (!FR.canUpgrade(S, b)) return false;
+    const x = S.buildings[b], t = FR.now(S);
+    S.gold -= FR.upgradeCost(b, x.lvl);
+    x.start = t;
+    x.until = t + FR.upgradeTime(b, x.lvl) * 1000;
+    x.helped = false;
+    FR.quest(S, 'build');
+    return true;
+  };
+  FR.speedupCost = function (remainSec) {
+    if (remainSec <= FR.BAL.freeSpeedup) return 0;
+    return Math.ceil(Math.pow(remainSec / 60, 0.85) * 0.9) + 1;
+  };
+  FR.remaining = (S, b) => Math.max(0, (S.buildings[b].until - FR.now(S)) / 1000);
+  FR.speedup = function (S, b) {
+    const rem = FR.remaining(S, b);
+    if (rem <= 0) return false;
+    const c = FR.speedupCost(rem);
+    if (S.kronen < c) return false;
+    S.kronen -= c;
+    S.buildings[b].until = FR.now(S);
+    FR.tick(S);
+    return true;
+  };
+
+  FR.mineRate = (S) => FR.BAL.mineBase * Math.pow(FR.BAL.mineGrow, S.buildings.mine.lvl - 1) * (1 + FR.BAL.mineStage * (S.stage - 1)) * (1 + FR.allianceBonus(S)); // Gold pro Stunde
+  FR.mineCapHours = (S) => 3 + 3 * (S.buildings.schatz.lvl - 1);
+  FR.mineCap = (S) => FR.mineRate(S) * FR.mineCapHours(S);
+  FR.collectMine = function (S) {
+    const g = Math.floor(S.mineStored);
+    S.gold += g;
+    S.mineStored -= g;
+    return g;
+  };
+
+  // ---------- Zeitlicher Ablauf ----------
+  FR.tick = function (S) {
+    const t = FR.now(S);
+    const dt = Math.max(0, (t - S.lastTick) / 1000);
+    S.lastTick = t;
+    S.mineStored = Math.min(FR.mineCap(S), S.mineStored + FR.mineRate(S) * dt / 3600);
+    const done = [];
+    // Bündnis-Hilfe verkürzt Bauzeiten
+    S.helps = S.helps.filter((h) => {
+      if (h.at > t) return true;
+      const x = S.buildings[h.b];
+      if (x.until > t) {
+        const total = x.until - x.start;
+        x.until -= Math.max(60000, total * 0.04);
+        done.push({ type: 'help', b: h.b, who: h.who });
+      }
+      return false;
+    });
+    for (const b in S.buildings) {
+      const x = S.buildings[b];
+      if (x.until && x.until <= t) {
+        x.lvl++;
+        x.until = 0;
+        done.push({ type: 'built', b, lvl: x.lvl });
+      }
+    }
+    if (S.day !== FR.dayId(t)) FR.newDay(S, t);
+    if (S.alliance && S.alliance.week !== FR.weekId(t)) FR.newWeek(S);
+    return done;
+  };
+
+  FR.newDay = function (S, t) {
+    S.day = FR.dayId(t);
+    S.quests = {}; S.questClaimed = {}; S.questBonus = false;
+    S.arena.tickets = FR.BAL.arenaTickets;
+    if (S.alliance) { S.alliance.attempts = FR.BAL.bossAttempts; S.alliance.donated = 0; }
+    // Login-Serie
+    const yesterday = FR.dayId(t - 86400000);
+    S.login.streak = S.login.last === yesterday ? S.login.streak + 1 : 1;
+    if (S.login.streak > 7) S.login.streak = 1;
+    S.login.last = S.day;
+    S.login.claimed = false;
+  };
+
+  FR.claimLogin = function (S) {
+    if (S.login.claimed) return 0;
+    const k = FR.LOGIN_REWARDS[S.login.streak - 1] || 20;
+    S.kronen += k;
+    if (S.login.streak === 3 || S.login.streak === 7) S.chests.kampf++;
+    S.login.claimed = true;
+    return k;
+  };
+
+  // ---------- Aufgaben ----------
+  FR.quest = function (S, id, n) {
+    S.quests[id] = (S.quests[id] || 0) + (n || 1);
+  };
+  FR.questDone = (S, q) => (S.quests[q.id] || 0) >= q.goal;
+  FR.claimQuest = function (S, id) {
+    const q = FR.QUESTS.find((x) => x.id === id);
+    if (!q || S.questClaimed[id] || !FR.questDone(S, q)) return false;
+    S.questClaimed[id] = true;
+    S.kronen += q.kronen;
+    return true;
+  };
+  FR.claimQuestBonus = function (S) {
+    if (S.questBonus || !FR.QUESTS.every((q) => S.questClaimed[q.id])) return false;
+    S.questBonus = true;
+    S.kronen += FR.QUEST_BONUS.kronen;
+    S.chests.kampf++;
+    return true;
+  };
+
+  // ---------- Truhen ----------
+  FR.chestPool = function (chestId) {
+    const odds = FR.CHESTS[chestId].odds;
+    const list = [];
+    for (const tier in odds) {
+      const heroes = FR.HEROES.filter((h) => h.tier === tier);
+      heroes.forEach((h) => list.push({ id: h.id, tier, p: odds[tier] / heroes.length }));
+    }
+    return list; // p in Prozent, Summe = 100
+  };
+  FR.freeChestReady = (S) => FR.now(S) >= S.freeChestAt;
+  FR.claimFreeChest = function (S) {
+    if (!FR.freeChestReady(S)) return false;
+    S.chests.kampf++;
+    S.freeChestAt = FR.now(S) + FR.BAL.freeChestEvery * 1000;
+    return true;
+  };
+  FR.openChest = function (S, chestId, rand) {
+    const c = FR.CHESTS[chestId];
+    if (chestId === 'kampf') {
+      if (S.chests.kampf <= 0) return null;
+      S.chests.kampf--;
+    } else {
+      if (S.kronen < c.price) return null;
+      S.kronen -= c.price;
+    }
+    rand = rand || Math.random;
+    const pool = FR.chestPool(chestId);
+    const roll = () => { let x = rand() * 100; for (const e of pool) { if ((x -= e.p) <= 0) return e; } return pool[pool.length - 1]; };
+    let pick = roll();
+    // Einstieg: bis zum 8. Helden gibt die Kampftruhe immer einen neuen Helden (gleiche Stufenchancen)
+    for (let i = 0; i < 20 && chestId === 'kampf' && Object.keys(S.heroes).length < 8 && S.heroes[pick.id]; i++) pick = roll();
+    const res = { heroId: pick.id, chest: chestId, isNew: !S.heroes[pick.id] };
+    if (res.isNew) S.heroes[pick.id] = { lvl: 1, stars: 1, shards: 0 };
+    else { S.heroes[pick.id].shards += FR.DUPE_SHARDS; res.shards = FR.DUPE_SHARDS; }
+    // Neuer Held kommt automatisch ins Team, wenn ein Platz frei ist
+    if (res.isNew) { const i = S.team.indexOf(null); if (i >= 0) { S.team[i] = pick.id; res.autoTeam = true; } }
+    FR.quest(S, 'chest');
+    return res;
+  };
+
+  // ---------- Shop (simuliert, kein echtes Geld) ----------
+  FR.buyPack = function (S, packId) {
+    if (packId === 'starter') {
+      if (S.bought.starter) return false;
+      S.bought.starter = true;
+      S.kronen += FR.STARTER.kronen;
+      S.builders = Math.max(S.builders, 2);
+      S.spentReal += FR.STARTER.gold;
+      return FR.openChestFree(S, FR.STARTER.chest);
+    }
+    const p = FR.PACKS.find((x) => x.id === packId);
+    if (!p) return false;
+    S.kronen += p.kronen;
+    S.spentReal += p.gold;
+    return true;
+  };
+  FR.openChestFree = function (S, chestId) {
+    S.kronen += FR.CHESTS[chestId].price;
+    return FR.openChest(S, chestId);
+  };
+  // Goldsack: sofort der Minenertrag von 8 Stunden gegen Kronen
+  FR.GOLDSACK = { hours: 8, kronen: 60 };
+  FR.goldsackAmount = (S) => Math.round(FR.mineRate(S) * FR.GOLDSACK.hours);
+  FR.buyGoldsack = function (S) {
+    if (S.kronen < FR.GOLDSACK.kronen) return false;
+    S.kronen -= FR.GOLDSACK.kronen;
+    const g = FR.goldsackAmount(S);
+    S.gold += g;
+    return g;
+  };
+  FR.buyBuilder = function (S) {
+    if (S.builders >= 2 || S.kronen < FR.BUILDER_PRICE) return false;
+    S.kronen -= FR.BUILDER_PRICE;
+    S.builders = 2;
+    return true;
+  };
+
+  // ---------- Bündnis (im Prototyp mit Computer-Mitgliedern) ----------
+  FR.allianceInfo = (S) => S.alliance && FR.ALLIANCES.find((a) => a.id === S.alliance.id);
+  FR.allianceBonus = (S) => (S.alliance ? 0.1 : 0); // +10 % Gold aus der Mine für Bündnismitglieder
+  FR.joinAlliance = function (S, id) {
+    S.alliance = { id, week: null, myDmg: 0, attempts: FR.BAL.bossAttempts, claimed: [], bossHp: 0, joinedAt: FR.now(S), donated: 0 };
+    FR.newWeek(S);
+  };
+  FR.leaveAlliance = function (S) { S.alliance = null; S.helps = []; };
+  FR.bossOf = (S) => FR.BOSSES[FR.weekId(FR.now(S)) % FR.BOSSES.length];
+  FR.newWeek = function (S) {
+    const a = S.alliance;
+    a.week = FR.weekId(FR.now(S));
+    a.myDmg = 0; a.claimed = [];
+    a.bossHp = Math.round(Math.max(20000, FR.estimateBossDamage(S) * 30));
+  };
+  FR.bossSide = function (S) {
+    const side = FR.buildSide(S, S.team);
+    const avgHp = side.units.reduce((s, u) => s + u.maxHp, 0) / Math.max(1, side.units.length);
+    const boss = FR.bossOf(S);
+    return { units: [{ heroId: 'boss', name: boss.name, role: 'tank', nation: boss.nation, tier: 'E', isBoss: true, maxHp: 1e12, atk: avgHp * 0.16, spd: 0.7, crit: 0.05, dodge: 0, ls: 0, dr: 0 }], specials: {} };
+  };
+  FR.bossBattle = (S, seed) => new FR.Battle(FR.buildSide(S, S.team), FR.bossSide(S), { seed: seed || FR.now(S), maxTime: 30, bossMode: true });
+  FR.estimateBossDamage = (S) => (S.team.some(Boolean) ? FR.bossBattle(S, 7).runToEnd().damageDealt[0] : 1000);
+  // Schaden der anderen Mitglieder: wächst über die Woche, je nach Aktivität des Bündnisses
+  FR.othersDamage = function (S) {
+    const a = S.alliance, info = FR.allianceInfo(S);
+    const t = FR.now(S), end = FR.weekEnd(t), start = end - 604800000;
+    const frac = Math.min(1, (t - start) / 604800000);
+    return Math.round(a.bossHp * 0.62 * info.activity * Math.pow(frac, 0.9));
+  };
+  FR.bossTotal = (S) => Math.min(S.alliance.bossHp, S.alliance.myDmg + FR.othersDamage(S));
+  FR.BOSS_MILESTONES = [
+    { pct: 25, kronen: 15, gold: 1, chests: 0 },
+    { pct: 50, kronen: 25, gold: 2, chests: 1 },
+    { pct: 75, kronen: 35, gold: 3, chests: 1 },
+    { pct: 100, kronen: 60, gold: 5, chests: 2 },
+  ];
+  FR.attackBoss = function (S, battle) {
+    const a = S.alliance;
+    if (!a || a.attempts <= 0) return null;
+    a.attempts--;
+    const dmg = battle.damageDealt[0];
+    a.myDmg += dmg;
+    FR.quest(S, 'boss');
+    return { dmg };
+  };
+  FR.claimMilestone = function (S, i) {
+    const a = S.alliance, m = FR.BOSS_MILESTONES[i];
+    if (!a || a.claimed.includes(i) || FR.bossTotal(S) < a.bossHp * m.pct / 100) return false;
+    a.claimed.push(i);
+    S.kronen += m.kronen;
+    S.gold += Math.round(FR.stageReward(S.stage).gold * m.gold);
+    S.chests.kampf += m.chests;
+    return true;
+  };
+  FR.donate = function (S) {
+    const a = S.alliance;
+    const cost = Math.round(FR.stageReward(S.stage).gold * 0.5);
+    if (!a || a.donated >= 3 || S.gold < cost) return false;
+    S.gold -= cost;
+    a.donated++;
+    S.kronen += 3;
+    return true;
+  };
+  FR.requestHelp = function (S, b) {
+    const x = S.buildings[b];
+    if (!S.alliance || !(x.until > FR.now(S)) || x.helped) return false;
+    x.helped = true;
+    const info = FR.allianceInfo(S);
+    const n = Math.max(2, Math.round(3 + 5 * info.activity * Math.random()));
+    for (let i = 0; i < n; i++) {
+      S.helps.push({ b, at: FR.now(S) + (8 + Math.random() * 150) * 1000, who: FR.NPC_NAMES[Math.floor(Math.random() * FR.NPC_NAMES.length)] });
+    }
+    return n;
+  };
+  FR.allianceMembers = function (S) {
+    const info = FR.allianceInfo(S);
+    if (!info) return [];
+    const rand = FR.rng(info.id.length * 977 + FR.weekId(FR.now(S)));
+    const others = FR.othersDamage(S);
+    const names = FR.NPC_NAMES.slice().sort(() => rand() - 0.5).slice(0, info.size - 1);
+    const weights = names.map(() => 0.3 + rand());
+    const ws = weights.reduce((a, b) => a + b, 0);
+    const myPower = FR.teamPower(S);
+    const list = names.map((n, i) => ({ name: n, dmg: Math.round(others * weights[i] / ws), power: Math.round(myPower * (0.5 + weights[i])) , me: false }));
+    list.push({ name: 'Du', dmg: S.alliance.myDmg, power: myPower, me: true });
+    return list.sort((a, b) => b.dmg - a.dmg);
+  };
+
+  // ---------- Arena (Computer-Gegner im Prototyp) ----------
+  FR.arenaOpponents = function (S) {
+    const power = Math.max(50, FR.teamPower(S));
+    const rand = FR.rng(FR.weekId(FR.now(S)) * 31 + S.arena.wins * 7 + 3);
+    return [0.82, 1.0, 1.18].map((f, i) => {
+      const ids = [];
+      const pool = FR.HEROES.filter((h) => h.tier !== 'E' || rand() < 0.3);
+      while (ids.length < 5) { const h = pool[Math.floor(rand() * pool.length)]; if (!ids.includes(h.id)) ids.push(h.id); }
+      ids.sort((a, b) => (FR.ROLES[FR.HERO[b].role].front ? 1 : 0) - (FR.ROLES[FR.HERO[a].role].front ? 1 : 0));
+      const units = ids.map((id) => { const h = FR.HERO[id]; return { ...FR.baseStats(id, 1, 1, 1), heroId: id, name: h.name, role: h.role, nation: h.nation, tier: h.tier }; });
+      const raw = units.reduce((a, u) => a + FR.unitPower(u), 0);
+      const k = (power * f) / raw;
+      units.forEach((u) => { u.maxHp *= k; u.atk *= k; });
+      const name = FR.NPC_NAMES[Math.floor(rand() * FR.NPC_NAMES.length)];
+      return { name, factor: f, power: Math.round(power * f), rating: Math.round(S.arena.rating + (f - 1) * 400 + (rand() - 0.5) * 60), side: { units, specials: {} }, ids };
+    });
+  };
+  FR.arenaResult = function (S, opp, win) {
+    S.arena.tickets--;
+    FR.quest(S, 'arena');
+    if (win) {
+      const gain = Math.round(16 * opp.factor + 4);
+      S.arena.rating += gain; S.arena.wins++;
+      S.kronen += 4;
+      S.gold += Math.round(FR.stageReward(S.stage).gold * 0.6);
+      return { gain };
+    }
+    S.arena.rating = Math.max(0, S.arena.rating - 10);
+    return { gain: -10 };
+  };
+  FR.ARENA_RANKS = [[0, 'Bronze'], [1100, 'Silber'], [1250, 'Gold'], [1450, 'Platin'], [1700, 'Diamant'], [2000, 'Champion']];
+  FR.arenaRank = (r) => FR.ARENA_RANKS.filter((x) => r >= x[0]).pop()[1];
+
+  // ---------- Speichern ----------
+  FR.KEY = 'fuenfReiche.v1';
+  FR.save = function (S) { try { localStorage.setItem(FR.KEY, JSON.stringify(S)); } catch (e) { /* ohne Speicher spielbar */ } };
+  FR.load = function () {
+    try { const s = JSON.parse(localStorage.getItem(FR.KEY)); if (s && s.v === 1) return s; } catch (e) { /* neu starten */ }
+    return null;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
