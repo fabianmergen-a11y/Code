@@ -172,6 +172,8 @@
     uhr: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7 V12 L15.5 14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
     schwert: '<path d="M18 3 L21 3 L21 6 L10 17 L7 14 Z" fill="currentColor"/><path d="M5 13 L11 19 M4 20 L7 17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
     herz: '<path d="M12 20 Q3 13 3 8.5 Q3 4 7.5 4 Q10.5 4 12 7 Q13.5 4 16.5 4 Q21 4 21 8.5 Q21 13 12 20 Z" fill="currentColor"/>',
+    ton: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5q2.2 3.5 0 7M18.5 6q4 6 0 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+    stumm: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
     schloss: '<rect x="5" y="10.5" width="14" height="10.5" rx="2" fill="currentColor"/><path d="M8 10.5 V8 Q8 3.5 12 3.5 Q16 3.5 16 8 V10.5" stroke="currentColor" stroke-width="2.2" fill="none"/>',
     plus: '<path d="M12 5 V19 M5 12 H19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
     schliessen: '<path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',

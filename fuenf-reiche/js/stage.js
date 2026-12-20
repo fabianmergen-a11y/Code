@@ -3,7 +3,8 @@
   const FR = window.FR;
   const FX_COLOR = { eisen: '#ffd76a', glut: '#ff7a2a', nebel: '#7dffa0', frost: '#9fe8ff', sturm: '#c29bff' };
   const MAX_FX = 14;
-  const num = (n) => (FR.fmtNum ? FR.fmtNum(n) : n); // Effekte pro Bild, damit 4× flüssig bleibt
+  const num = (n) => (FR.fmtNum ? FR.fmtNum(n) : n);
+  const sfx = (n, a) => FR.sfx && FR.sfx.play(n, a);
 
   function spriteHtml(u) {
     if (u.isBoss) {
@@ -28,7 +29,18 @@
   FR.battleStage = function (arena, battle) {
     const units = arena.querySelector('.units'), fx = arena.querySelector('.fx'), world = arena.querySelector('.world');
     const node = {}, unitOf = {};
-    let speed = 1, busyUntil = {}, fxCount = 0;
+    let speed = 1, busyUntil = {}, fxCount = 0, lastCut = 0;
+    const api = { slowUntil: 0, stats: {} };
+    const vx = FR.vfx(arena, fx);
+    const pw = (u) => (u.isBoss ? 6 : Math.max(0, FR.tierIdx(u.tier)));
+    const elOf = (u) => (u.isBoss ? 'boss' : u.nation);
+    const EL = (u) => FR.ELEM[elOf(u)] || FR.ELEM.eisen;
+    // Art der Fähigkeit (für die passende Inszenierung)
+    const skillKind = (u) => {
+      if (u.isBoss) return 'nova';
+      const key = FR.ABILITIES[u.heroId] ? u.heroId : u.role;
+      return { tank: 'guard', mathilda: 'guard', heiler: 'heal', schuetze: 'volley', sylvara: 'volley', magier: 'nova', ifrit: 'nova', corva: 'nova' }[key] || 'strike';
+    };
     const now = () => performance.now();
     const ms = (x) => Math.max(70, x / Math.min(speed, 4));
 
@@ -42,7 +54,7 @@
         const s = u.isBoss ? 1 : 0.74 + (y - 0.62) * 1.0;
         const nat = FR.NATIONS[u.nation] || {};
         const d = document.createElement('div');
-        d.className = 'ft s' + side + (u.isBoss ? ' boss' : '');
+        d.className = 'ft s' + side + (u.isBoss ? ' boss' : '') + ' t' + (u.isBoss ? 6 : Math.max(0, FR.tierIdx(u.tier)));
         d.style.cssText = `left:${x}%;top:${y * 100}%;--s:${s.toFixed(3)};z-index:${Math.round(y * 100)};--nc:${nat.color || '#fff'};--tc:${u.tier ? FR.tier(u.tier).color : '#e8453c'}`;
         d.innerHTML = `<div class="shadow"></div><div class="mv"><div class="body" style="animation-delay:-${(Math.random() * 2).toFixed(2)}s">${spriteHtml(u)}</div><div class="bubble"></div>
           ${u.isBoss ? '' : `<div class="hud"><span class="tg">${u.tier ? FR.tier(u.tier).name.replace('Elite SS+', 'E') : ''}</span><i class="hp"><b></b></i></div>`}</div>`;
@@ -71,7 +83,15 @@
       const p = at(key, fy);
       const e = fxEl('num ' + (cls || ''), p.x + (Math.random() * 30 - 15), p.y);
       e.textContent = text;
-      kill(e, e.animate([{ transform: 'translate(-50%,0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-14px) scale(1.15)', opacity: 1, offset: 0.18 }, { transform: 'translate(-50%,-46px) scale(1)', opacity: 0 }], { duration: 950, easing: 'ease-out' }));
+      const big = cls === 'crit' ? 1.9 : 1.5;
+      kill(e, e.animate(cls === 'cast' ? [{ transform: 'translate(-50%,0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-14px) scale(1.1)', opacity: 1, offset: 0.18 }, { transform: 'translate(-50%,-40px) scale(1)', opacity: 0 }] : [
+        { transform: `translate(-50%,-14px) scale(${big})`, opacity: 0 },
+        { transform: 'translate(-50%,0) scale(.92)', opacity: 1, offset: 0.12 },
+        { transform: 'translate(-50%,-9px) scale(1.06)', offset: 0.22 },
+        { transform: 'translate(-50%,0) scale(1)', offset: 0.32 },
+        { transform: 'translate(-50%,-4px) scale(1)', opacity: 1, offset: 0.72 },
+        { transform: 'translate(-50%,-30px) scale(.9)', opacity: 0 },
+      ], { duration: 1050, easing: 'ease-out' }));
     }
     function burst(key, color, big) {
       const p = at(key, 0.45);
@@ -124,7 +144,7 @@
       busyUntil[src.key] = now() + d;
       node[src.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: 'translateY(-10px) scale(1.04)', offset: 0.35 }, { transform: 'none' }], { duration: d, easing: 'ease-out' });
     }
-    function projectile(src, tgt, kind, color, big) {
+    function projectile(src, tgt, kind, color, big, p = 0) {
       const a = at(src.key, 0.38), b = at(tgt.key, 0.45);
       const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
       const d = ms(Math.min(520, 160 + dist * (kind === 'orb' ? 1.0 : 0.6)));
@@ -137,6 +157,7 @@
         { transform: `translate(-50%,-50%) translate(${dx / 2}px,${dy / 2 - arc}px) rotate(${ang}deg)`, offset: 0.5 },
         { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) rotate(${ang + (arc ? 18 * Math.sign(dx) : 0)}deg)` },
       ], { duration: d, easing: 'linear' }));
+      if (p >= 3 || big) vx.trail(a, b, d / 1000, color, arc, big || p >= 5);
       if (kind === 'bullet') { const m = fxEl('burst', a.x, a.y); m.style.setProperty('--c', '#ffe08a'); kill(m, m.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.7)', opacity: 0 }], { duration: 160 })); }
       return d;
     }
@@ -169,7 +190,75 @@
       return 'orb';
     };
 
+    // Aufladen einer Fähigkeit: Zauberkreis, Lichtsäule, abgedunkelte Bühne – je höher die Stufe, desto größer
+    function castFx(u, p) {
+      const E = EL(u), f = at(u.key, 0.97), hh = at(u.key).h;
+      vx.motes(f.x, f.y - hh * 0.2, E.c, 4 + p * 3, 22, 90 + p * 15);
+      if (p >= 1) vx.circle(f.x, f.y, E.c, 26 + p * 8, 0.7 + p * 0.1);
+      if (p >= 3) vx.pillar(f.x, f.y, E.c, 20 + p * 5, hh * 1.4, 0.6 + p * 0.05);
+      if (p >= 4) vx.dim(0.75 + p * 0.06, 0.25 + p * 0.06);
+      if (p >= 6) { vx.flash(E.c2, 0.22, 0.35, 0.2); vx.ring(f.x, f.y, E.c, 20, 150, 0.7, 3, 0.3); }
+    }
+    // Normale Treffer werden mit der Stufe prächtiger
+    function impactFx(src, tgt, p, k, crit, sk) {
+      const E = EL(src), c = at(tgt.key, 0.45), f = at(tgt.key, 0.97);
+      if (sk) { vx.strike(elOf(src), f.x, f.y, c.h, Math.max(0, p - 2)); return; } // Salve: kleine Einschläge
+      if (p >= 2) vx.sparks(c.x, c.y, E.c, 1 + p * 2, 200 + p * 40);
+      if (p >= 4) vx.glowBall(c.x, c.y, E.c, 22 + p * 5, 0.25);
+      if (p >= 5 && k === 'melee') vx.ring(f.x, f.y, E.c, 6, 34 + p * 4, 0.35, 2);
+      if (crit && p >= 3) vx.strike(elOf(src), f.x, f.y, c.h, Math.max(0, p - 3));
+    }
+    // Dauerhafte Aura ab Stufe S: aufsteigende Lichtfunken in der Elementfarbe
+    const aura = setInterval(() => {
+      if (!arena.isConnected) { clearInterval(aura); return; }
+      for (const u of battle.all()) {
+        const p = pw(u);
+        if (p < 3 || !u.alive || u.isBoss || Math.random() > (p - 2) * 0.22) continue;
+        const r = at(u.key, 0.7);
+        vx.motes(r.x, r.y, EL(u).c, p >= 6 ? 2 : 1, r.w * 0.28, 40 + p * 6, 1.1);
+      }
+    }, 140);
+
+    // Spezial-Einblendung: Band mit Heldenbild gleitet über die Bühne, der Kampf läuft kurz in Zeitlupe
+    function cutin(u, text) {
+      const t = now();
+      if (t - lastCut < 1300 || speed >= 4) return false;
+      lastCut = t;
+      const h = FR.HERO[u.heroId];
+      const img = u.isBoss ? `art/bosses/${u.nation}.webp` : `art/heroes/${u.heroId}.webp`;
+      const nat = FR.NATIONS[u.nation] || {};
+      const e = document.createElement('div');
+      e.className = 'cutin' + (u.isBoss ? ' foe' : '');
+      e.style.setProperty('--nc', u.isBoss ? '#e8453c' : nat.color || '#f1c75b');
+      e.innerHTML = `<div class="ci-band"><div class="ci-lines"></div><img src="${img}" alt="" draggable="false"><div class="ci-txt"><small>${h ? h.name : 'Anführer'}</small><b>${text}</b></div></div>`;
+      arena.appendChild(e);
+      const d = 1150 / speed, dir = u.isBoss ? -1 : 1;
+      const band = e.firstChild;
+      band.animate([
+        { transform: `translateX(${-dir * 110}%) skewY(-6deg)` },
+        { transform: 'translateX(0) skewY(-6deg)', offset: 0.18 },
+        { transform: `translateX(${dir * 3}%) skewY(-6deg)`, offset: 0.78 },
+        { transform: `translateX(${dir * 110}%) skewY(-6deg)` },
+      ], { duration: d, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      band.querySelector('img').animate([{ transform: `translateX(${-dir * 14}%) scale(1.12)` }, { transform: `translateX(${dir * 6}%) scale(1.12)` }], { duration: d });
+      kill(e, e.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: d }));
+      api.slowUntil = t + d * 0.72;
+      sfx('cutin');
+      return true;
+    }
+
+    function tally(events) {
+      for (const e of events) {
+        if (e.type !== 'dmg' && e.type !== 'heal') continue;
+        const k = e.src;
+        if (!k || !unitOf[k]) continue;
+        const st = api.stats[k] || (api.stats[k] = { dmg: 0, heal: 0 });
+        if (e.type === 'dmg') st.dmg += e.amount; else if (unitOf[e.target] && unitOf[e.target].side === unitOf[k].side) st.heal += e.amount;
+      }
+    }
+
     function handle(events) {
+      tally(events);
       fxCount = 0;
       const casting = {};
       const deaths = [];
@@ -180,41 +269,76 @@
           ring(e.src, FX_COLOR[u.nation] || '#fff');
           float(e.src, e.text, 'cast', 0);
           castPose(u, ms(420));
+          const p = pw(u);
+          castFx(u, p);
+          casting[e.src] = { p, kind: skillKind(u), i: 0 };
+          if (!((u.side === 0 && p >= 4 || u.isBoss) && cutin(u, e.text))) sfx('cast');
         } else if (e.type === 'dmg') {
           const src = unitOf[e.src], tgt = unitOf[e.target];
           if (!src || !tgt) continue;
           const color = FX_COLOR[src.nation] || '#ff6a5a';
           const big = !!casting[e.src] || src.isBoss;
+          const sk = casting[e.src];
+          const p = pw(src);
           let delay = 0;
-          if (fxCount++ < MAX_FX) {
+          if (sk && (sk.kind === 'nova' || sk.kind === 'strike') && fxCount++ < MAX_FX + 4) {
+            // Fähigkeit: Element-Einschlag am Ziel (Magier ohne Geschoss, Nahkämpfer nach dem Sprung)
+            const melee = kindOf(src, e) === 'melee' && sk.kind === 'strike';
+            const free = !(busyUntil[src.key] > now());
+            if (melee && free && sk.i === 0) delay = lunge(src, tgt, true);
+            else delay = ms(260) + sk.i * ms(80);
+            sk.i++;
+            const f = at(tgt.key, 0.97), hh = at(tgt.key).h;
+            vx.strike(elOf(src), f.x, f.y, hh, p, delay / 1000);
+            setTimeout(() => {
+              flash(tgt.key);
+              float(tgt.key, num(e.amount), e.crit ? 'crit' : (tgt.side === 0 ? 'hurt' : ''));
+              shake(Math.min(9, 2 + p));
+              sfx(e.crit ? 'crit' : 'hit');
+            }, delay + 120);
+          } else if (fxCount++ < MAX_FX) {
             const k = kindOf(src, e);
             const free = !(busyUntil[src.key] > now());
             if (k === 'melee') delay = free ? lunge(src, tgt, big) : 0;
             else {
               if (free && !casting[e.src]) recoil(src, ms(260));
-              delay = projectile(src, tgt, k, color, big);
+              delay = projectile(src, tgt, k, sk ? EL(src).c : color, big, p);
+              if (sk) sk.i++;
+              sfx(k === 'bullet' ? 'shot' : k);
             }
             setTimeout(() => {
               if (k === 'melee') slash(tgt.key, src.side === 0 ? 1 : -1, src.isBoss ? '#ff5a4a' : color);
               burst(tgt.key, k === 'melee' ? '#fff3d0' : color, big);
+              impactFx(src, tgt, p, k, e.crit, sk);
               flash(tgt.key);
               float(tgt.key, num(e.amount), e.crit ? 'crit' : (tgt.side === 0 ? 'hurt' : ''));
               if (e.crit || src.isBoss) shake(e.crit ? 5 : 3);
+              sfx(e.crit ? 'crit' : k === 'melee' ? 'slash' : 'hit');
             }, delay);
           } else if (fxCount < MAX_FX + 6) float(tgt.key, num(e.amount), e.crit ? 'crit' : '');
           if (e.label) float(e.src, e.label, 'cast', 0);
         } else if (e.type === 'heal') {
-          if (fxCount++ < MAX_FX) { sparkle(e.target); float(e.target, '+' + num(e.amount), 'heal'); }
+          if (fxCount++ < MAX_FX) {
+            sparkle(e.target); float(e.target, '+' + num(e.amount), 'heal'); sfx('heal');
+            const src = unitOf[e.src], f = at(e.target, 0.97), hh = at(e.target).h;
+            if (src && casting[e.src]) { const p = pw(src); vx.pillar(f.x, f.y, '#8dffa8', 22 + p * 5, hh * 1.25, 0.6 + p * 0.06); vx.motes(f.x, f.y - hh * 0.3, '#c8ffb0', 5 + p * 2, 18, 110, 1); if (p >= 3) vx.ring(f.x, f.y, '#8dffa8', 6, 40 + p * 6, 0.6, 2.5); }
+            else vx.motes(f.x, f.y - hh * 0.3, '#8dffa8', 3, 12, 70, 0.7);
+          }
+        } else if (e.type === 'shield') {
+          sfx('shield');
+          const t = unitOf[e.target];
+          if (t) { const f = at(e.target, 0.97), hh = at(e.target).h; vx.dome(f.x, f.y, EL(t).c, hh * 0.42, 1.1); }
         } else if (e.type === 'miss') {
           const t = unitOf[e.target], dir = t.side === 0 ? -1 : 1;
           setTimeout(() => {
             node[t.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: `translateX(${dir * 16}px)`, offset: 0.4 }, { transform: 'none' }], { duration: ms(300) });
             float(t.key, 'Verfehlt', 'miss');
+            sfx('miss');
           }, ms(220));
         } else if (e.type === 'down') deaths.push(unitOf[e.target]);
         else if (e.type === 'special') banner(e.text);
       }
-      deaths.forEach((u) => setTimeout(() => fall(u), ms(320)));
+      deaths.forEach((u) => setTimeout(() => { fall(u); sfx('down'); }, ms(320)));
     }
 
     function banner(text) {
@@ -245,7 +369,7 @@
         n.animate([{ transform: `translateX(${dir * w * 0.62}px)` }, { transform: 'none' }], { duration: d, easing: 'cubic-bezier(.25,.6,.35,1)' })
           .finished.then(() => n.classList.remove('walk'));
       }
-      setTimeout(() => { banner('Kampf!'); setTimeout(done, 450); }, longest);
+      setTimeout(() => { banner('Kampf!'); sfx('horn'); setTimeout(done, 450); }, longest);
     }
 
     // Nach „Überspringen“: Endzustand ohne Animationen zeigen
@@ -254,6 +378,6 @@
       draw();
     }
 
-    return { handle, draw, intro, settle, setSpeed: (s) => (speed = s) };
+    return Object.assign(api, { handle, tally, draw, intro, settle, setSpeed: (s) => { speed = s; vx.quality = s >= 4 ? 0.45 : s >= 2 ? 0.75 : 1; } });
   };
 }

@@ -42,6 +42,25 @@ Im Menü ist immer nur der nächste gesperrte Bereich mit Schloss zu sehen. Nach
 
 `js/stage.js` zeigt jeden Kampf animiert: Beide Teams marschieren von links und rechts ein, Tanks und Krieger stürmen zum Gegner und schlagen zu, Schützen schießen Pfeile (Sturmküste: Kugeln), Magier und Heiler werfen Zauber in ihrer Reichsfarbe, Fähigkeiten zeigen ihren Namen und einen Lichtring, Schilde erscheinen als Blase, besiegte Helden fallen um. Die Kampflogik (`js/battle.js`) bleibt davon unberührt.
 
+### Effekte nach Stufe und Element (`js/vfx.js`)
+
+Ein Partikel-Canvas über der Bühne. Jede Nation hat ein Element: Eisen = goldene Klinge vom Himmel, Glut = Flammensäule, Nebel = Dornen und Blätterwirbel, Frost = Eisstacheln aus dem Boden, Sturm = Blitze. Die Pracht wächst mit der Stufe:
+
+| Stufe | Normale Treffer | Fähigkeit |
+|---|---|---|
+| C/B | Hieb, Geschoss | Element-Einschlag, Lichtring |
+| A | + Funken | + Zauberkreis am Boden |
+| S | + Leuchtspur, leichte Aura | + Lichtsäule |
+| SS | + Lichtball am Ziel | + Bühne dunkelt ab, Einblendung mit Heldenbild und Zeitlupe |
+| SS+ | + Schockwelle bei Nahkampf | + zweite Schockwelle |
+| Elite | starke Aura, Element-Einschlag bei Kritisch | + Mehrfach-Blitze, Lichtblitz über die Bühne |
+
+Bei 2× und 4× wird die Partikelmenge reduziert, bei 4× entfallen Einblendung und Zeitlupe.
+
+### Ton, Titel, Beschwörung
+
+`js/audio.js` erzeugt alle Klänge im Browser (Web Audio, keine Dateien): Hiebe, Pfeile, Zauber, Heilung, eine eigene Sieges-Fanfare und Truhen-Klänge. Ton lässt sich im Kampf und in den Einstellungen abschalten. Beim Start erscheint ein Titelbildschirm mit den fünf Kristallen; Truhen werden als Beschwörung mit Lichtsäule in der Farbe der gezogenen Stufe geöffnet. Nach dem Kampf zeigt der Siegerbildschirm den besten Kämpfer und den Schaden jedes Helden.
+
 ## Fortschritt (Balance-Simulation)
 
 `node sim/balance.js` spielt einen Gratis-Spieler und einen Zahler (Starterpaket + 1000 Reddit-Gold pro Woche) über 90 Tage. Beide sammeln regelmäßig ein, verbessern ihre Helden, bauen aus und kämpfen.

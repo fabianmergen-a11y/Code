@@ -320,27 +320,51 @@
       <p class="muted small center" style="margin-top:10px">Prototyp: Es wird kein echtes Geld abgebucht. In der Reddit-Version bestätigt man hier mit Reddit-Gold.</p>`, { light: true });
   }
 
+  // Beschwörung: Truhe lädt sich auf, Lichtsäule in der Farbe der gezogenen Stufe, dann die Karte
   function openChest(cid) {
     const res = FR.openChest(S, cid);
     if (!res) { toast(cid === 'kampf' ? 'Keine Kampftruhe vorhanden.' : 'Nicht genug Kronen.'); return; }
     save();
+    closeSheet();
+    const old = $('#summon');
+    if (old) old.remove();
     const c = FR.CHESTS[cid];
     const tierKey = Object.keys(c.odds).length === 1 ? Object.keys(c.odds)[0] : 'S';
     const color = cid === 'kampf' ? '#c08a4a' : tierColor(tierKey);
     const h = FR.HERO[res.heroId];
+    const hc = tierColor(h.tier);
+    const lvl = Math.max(0, FR.tierIdx(h.tier) - 2); // ab S steigt die Pracht
     const again = cid === 'kampf' ? S.chests.kampf > 0 : S.kronen >= c.price;
-    sheet(`<div class="reveal" id="rv">${FR.chestImg(cid, color)}<p class="muted">Die Truhe öffnet sich …</p></div>`);
-    setTimeout(() => {
-      const rv = $('#rv');
-      if (!rv) return;
-      rv.innerHTML = `<p class="muted">${esc(c.name)}</p>
-        <h2 style="color:${tierColor(h.tier)}">${res.isNew ? 'Neuer Held!' : 'Doppelt: +' + res.shards + ' Splitter'}</h2>
+    const ov = document.createElement('div');
+    ov.id = 'summon';
+    ov.className = 'summon lv' + lvl;
+    ov.style.setProperty('--c', hc);
+    const shards = Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360) / 14 + Math.random() * 12}deg;--r:${110 + Math.random() * 90}px;--d:${(Math.random() * 0.15).toFixed(2)}s"></i>`).join('');
+    ov.innerHTML = `<div class="sm-stage"><div class="sm-pillar"></div><div class="sm-chest">${FR.chestImg(cid, color)}</div><div class="sm-shards">${shards}</div></div><div class="sm-flash"></div><p class="sm-hint">${esc(c.name)}</p>`;
+    app.appendChild(ov);
+    FR.sfx && FR.sfx.play('charge');
+    let shown = false;
+    const t1 = setTimeout(burst, 1050);
+    function burst() {
+      ov.classList.add('burst');
+      FR.sfx && FR.sfx.play('reveal', lvl);
+      setTimeout(show, 420);
+    }
+    function show() {
+      if (shown || !ov.isConnected) return;
+      shown = true;
+      clearTimeout(t1);
+      ov.classList.add('burst', 'shown');
+      ov.innerHTML = `${lvl ? '<div class="rays"></div>' : ''}<div class="sm-card">
+        <p class="sm-kind">${esc(c.name)}</p>
+        <div class="sm-tier" style="color:${hc}">${esc(tierName(h.tier))}</div>
         ${heroCard(res.heroId, { noTeam: true, noUp: true })}
-        <h3>${esc(h.name)}</h3><p class="muted">${esc(h.title)} · ${FR.NATIONS[h.nation].name} · ${FR.ROLES[h.role].name} · Stufe ${tierName(h.tier)}</p>
-        ${res.autoTeam ? '<p class="small" style="margin-top:6px">Automatisch ins Team gesetzt.</p>' : ''}
-        <div class="row" style="margin-top:14px;justify-content:center">${again ? `<button class="btn main" data-act="open" data-c="${cid}">Noch eine</button>` : ''}<button class="btn" data-act="close">Weiter</button></div>`;
-      render();
-    }, 900);
+        <h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)} · ${FR.NATIONS[h.nation].name} · ${FR.ROLES[h.role].name}</p>
+        <p class="sm-new">${res.isNew ? 'Neuer Held!' : 'Doppelt: +' + res.shards + ' Splitter'}</p>
+        ${res.autoTeam ? '<p class="small muted">Automatisch ins Team gesetzt.</p>' : ''}
+        <div class="row" style="margin-top:14px;justify-content:center">${again ? `<button class="btn main" data-act="open" data-c="${cid}">Noch eine</button>` : ''}<button class="btn" data-act="closesummon">Weiter</button></div></div>`;
+    }
+    ov.addEventListener('click', () => { if (!ov.classList.contains('burst')) { clearTimeout(t1); burst(); } });
   }
 
   // ---------- Bündnis ----------
@@ -427,6 +451,7 @@
       <p class="muted" style="margin:6px 0 14px">Prototyp von „Fünf Reiche“. Der Spielstand wird in diesem Browser gespeichert.</p>
       <div class="card"><h3>Testfunktionen</h3><p class="small muted" style="margin:4px 0 10px">Nur im Prototyp, um späte Spielphasen auszuprobieren.</p>
         <div class="row wrap"><button class="btn" data-act="skip" data-h="1">Zeit +1 Std</button><button class="btn" data-act="skip" data-h="8">+8 Std</button><button class="btn" data-act="skip" data-h="24">+1 Tag</button><button class="btn" data-act="testkronen">+1000 Kronen</button></div></div>
+      <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Ton</h3><p class="small muted">Kampfklänge, Fanfare und Truhen</p></span><button class="btn" data-act="sound">${FR.icon(FR.sfx.muted ? 'stumm' : 'ton')} ${FR.sfx.muted ? 'Aus' : 'An'}</button></div></div>
       <div class="card" style="margin-top:12px"><h3>Spielstand</h3>
         ${confirmReset ? '<p style="margin:8px 0">Wirklich alles löschen und neu beginnen?</p><div class="row"><button class="btn red" data-act="reset2">Ja, löschen</button><button class="btn" data-act="settings">Abbrechen</button></div>'
           : '<button class="btn red" style="margin-top:8px" data-act="reset">Neu beginnen</button>'}</div>`);
@@ -466,6 +491,7 @@
     el.innerHTML = `
       <div class="bhead">
         <div class="btitle"><small>${esc(sub)}</small><b>${esc(title)}</b></div>
+        <button class="snd" id="bsnd" aria-label="Ton an oder aus">${FR.icon(FR.sfx && FR.sfx.muted ? 'stumm' : 'ton')}</button>
         <span class="timer" id="btime">0 s</span>
       </div>
       <div class="arena">
@@ -488,7 +514,8 @@
       view.setSpeed(speed);
       el.querySelectorAll('[data-sp]').forEach((x) => x.setAttribute('aria-pressed', x === b));
     }));
-    $('#bskip', el).addEventListener('click', () => { if (finished) return; battle.runToEnd(); battle.events = []; view.settle(); draw(); end(); });
+    $('#bskip', el).addEventListener('click', () => { if (finished) return; battle.runToEnd(); view.tally(battle.events); battle.events = []; view.settle(); draw(); end(); });
+    $('#bsnd', el).addEventListener('click', (e) => { const m = FR.sfx.toggle(); e.currentTarget.innerHTML = FR.icon(m ? 'stumm' : 'ton'); });
 
     function draw() {
       view.draw();
@@ -506,7 +533,7 @@
     function frame(t) {
       const dt = Math.min(0.1, (t - (last || t)) / 1000);
       last = t;
-      acc += dt * speed;
+      acc += dt * speed * (performance.now() < view.slowUntil ? 0.18 : 1);
       let steps = 0;
       while (acc >= 0.05 && !battle.done && steps++ < 8) { battle.step(0.05); acc -= 0.05; }
       const ev = battle.events;
@@ -528,11 +555,20 @@
       const win = res.win;
       const box = document.createElement('div');
       box.className = 'result ' + (win ? 'win' : 'lose');
-      box.innerHTML = `<div class="rbox">
+      const score = (u) => { const st = view.stats[u.key] || { dmg: 0, heal: 0 }; return st.dmg + st.heal; };
+      const top = Math.max(1, ...mine.map(score));
+      const mvp = mine.slice().sort((a, b) => score(b) - score(a))[0];
+      const mst = view.stats[mvp.key] || { dmg: 0, heal: 0 };
+      const mh = FR.HERO[mvp.heroId];
+      box.innerHTML = `${win ? '<div class="rays"></div>' : ''}<div class="rbox">
         <div class="rtitle">${res.title}</div>
+        <div class="mvp" style="--tc:${tierColor(mh.tier)}"><img src="art/heroes/${mvp.heroId}.webp" alt=""><div><small>Bester Kämpfer</small><b>${esc(mh.name)}</b><span>${fmt(mst.dmg)} Schaden${mst.heal ? ' · ' + fmt(mst.heal) + ' Heilung' : ''}</span></div></div>
+        <div class="dbars">${mine.map((u, i) => `<div class="db${u.alive ? '' : ' down'}" style="--d:${0.25 + i * 0.08}s"><span class="face" style="border-color:${tierColor(u.tier)}">${FR.heroSvg(u.heroId)}</span><i><b style="--w:${((score(u) / top) * 100).toFixed(1)}%"></b></i><em>${fmt(score(u))}</em></div>`).join('')}</div>
         <div class="rbody">${res.body}</div>
         <div class="row" style="justify-content:center;margin-top:16px">${res.next ? `<button class="btn main" id="bnext">${res.next}</button>` : ''}<button class="btn" id="bclose">Zurück</button></div></div>`;
       el.appendChild(box);
+      box.querySelectorAll('.loot > *').forEach((n, i) => (n.style.animationDelay = 0.7 + i * 0.18 + 's'));
+      FR.sfx && FR.sfx.play(win ? 'win' : 'lose');
       const close = () => { el.remove(); battleOpen = false; render(); };
       $('#bclose', box).addEventListener('click', close);
       const nx = $('#bnext', box);
@@ -605,6 +641,8 @@
     help: (d) => { const n = FR.requestHelp(S, d.b); if (n) toast('Hilfe angefordert. Bündnismitglieder helfen gleich.'); },
     builder: () => { if (FR.buyBuilder(S)) toast('Zweiter Baumeister eingestellt!'); },
     open: (d) => openChest(d.c),
+    closesummon: () => { const o = $('#summon'); if (o) o.remove(); },
+    sound: () => { FR.sfx.toggle(); settingsSheet(false); },
     freechest: () => { if (FR.claimFreeChest(S)) toast('Gratis-Kampftruhe erhalten!'); },
     buy: (d) => buySheet(d.p),
     confirmbuy: (d) => {
@@ -638,6 +676,7 @@
     if (!b || b.disabled || battleOpen) return;
     const fn = ACTIONS[b.dataset.act];
     if (!fn) return;
+    if (FR.sfx && !['open', 'sound'].includes(b.dataset.act)) FR.sfx.play('click');
     fn(b.dataset);
     save();
     if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'team-in'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
@@ -682,8 +721,39 @@
     lastDay = S.day;
     window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => S);
     render();
-    if (!S.login.claimed) setTimeout(questSheet, 400);
+    motes();
+    titleScreen(() => { if (!S.login.claimed) setTimeout(questSheet, 300); });
     setInterval(tickNow, 1000);
+  }
+
+  // Schwebende Lichtfunken hinter der Oberfläche
+  function motes() {
+    const m = document.createElement('div');
+    m.className = 'motes';
+    m.setAttribute('aria-hidden', 'true');
+    m.innerHTML = Array.from({ length: 18 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--t:${(9 + Math.random() * 10).toFixed(1)}s;animation-delay:-${(Math.random() * 18).toFixed(1)}s;--x:${(Math.random() * 60 - 30).toFixed(0)}px;--z:${(0.5 + Math.random()).toFixed(2)}"></i>`).join('');
+    app.prepend(m);
+  }
+
+  // Titelbildschirm mit den fünf Kristallen; die erste Berührung schaltet auch den Ton frei
+  function titleScreen(done) {
+    const gem = (c) => `<svg viewBox="0 0 20 34" aria-hidden="true"><path d="M10 0 20 11 10 34 0 11Z" fill="${c}"/><path d="M10 0 14 11 10 34 6 11Z" fill="#fff" opacity=".38"/><path d="M0 11h20" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/></svg>`;
+    const t = document.createElement('div');
+    t.id = 'title';
+    t.innerHTML = `<div class="t-art"></div><div class="t-veil"></div>
+      <div class="t-logo"><div class="t-gems">${FR.NATION_IDS.map((n, i) => `<span style="--i:${i}">${gem(FR.NATIONS[n].color)}</span>`).join('')}</div>
+        <h1>Fünf Reiche</h1><p>Helden · Kristalle · Bündnisse</p></div>
+      <button class="t-start">Tippe, um zu beginnen</button>
+      <small class="t-foot">Prototyp · Spielstand wird im Browser gespeichert</small>`;
+    app.appendChild(t);
+    let gone = false;
+    t.addEventListener('click', () => {
+      if (gone) return;
+      gone = true;
+      if (FR.sfx) { FR.sfx.unlock(); FR.sfx.play('start'); }
+      t.classList.add('go');
+      setTimeout(() => { t.remove(); done(); }, 650);
+    });
   }
   const hot = window.claude && window.claude.hot;
   if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
