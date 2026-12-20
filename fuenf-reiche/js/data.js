@@ -127,14 +127,23 @@
   };
 
   // Truhen. "kampf" wird nur erspielt (nie gekauft). Kronen-Truhen garantieren eine Stufe.
+  // Alle Truhen können jeden Helden von C bis Elite enthalten, nur die Chancen unterscheiden sich.
+  // cur: 'frei' = erspielt, 'gold' = Spielgold (Preis wächst mit der Kampagne), 'kronen' = Kronen.
+  // pity: spätestens bei der n-ten Öffnung ohne Treffer kommt mindestens Stufe min (Zähler pro Truhe).
+  const NORMAL = (FR.NORMAL_ODDS = { C: 52, B: 29, A: 12.4, S: 4.5, SS: 1.0, 'SS+': 0.6, E: 0.5 });
   FR.CHESTS = {
-    kampf: { name: 'Kampftruhe', price: 0, odds: { C: 50, B: 30, A: 14, S: 5, SS: 1 },
-             text: 'Wird nur erspielt: Kampagne, Tagesaufgaben, Bündnis. Kann nicht gekauft werden.' },
-    gA:    { name: 'Truhe der Veteranen', price: 120, odds: { A: 100 }, text: 'Garantiert ein zufälliger Held der Stufe A.' },
-    gS:    { name: 'Truhe der Helden',    price: 600, odds: { S: 100 }, text: 'Garantiert ein zufälliger Held der Stufe S.' },
-    gSS:   { name: 'Truhe der Legenden',  price: 2500, odds: { SS: 100 }, text: 'Garantiert ein zufälliger Held der Stufe SS.' },
-    gSSp:  { name: 'Truhe der Mythen',    price: 8000, odds: { 'SS+': 100 }, text: 'Garantiert ein zufälliger Held der Stufe SS+.' },
-    elite: { name: 'Elite-Truhe',         price: 20000, odds: { E: 100 }, text: 'Garantiert einer der 5 Elite-SS+-Helden, einer pro Reich.' },
+    kampf: { name: 'Kampftruhe', cur: 'frei', odds: NORMAL, pity: { n: 40, min: 'SS' }, color: '#c08a4a',
+             text: 'Wird erspielt: Kampagne, Aufgaben, alle 12 Std gratis. Gleiche Chancen wie die Goldtruhe.' },
+    gold:  { name: 'Goldtruhe', art: 'gA', cur: 'gold', odds: NORMAL, pity: { n: 40, min: 'SS' }, color: '#f1c75b',
+             text: 'Für Spielgold. Alle Helden von C bis Elite möglich.' },
+    gS:    { name: 'Heldentruhe', cur: 'kronen', price: 600, odds: { B: 24, A: 34, S: 26, SS: 11, 'SS+': 3.5, E: 1.5 }, pity: { n: 20, min: 'SS' }, color: '#9b5de5',
+             text: 'Keine C-Helden, deutlich mehr S und SS.' },
+    gSS:   { name: 'Legendentruhe', cur: 'kronen', price: 2500, odds: { A: 18, S: 34, SS: 30, 'SS+': 12, E: 6 }, pity: { n: 10, min: 'SS+' }, color: '#f0a020',
+             text: 'Ab Stufe A, fast jede dritte ist SS.' },
+    gSSp:  { name: 'Mythentruhe', cur: 'kronen', price: 7000, odds: { S: 20, SS: 36, 'SS+': 32, E: 12 }, pity: { n: 12, min: 'E' }, color: '#e8453c',
+             text: 'Ab Stufe S, jede dritte ist SS+.' },
+    elite: { name: 'Elite-Truhe', cur: 'kronen', price: 14000, odds: { SS: 35, 'SS+': 40, E: 25 }, pity: { n: 6, min: 'E' }, color: '#ffd23f',
+             text: 'Nur SS, SS+ und Elite. Jede vierte ist Elite.' },
   };
   FR.DUPE_SHARDS = 10; // Doppelter Held wird zu Splittern für Sterne
   FR.STAR_COST = [0, 10, 20, 40, 80]; // Splitter für Stern 2..5

@@ -469,3 +469,12 @@ img.chest-art,img.bld{object-fit:contain;display:block}
 .hcard .nbadge{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--nc) 70%,transparent)) drop-shadow(0 1px 2px #000)}
 .hcard .newtag{position:absolute;z-index:3;top:30px;left:5px;padding:1px 6px;border-radius:6px;background:linear-gradient(#ff8a7a,#d9483b);color:#fff;font-size:10px;font-weight:900;box-shadow:0 0 8px rgba(255,90,70,.7);animation:pulse 1.4s ease-in-out infinite}
 .hcard .up+.newtag,.hcard .newtag{top:auto;bottom:36px}
+/* Truhen-Chancen */
+.tierodds{list-style:none;margin:4px 0 0;padding:0;width:100%;display:grid;gap:3px}
+.tierodds li{display:grid;grid-template-columns:38px 1fr 46px;align-items:center;gap:6px;font-size:12px}
+.tierodds span{font-weight:900;color:var(--tc);text-align:left}
+.tierodds i{height:6px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden}
+.tierodds i b{display:block;height:100%;background:var(--tc);box-shadow:0 0 6px var(--tc)}
+.tierodds em{font-style:normal;font-weight:800;text-align:right}
+.chest .pity{font-size:11px;color:var(--soft);line-height:1.3;margin-top:2px}
+.chest .gt{background:linear-gradient(#fff3c0,#ffd23f);color:#3a2300}

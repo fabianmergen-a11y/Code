@@ -181,7 +181,7 @@
   FR.icon = (name, cls) => `<svg viewBox="0 0 24 24" class="ic ${cls || ''}" aria-hidden="true">${I[name] || ''}</svg>`;
 
   // Gemalte Truhen und Gebäude (mit gezeichneter Ersatzgrafik, falls ein Bild fehlt)
-  FR.chestImg = (cid, color, cls) => `<img class="chest-art${cls ? ' ' + cls : ''}" src="art/chests/${cid}.webp" alt="" onerror="this.outerHTML=FR.chestSvg('${color || '#c08a4a'}')">`;
+  FR.chestImg = (cid, color, cls) => `<img class="chest-art${cls ? ' ' + cls : ''}" src="art/chests/${(FR.CHESTS && FR.CHESTS[cid] && FR.CHESTS[cid].art) || cid}.webp" alt="" onerror="this.outerHTML=FR.chestSvg('${color || '#c08a4a'}')">`;
   FR.buildingImg = (b) => `<img class="bld" src="art/buildings/${b}.webp" alt="" onerror="this.outerHTML=FR.buildingSvg('${b}')">`;
 
   // Gemalte Splash-Art (art/heroes/<id>.webp) über der SVG-Figur. Fehlt das Bild, bleibt die SVG sichtbar.

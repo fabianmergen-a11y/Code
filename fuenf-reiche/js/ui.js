@@ -302,18 +302,25 @@
   }
 
   // ---------- Truhen & Shop ----------
+  const TIER_SHORT = (t) => (t === 'E' ? 'Elite' : t);
   function chestCard(cid) {
     const c = FR.CHESTS[cid];
-    const tierKey = Object.keys(c.odds).length === 1 ? Object.keys(c.odds)[0] : 'S';
-    const color = cid === 'kampf' ? '#c08a4a' : tierColor(tierKey);
+    const color = c.color;
     const pool = FR.chestPool(cid);
-    const odds = `<details class="odds"><summary>Inhalt und Chancen</summary><ul>${pool.map((e) => `<li><span>${esc(FR.HERO[e.id].name)} <span class="muted">(${tierName(e.tier)}, ${FR.NATIONS[FR.HERO[e.id].nation].name})</span></span><b>${e.p.toFixed(2).replace('.', ',')} %</b></li>`).join('')}</ul></details>`;
-    const btn = cid === 'kampf'
-      ? `<button class="btn go" data-act="open" data-c="kampf" ${S.chests.kampf > 0 ? '' : 'disabled'}>Öffnen (${S.chests.kampf})</button>`
-      : `<button class="btn main" data-act="open" data-c="${cid}" ${S.kronen >= c.price ? '' : 'disabled'}>${kron(c.price)}</button>`;
-    return `<div class="chest" style="--tc:${color}">${cid !== 'kampf' ? `<span class="gt">${tierName(tierKey)}</span>` : ''}${FR.chestImg(cid, color)}
-      <b>${esc(c.name)}</b><p class="tagline">${esc(c.text)}</p>${btn}${odds}</div>`;
+    const bars = FR.TIERS.filter((t) => c.odds[t.id]).map((t) => `<li style="--tc:${t.color}"><span>${TIER_SHORT(t.id)}</span><i><b style="width:${Math.max(1.5, c.odds[t.id])}%"></b></i><em>${String(c.odds[t.id]).replace('.', ',')} %</em></li>`).join('');
+    const left = FR.pityLeft(S, cid);
+    const pity = c.pity ? `<p class="pity">Garantie: spätestens bei der ${c.pity.n}. Öffnung mindestens <b style="color:${tierColor(c.pity.min)}">${TIER_SHORT(c.pity.min)}</b> · noch <b>${left}</b></p>` : '';
+    const odds = `<details class="odds"><summary>Alle Helden einzeln</summary><ul>${pool.map((e) => `<li><span>${esc(FR.HERO[e.id].name)} <span class="muted">(${tierName(e.tier)}, ${FR.NATIONS[FR.HERO[e.id].nation].name})</span></span><b>${e.p.toFixed(2).replace('.', ',')} %</b></li>`).join('')}</ul></details>`;
+    const can = FR.canOpenChest(S, cid);
+    const btn = c.cur === 'frei'
+      ? `<button class="btn go" data-act="open" data-c="${cid}" ${can ? '' : 'disabled'}>Öffnen (${S.chests.kampf})</button>`
+      : c.cur === 'gold'
+        ? `<button class="btn main" data-act="open" data-c="${cid}" ${can ? '' : 'disabled'}>${gold(FR.chestPrice(S, cid))}</button>`
+        : `<button class="btn main" data-act="open" data-c="${cid}" ${can ? '' : 'disabled'}>${kron(c.price)}</button>`;
+    return `<div class="chest" style="--tc:${color}"><span class="gt">Elite ${String(c.odds.E).replace('.', ',')} %</span>${FR.chestImg(cid, color)}
+      <b>${esc(c.name)}</b><p class="tagline">${esc(c.text)}</p>${btn}<ul class="tierodds">${bars}</ul>${pity}${odds}</div>`;
   }
+
   function viewTruhen() {
     const freeReady = FR.freeChestReady(S);
     return `
@@ -322,7 +329,7 @@
       <div class="card hint" style="margin-bottom:12px"><span class="grow">${freeReady ? '<b>Gratis-Kampftruhe bereit!</b>' : 'Nächste Gratis-Kampftruhe in <b data-until="' + S.freeChestAt + '"></b>'}</span>
         <button class="btn go" data-act="freechest" ${freeReady ? '' : 'disabled'}>Abholen</button></div>
       <div class="chests">${Object.keys(FR.CHESTS).map(chestCard).join('')}</div>
-      <p class="note" style="margin-top:12px">Jede Kronen-Truhe garantiert ihre Stufe. Innerhalb der Stufe ist jeder Held gleich wahrscheinlich. Doppelte Helden werden zu ${FR.DUPE_SHARDS} Splittern für Sterne. Kampftruhen gibt es nur durch Spielen.</p>
+      <p class="note" style="margin-top:12px">Jede Truhe kann jeden Helden von C bis Elite enthalten, die Chancen stehen auf der Truhe. Innerhalb einer Stufe ist jeder Held gleich wahrscheinlich. Der Garantie-Zähler zählt pro Truhe und beginnt nach jedem Treffer neu. Doppelte Helden werden zu ${FR.DUPE_SHARDS} Splittern für Sterne. Die Goldtruhe wird mit der Kampagne teurer.</p>
     </section>
     <section class="sec">
       <div class="h-row"><h2>Shop</h2></div>
@@ -330,8 +337,8 @@
         <button class="btn main" data-act="buy" data-p="starter">${FR.STARTER.gold} Reddit-Gold</button></div></div>` : ''}
       <div class="packs">${FR.PACKS.map((p) => `<div class="pack"><span class="amt">${FR.icon('krone')}${fmt(p.kronen)}</span><span class="small muted">${esc(p.name)}</span>
         <button class="btn main" data-act="buy" data-p="${p.id}">${p.gold} Reddit-Gold</button></div>`).join('')}
-        <div class="pack"><span class="amt">${FR.icon('gold')}${fmt(FR.goldsackAmount(S))}</span><span class="small muted">Goldsack (${FR.GOLDSACK.hours} Std Mine)</span>
-        <button class="btn" data-act="goldsack" ${S.kronen >= FR.GOLDSACK.kronen ? '' : 'disabled'}>${kron(FR.GOLDSACK.kronen)}</button></div>
+        ${FR.GOLD_OFFERS.map((o) => `<div class="pack"><span class="amt">${FR.icon('gold')}${fmt(FR.goldOfferAmount(S, o.id))}</span><span class="small muted">${esc(o.name)} · reicht für ${o.chests} Goldtruhe${o.chests > 1 ? 'n' : ''}</span>
+        <button class="btn" data-act="goldsack" data-o="${o.id}" ${S.kronen >= o.kronen ? '' : 'disabled'}>${kron(o.kronen)}</button></div>`).join('')}
       </div>
       <p class="note" style="margin-top:12px">Prototyp: Käufe sind simuliert, es wird kein echtes Geld abgebucht. In der Reddit-Version läuft die Zahlung über Reddit-Gold. Du hast bisher simuliert ${S.spentReal} Reddit-Gold ausgegeben.</p>
     </section>`;
@@ -349,18 +356,18 @@
   // Beschwörung: Truhe lädt sich auf, Lichtsäule in der Farbe der gezogenen Stufe, dann die Karte
   function openChest(cid) {
     const res = FR.openChest(S, cid);
-    if (!res) { toast(cid === 'kampf' ? 'Keine Kampftruhe vorhanden.' : 'Nicht genug Kronen.'); return; }
+    const cur = FR.CHESTS[cid].cur;
+    if (!res) { toast(cur === 'frei' ? 'Keine Kampftruhe vorhanden.' : cur === 'gold' ? 'Nicht genug Gold.' : 'Nicht genug Kronen.'); return; }
     save();
     closeSheet();
     const old = $('#summon');
     if (old) old.remove();
     const c = FR.CHESTS[cid];
-    const tierKey = Object.keys(c.odds).length === 1 ? Object.keys(c.odds)[0] : 'S';
-    const color = cid === 'kampf' ? '#c08a4a' : tierColor(tierKey);
+    const color = c.color;
     const h = FR.HERO[res.heroId];
     const hc = tierColor(h.tier);
     const lvl = Math.max(0, FR.tierIdx(h.tier) - 2); // ab S steigt die Pracht
-    const again = cid === 'kampf' ? S.chests.kampf > 0 : S.kronen >= c.price;
+    const again = FR.canOpenChest(S, cid);
     const ov = document.createElement('div');
     ov.id = 'summon';
     ov.className = 'summon lv' + lvl;
@@ -387,6 +394,7 @@
         ${heroCard(res.heroId, { noTeam: true, noUp: true })}
         <h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)} · ${FR.NATIONS[h.nation].name} · ${FR.ROLES[h.role].name}</p>
         <p class="sm-new">${res.isNew ? 'Neuer Held!' : 'Doppelt: +' + res.shards + ' Splitter'}</p>
+        ${res.pity ? '<p class="small" style="color:var(--gold)">Garantie eingelöst</p>' : ''}
         ${res.autoTeam ? '<p class="small muted">Automatisch ins Team gesetzt.</p>' : ''}
         <div class="row" style="margin-top:14px;justify-content:center">${again ? `<button class="btn main" data-act="open" data-c="${cid}">Noch eine</button>` : ''}<button class="btn" data-act="closesummon">Weiter</button></div></div>`;
     }
@@ -677,7 +685,7 @@
       if (r && typeof r === 'object') { toast('Starterpaket gekauft!'); save(); render(); return; }
       if (r) toast('Kronen gutgeschrieben (simuliert).');
     },
-    goldsack: () => { const g = FR.buyGoldsack(S); if (g) toast('+' + fmt(g) + ' Gold'); },
+    goldsack: (d) => { const g = FR.buyGoldsack(S, d.o); if (g) toast('+' + fmt(g) + ' Gold'); },
     join: (d) => { FR.joinAlliance(S, d.a); toast('Willkommen im Bündnis!'); },
     leave: () => { FR.leaveAlliance(S); },
     boss: fightBoss,

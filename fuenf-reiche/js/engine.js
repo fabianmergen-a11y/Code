@@ -10,13 +10,15 @@
     starStat: 0.07,      // +7 % pro Stern
     forgeStat: 0.017,    // +1,7 % pro Schmiede-Stufe
     capBase: 10, capPer: 5,
-    enemyBase: 0.5, enemyGrowEarly: 1.06, earlyStages: 20, enemyGrow: 1.05, enemyGrowLate: 1.0, // Gegnerstärke pro Kampagnenstufe
+    enemyBase: 0.5, enemyGrowEarly: 1.06, earlyStages: 20, enemyGrow: 1.05, enemyGrowLate: 1.0002, // Gegnerstärke pro Kampagnenstufe
     stageGoldBase: 70, stageGoldGrow: 1.12,
     mineBase: 120, mineGrow: 1.27, mineStage: 0.05,
     buildTimeBase: 5, buildTimeGrow: 1.95, buildTimeMax: 48 * 3600,
     freeSpeedup: 30,     // Sekunden: kürzere Restzeit ist gratis
-    freeChestEvery: 6 * 3600,
+    freeChestEvery: 12 * 3600,
     bossAttempts: 3, arenaTickets: 5,
+    goldChestMul: 6,     // Goldtruhe = 6 Kampagnensiege an Gold
+    chestEvery: 10,       // Kampftruhe jede n-te Kampagnenstufe
     bossHp: 1.3, bossAtk: 1.05, // Anführer jeder 10. Stufe
     traitArmor: 0.35, traitDodge: 0.3, traitThorns: 0.35, traitRegen: 0.05, // Eigenschaften der Anführer-Stufen
   };
@@ -180,7 +182,7 @@
 
   FR.stageReward = function (n) {
     const r = { gold: Math.round(FR.BAL.stageGoldBase * Math.pow(FR.BAL.stageGoldGrow, n - 1)), kronen: 0, chests: 0 };
-    if (n % 3 === 0) r.chests = 1;
+    if (n % FR.BAL.chestEvery === 0) r.chests = 1;
     if (n % 5 === 0) r.kronen += 10;
     if (FR.isBossStage(n)) { r.kronen += 20; r.chests += 1; }
     return r;
@@ -370,6 +372,17 @@
   };
 
   // ---------- Truhen ----------
+  // Goldtruhe: kostet so viel wie etwa drei Kampagnensiege auf der aktuellen Stufe
+  FR.chestPrice = (S, chestId) => {
+    const c = FR.CHESTS[chestId];
+    if (c.cur === 'gold') return Math.round(FR.stageReward(Math.max(1, S.stage)).gold * FR.BAL.goldChestMul);
+    return c.price || 0;
+  };
+  FR.canOpenChest = (S, chestId) => {
+    const c = FR.CHESTS[chestId];
+    return c.cur === 'frei' ? S.chests.kampf > 0 : c.cur === 'gold' ? S.gold >= FR.chestPrice(S, chestId) : S.kronen >= c.price;
+  };
+  FR.pityLeft = (S, chestId) => { const c = FR.CHESTS[chestId]; return c.pity ? c.pity.n - ((S.pity && S.pity[chestId]) || 0) : null; };
   FR.chestPool = function (chestId) {
     const odds = FR.CHESTS[chestId].odds;
     const list = [];
@@ -388,20 +401,33 @@
   };
   FR.openChest = function (S, chestId, rand) {
     const c = FR.CHESTS[chestId];
-    if (chestId === 'kampf') {
+    if (c.cur === 'frei') {
       if (S.chests.kampf <= 0) return null;
       S.chests.kampf--;
+    } else if (c.cur === 'gold') {
+      const pr = FR.chestPrice(S, chestId);
+      if (S.gold < pr) return null;
+      S.gold -= pr;
     } else {
       if (S.kronen < c.price) return null;
       S.kronen -= c.price;
     }
     rand = rand || Math.random;
     const pool = FR.chestPool(chestId);
-    const roll = () => { let x = rand() * 100; for (const e of pool) { if ((x -= e.p) <= 0) return e; } return pool[pool.length - 1]; };
+    const rollIn = (list) => { const tot = list.reduce((a, e) => a + e.p, 0); let x = rand() * tot; for (const e of list) { if ((x -= e.p) <= 0) return e; } return list[list.length - 1]; };
+    const roll = () => rollIn(pool);
     let pick = roll();
-    // Einstieg: bis zum 8. Helden gibt die Kampftruhe immer einen neuen Helden (gleiche Stufenchancen)
-    for (let i = 0; i < 20 && chestId === 'kampf' && Object.keys(S.heroes).length < 8 && S.heroes[pick.id]; i++) pick = roll();
-    const res = { heroId: pick.id, chest: chestId, isNew: !S.heroes[pick.id] };
+    // Einstieg: bis zum 8. Helden geben Kampf- und Goldtruhe immer einen neuen Helden (gleiche Stufenchancen)
+    for (let i = 0; i < 20 && c.cur !== 'kronen' && Object.keys(S.heroes).length < 8 && S.heroes[pick.id]; i++) pick = roll();
+    // Garantie: spätestens bei der n-ten Öffnung ohne Treffer mindestens Stufe min
+    S.pity = S.pity || {};
+    let pityHit = false;
+    if (c.pity) {
+      const min = FR.tierIdx(c.pity.min), cnt = (S.pity[chestId] || 0) + 1;
+      if (cnt >= c.pity.n && FR.tierIdx(pick.tier) < min) { pick = rollIn(pool.filter((e) => FR.tierIdx(e.tier) >= min)); pityHit = true; }
+      S.pity[chestId] = FR.tierIdx(pick.tier) >= min ? 0 : cnt;
+    }
+    const res = { heroId: pick.id, chest: chestId, isNew: !S.heroes[pick.id], pity: pityHit };
     if (res.isNew) S.heroes[pick.id] = { lvl: 1, stars: 1, shards: 0 };
     else { S.heroes[pick.id].shards += FR.DUPE_SHARDS; res.shards = FR.DUPE_SHARDS; }
     // Neuer Held kommt automatisch ins Team, wenn ein Platz frei ist
@@ -431,12 +457,19 @@
     return FR.openChest(S, chestId);
   };
   // Goldsack: sofort der Minenertrag von 8 Stunden gegen Kronen
-  FR.GOLDSACK = { hours: 8, kronen: 60 };
-  FR.goldsackAmount = (S) => Math.round(FR.mineRate(S) * FR.GOLDSACK.hours);
-  FR.buyGoldsack = function (S) {
-    if (S.kronen < FR.GOLDSACK.kronen) return false;
-    S.kronen -= FR.GOLDSACK.kronen;
-    const g = FR.goldsackAmount(S);
+  // Spielgold im Shop: Menge richtet sich nach dem Preis der Goldtruhe
+  FR.GOLD_OFFERS = [
+    { id: 'sack', name: 'Goldsack', kronen: 60, chests: 1 },
+    { id: 'kiste', name: 'Goldkiste', kronen: 500, chests: 10 },
+  ];
+  FR.GOLDSACK = FR.GOLD_OFFERS[0];
+  FR.goldOfferAmount = (S, id) => FR.chestPrice(S, 'gold') * (FR.GOLD_OFFERS.find((o) => o.id === id) || FR.GOLDSACK).chests;
+  FR.goldsackAmount = (S) => FR.goldOfferAmount(S, 'sack');
+  FR.buyGoldsack = function (S, id = 'sack') {
+    const o = FR.GOLD_OFFERS.find((x) => x.id === id) || FR.GOLDSACK;
+    if (S.kronen < o.kronen) return false;
+    S.kronen -= o.kronen;
+    const g = FR.goldOfferAmount(S, o.id);
     S.gold += g;
     return g;
   };

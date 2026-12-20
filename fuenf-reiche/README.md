@@ -20,10 +20,10 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 
   Nach einer Niederlage zeigt das Spiel bis zu 3 konkrete Tipps, zum Beispiel den passenden Konter, einen ungenutzten Nationsbonus oder die Kaserne als Engpass.
 - **Festung:** Goldmine, Kaserne (Heldenstufen-Grenze), Schmiede (+5 % Werte pro Stufe), Schatzkammer (Offline-Speicher). Die Bauzeiten steigen von Sekunden auf bis zu 48 Stunden und lassen sich mit Kronen verkürzen. Unter 30 Sekunden ist das gratis.
-- **Truhen:** Die Kampftruhe gibt es nur durch Spielen, sie ist nicht kaufbar. Kronen-Truhen garantieren eine Stufe (A, S, SS, SS+ oder Elite SS+). Alle Chancen stehen im Spiel unter „Inhalt und Chancen“. Doppelte Helden werden zu Splittern für Sterne.
+- **Truhen:** Jede Truhe ist zufällig, keine garantiert eine bestimmte Stufe. Kampftruhe (erspielt) und Goldtruhe (für Spielgold) haben dieselben Chancen von C bis Elite. Kronen-Truhen werden teurer und dafür besser. Jede Truhe hat eine sichtbare Garantie (Zähler). Alle Chancen und alle Helden stehen auf der Truhenkarte. Doppelte Helden werden zu Splittern für Sterne.
 - **Bündnis:** Wochenboss mit Meilenstein-Belohnungen, Bauhilfe, Spenden und Rangliste. Im Prototyp sind die Mitglieder Computer-Spieler.
 - **Arena:** 5 Kämpfe pro Tag gegen Computer-Teams, mit Wertung und Rang.
-- **Täglich:** Login-Serie über 7 Tage, 6 Aufgaben, alle 6 Stunden eine Gratis-Kampftruhe.
+- **Täglich:** Login-Serie über 7 Tage, 6 Aufgaben, alle 12 Stunden eine Gratis-Kampftruhe.
 - **Shop (simuliert):** Kronen-Pakete in Reddit-Gold, ein Starterpaket, ein Goldsack und ein zweiter Baumeister.
 
 ## Freischaltungen
@@ -83,19 +83,32 @@ Median aus 9 Durchläufen, Zeit bis Kampagnenstufe:
 
 | Stufe | Gratis | Klein | Mittel | Groß | Gratis ÷ Mittel |
 |---|---|---|---|---|---|
-| 40 | 24 min | 16 min | 14 min | sofort | 1,7× |
-| 50 | 35 h | 2,1 T | 38 h | 4 min | 0,9× |
-| 60 | 3,5 T | 4,2 T | 2,5 T | 12 min | 1,4× |
-| 70 | 7,6 T | 7,6 T | 3,2 T | 28 min | 2,4× |
-| 80 | 21 T | 20 T | 5,5 T | 1 h | 3,9× |
-| 90 | 55 T | 41 T | 16,5 T | 14 h | 3,3× |
-| 100 | 76 T | 58 T | 35 T | 2,5 T | 2,2× |
-| 120 | – | – | 84 T | 18,5 T | |
-| 140 | – | – | – | 60 T | |
+| 40 | 32 min | 16 min | 18 min | 18 min | 1,8× |
+| 50 | 3,3 T | 2,5 T | 2,6 T | 2,6 T | 1,3× |
+| 60 | 7,6 T | 4,5 T | 3,1 T | 5,3 T | 2,5× |
+| 70 | 10,6 T | 5,1 T | 3,6 T | 6,1 T | 3,0× |
+| 80 | 10,6 T | 5,3 T | 6,1 T | 6,2 T | 1,7× |
+| 90 | 12,3 T | 10,5 T | 9,1 T | 11,2 T | 1,4× |
+| 100 | 34 T | 20 T | 10 T | 21 T | 3,4× |
+| 120 | – | 27 T | 21 T | 28 T | |
+| 130 | – | 85 T | – | 55 T | |
 
-Mittlere Zahler sind im Schnitt etwa doppelt so schnell. Ein kleiner Kauf hilft nur am Anfang, danach liegt er beim Gratis-Spieler. Große Zahler springen mit SS+- und Elite-Helden weit nach vorn, werden aber ab Stufe ~120 trotz 5000 Gold pro Woche deutlich langsamer (Elite-Duplikate für Sterne sind teuer).
+Mittlere Zahler sind etwa 1,3- bis 3,4-mal so schnell. Weil jeder SS+- oder Elite-Treffer riesig ist, streut das Ergebnis stark: Ein Gratis-Spieler mit Glück kann einen Zahler überholen. Ab Stufe 100 wachsen die Gegner schneller (`enemyGrowLate`), dann reicht auch viel Geld nur noch für kleine Schritte.
 
-Truhenpreise (Kronen; 1500 Kronen ≈ 1000 Reddit-Gold): A 120, S 600, SS 2500, SS+ 8000, Elite 20000. Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstung +35 %, Ausweichen +30 %, Dornen 35 %, Regeneration 5 %/s). Alle Stellschrauben stehen in `FR.BAL` (`js/engine.js`) und `FR.CHESTS` (`js/data.js`).
+### Truhen (`FR.CHESTS`, `js/data.js`)
+
+| Truhe | Preis | C | B | A | S | SS | SS+ | Elite | Garantie |
+|---|---|---|---|---|---|---|---|---|---|
+| Kampftruhe | erspielt | 52 | 29 | 12,4 | 4,5 | 1 | 0,6 | 0,5 | SS bei 40 |
+| Goldtruhe | 6 Kampagnensiege an Gold | 52 | 29 | 12,4 | 4,5 | 1 | 0,6 | 0,5 | SS bei 40 |
+| Heldentruhe | 600 Kronen | – | 24 | 34 | 26 | 11 | 3,5 | 1,5 | SS bei 20 |
+| Legendentruhe | 2500 Kronen | – | – | 18 | 34 | 30 | 12 | 6 | SS+ bei 10 |
+| Mythentruhe | 7000 Kronen | – | – | – | 20 | 36 | 32 | 12 | Elite bei 12 |
+| Elite-Truhe | 14000 Kronen | – | – | – | – | 35 | 40 | 25 | Elite bei 6 |
+
+Angaben in Prozent. 1500 Kronen ≈ 1000 Reddit-Gold. Im Shop gibt es Spielgold für Kronen: Goldsack (60 Kronen, eine Goldtruhe) und Goldkiste (500 Kronen, zehn Goldtruhen). Der Goldpreis wächst mit der Kampagnenstufe.
+
+Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstung +35 %, Ausweichen +30 %, Dornen 35 %, Regeneration 5 %/s). Alle Stellschrauben stehen in `FR.BAL` (`js/engine.js`) und `FR.CHESTS` (`js/data.js`).
 
 ## Dateien
 

@@ -4,6 +4,7 @@ const path = require('path');
 for (const f of ['data', 'battle', 'engine']) require(path.join(__dirname, '..', 'js', f + '.js'));
 const FR = globalThis.FR;
 if (process.env.BAL) Object.assign(FR.BAL, JSON.parse(process.env.BAL));
+if (process.env.ODDS) Object.assign(FR.NORMAL_ODDS, JSON.parse(process.env.ODDS));
 if (process.env.PRICES) for (const [k, v] of Object.entries(JSON.parse(process.env.PRICES))) FR.CHESTS[k].price = v;
 
 let T = Date.UTC(2026, 0, 5, 8, 0, 0); // Montag 8 Uhr
@@ -49,6 +50,8 @@ function session(S, opts) {
   FR.claimFreeChest(S);
   FR.collectMine(S);
   while (S.chests.kampf > 0) FR.openChest(S, 'kampf', rand);
+  // Goldtruhen: nur wenn reichlich Gold übrig ist (Abwägung gegen Helden-Level)
+  for (let k = 0; k < 2 && S.gold >= FR.chestPrice(S, 'gold') * 4; k++) FR.openChest(S, 'gold', rand);
   if (opts.payer) {
     // Zahler: spart auf die beste Truhe, die zu seinem Budget passt (Wochen-Kronen × 2), und kauft sie, sobald genug da ist
     const weekly = opts.weeklyPack ? FR.PACKS.find((x) => x.id === opts.weeklyPack).kronen * (opts.weeklyN || 1) : 0;
