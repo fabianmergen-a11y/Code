@@ -4,13 +4,13 @@
 
   // ---------- Balance-Werte (zentral, damit sie leicht angepasst werden können) ----------
   FR.BAL = {
-    lvlStat: 1.075,      // Werte pro Heldenstufe
+    lvlStat: 1.031,      // Werte pro Heldenstufe
     lvlCost: 1.13,       // Goldkosten pro Heldenstufe
     lvlCostBase: 25,
-    starStat: 0.2,       // +20 % pro Stern
-    forgeStat: 0.05,     // +5 % pro Schmiede-Stufe
+    starStat: 0.07,      // +7 % pro Stern
+    forgeStat: 0.017,    // +1,7 % pro Schmiede-Stufe
     capBase: 10, capPer: 5,
-    enemyBase: 0.5, enemyGrowEarly: 1.08, earlyStages: 20, enemyGrow: 1.11, enemyGrowLate: 1.0, // Gegnerstärke pro Kampagnenstufe
+    enemyBase: 0.5, enemyGrowEarly: 1.06, earlyStages: 20, enemyGrow: 1.05, enemyGrowLate: 1.0, // Gegnerstärke pro Kampagnenstufe
     stageGoldBase: 70, stageGoldGrow: 1.12,
     mineBase: 120, mineGrow: 1.27, mineStage: 0.05,
     buildTimeBase: 5, buildTimeGrow: 1.95, buildTimeMax: 48 * 3600,
@@ -222,10 +222,10 @@
     if (lvlable.length) tips.push(lvlable.length + ' Helden im Team können mit deinem Gold aufsteigen.');
     else if (team.length && team.every((id) => S.heroes[id].lvl >= cap)) tips.push(FR.isUnlocked(S, 'festung') ? 'Alle Helden sind auf der Höchststufe ' + cap + '. Baue die Kaserne aus (+' + FR.BAL.capPer + ' Stufen).' : 'Alle Helden sind auf der Höchststufe ' + cap + '. Öffne Truhen für stärkere Helden. Nach Stufe ' + FR.UNLOCKS[0].stage + ' kommt die Festung dazu.');
     const stars = Object.keys(S.heroes).filter((id) => S.heroes[id].stars < 5 && S.heroes[id].shards >= FR.starCost(S, id));
-    if (stars.length) tips.push(FR.HERO[stars[0]].name + ' kann einen Stern aufwerten (+20 % Werte).');
+    if (stars.length) tips.push(FR.HERO[stars[0]].name + ' kann einen Stern aufwerten (+7 % Werte).');
     if (S.chests.kampf > 0) tips.push('Du hast ' + S.chests.kampf + ' ungeöffnete Kampftruhe(n).');
     if (S.mineStored >= 1 && team.some((id) => S.heroes[id].lvl < cap)) tips.push('In der Goldmine liegen ' + Math.floor(S.mineStored) + ' Gold bereit.');
-    if (FR.busyBuilders(S) < S.builders && FR.canUpgrade(S, 'schmiede')) tips.push('Die Schmiede kann ausgebaut werden: +5 % Werte für alle Helden.');
+    if (FR.busyBuilders(S) < S.builders && FR.canUpgrade(S, 'schmiede')) tips.push('Die Schmiede kann ausgebaut werden: +1,7 % Werte für alle Helden.');
     if (team.length < 5 && Object.keys(S.heroes).length > team.length) tips.push('Im Team ist noch ein Platz frei.');
     if (!tips.length) tips.push(FR.isUnlocked(S, 'festung') ? 'Sammle Gold und warte auf den nächsten Ausbau.' + (S.alliance ? ' Die Bündnis-Hilfe verkürzt Bauzeiten.' : '') : 'Öffne Truhen und verbessere deine Helden.');
     return tips.slice(0, 3);

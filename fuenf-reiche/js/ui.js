@@ -218,7 +218,7 @@
       </div>
       <div class="card" style="margin-top:10px">
         <div class="h-row"><b>Sterne ${o.stars} / 5</b><span class="small muted">${FR.icon('splitter')} ${o.shards}${o.stars < 5 ? ' / ' + starNeed : ''} Splitter</span></div>
-        <button class="btn blue" data-act="star" data-id="${id}" ${o.stars < 5 && o.shards >= starNeed ? '' : 'disabled'}>Stern aufwerten (+20 % Werte)</button>
+        <button class="btn blue" data-act="star" data-id="${id}" ${o.stars < 5 && o.shards >= starNeed ? '' : 'disabled'}>Stern aufwerten (+7 % Werte)</button>
         <p class="small muted" style="margin-top:6px">Splitter gibt es, wenn du einen Helden doppelt aus einer Truhe bekommst.</p>
       </div>
       <div style="margin-top:12px">${inTeam ? `<button class="btn red big" data-act="team-out" data-id="${id}">Aus dem Team</button>` : `<button class="btn go big" data-act="team-in" data-id="${id}">Ins Team</button>`}</div>
@@ -243,7 +243,7 @@
     const fake = { ...S, buildings: { ...S.buildings, [b]: { ...S.buildings[b], lvl } } };
     if (b === 'mine') return fmt(FR.mineRate(fake)) + ' Gold/Std';
     if (b === 'kaserne') return 'Heldenstufe bis ' + FR.levelCap(fake);
-    if (b === 'schmiede') return '+' + Math.round(FR.BAL.forgeStat * (lvl - 1) * 100) + ' % Werte';
+    if (b === 'schmiede') return '+' + (FR.BAL.forgeStat * (lvl - 1) * 100).toFixed(1).replace('.', ',') + ' % Werte';
     if (b === 'schatz') return FR.mineCapHours(fake) + ' Std Speicher';
   }
   function viewFestung() {

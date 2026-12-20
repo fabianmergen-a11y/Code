@@ -67,7 +67,9 @@ Der Stufenfaktor multipliziert Leben und Angriff eines Helden (vor Level, Sterne
 
 | C | B | A | S | SS | SS+ | Elite SS+ |
 |---|---|---|---|---|---|---|
-| 1,0 | 1,45 | 2,1 | 3,4 | 6,8 (2× S) | 10,2 (3× S) | 17 (5× S) |
+| 1,0 | 1,45 | 2,1 | 3,4 | 6,8 (2× S) | 17 (5× S) | 34 (10× S) |
+
+Die Stufe ist der große Hebel, Level, Sterne und Schmiede sind feiner abgestuft: Gegner werden ab Stufe 20 nur noch 5 % pro Kampagnenstufe stärker, ein Heldenlevel bringt +3,1 %, ein Stern +7 %, eine Schmiede-Stufe +1,7 %. Gemessen (`sim`-Kampftest, sonst gleiches Team aus C/B/A-Helden): ein Elite-Held statt eines C-Helden bringt +34 bis +41 Kampagnenstufen, SS+ etwa +24, SS etwa +11. Anführer-Stufen (jede 10.) bremsen zusätzlich, bis das Team zur Eigenschaft passt.
 
 Jede Heldenkarte trägt das Wappen ihres Reichs (Eisenmark Schild, Glutwüste Flamme, Nebelwald Blatt, Frostklan Schneeflocke, Sturmküste Blitz).
 
@@ -77,12 +79,12 @@ Jede Heldenkarte trägt das Wappen ihres Reichs (Eisenmark Schild, Glutwüste Fl
 
 | Zeitpunkt | Gratis | Zahler |
 |---|---|---|
-| 15 Min | Stufe ~33 | ~45 |
-| 1 Std | ~43 | ~59 |
-| Tag 1 | ~49 | ~59 |
-| Tag 7 | ~69 | ~79 |
-| Tag 30 | ~89 | ~99 |
-| Tag 90 | ~108 | ~128 |
+| 15 Min | Stufe ~38 | ~43 |
+| 1 Std | ~49 | ~49 |
+| Tag 1 | ~49 | ~49 |
+| Tag 7 | ~69 | ~69 |
+| Tag 30 | ~86 | ~89 |
+| Tag 90 | ~104 | ~119 |
 
 Am Anfang geht es sehr schnell, danach immer langsamer, aber man kommt nie ganz zum Stehen. Wer zahlt, erreicht dieselben Stufen etwa doppelt so schnell. Alle Stellschrauben stehen zentral in `FR.BAL` in `js/engine.js`.
 
