@@ -232,3 +232,17 @@ p{margin:0}
 @keyframes fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (max-width:380px){#nav button{font-size:11px}.pill{font-size:13px;padding-right:7px}h2{font-size:21px}}
+/* Splash-Art */
+.sprite.art{display:block;position:relative;width:100%;aspect-ratio:1;overflow:hidden;background:radial-gradient(circle at 50% 35%,#fbf4e4,#e6d6b8 70%,color-mix(in srgb,var(--nc) 45%,#d9c6a0))}
+.sprite.art>svg.sprite{position:absolute;inset:0;width:100%;height:100%}
+.sprite.art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 10%;display:block}
+.sprite.art.foe>img{transform:scaleX(-1)}
+.sprite.art.foe::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 22px #b0202acc;pointer-events:none}
+.sprite.art.elite::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 20px #ffd23fbb;pointer-events:none}
+.hcard .sprite.art{aspect-ratio:4/5}
+.slot .hcard .sprite.art{aspect-ratio:auto;height:calc(100% - 20px)}
+.hero-top .hcard .sprite.art,.reveal .hcard .sprite.art{aspect-ratio:2/3}
+.hero-top .hcard .sprite.art>img,.reveal .hcard .sprite.art>img{object-fit:contain;object-position:50% 50%}
+.unit .pic .sprite.art{aspect-ratio:3/4}
+.mini .sprite.art>img{transform:scale(1.9);transform-origin:50% 6%}
+.mini .sprite.art.foe>img{transform:scale(-1.9,1.9)}

@@ -176,4 +176,13 @@
     schliessen: '<path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   };
   FR.icon = (name, cls) => `<svg viewBox="0 0 24 24" class="ic ${cls || ''}" aria-hidden="true">${I[name] || ''}</svg>`;
+
+  // Gemalte Splash-Art (art/heroes/<id>.webp) über der SVG-Figur. Fehlt das Bild, bleibt die SVG sichtbar.
+  const svgFigure = FR.heroSvg;
+  FR.heroSvg = function (heroId, opts = {}) {
+    const h = FR.HERO[heroId];
+    if (!h) return svgFigure(heroId, opts);
+    const cls = 'sprite art' + (opts.enemy ? ' foe' : '') + (opts.mono ? ' mono' : '') + (h.tier === 'E' ? ' elite' : '');
+    return `<span class="${cls}" style="--nc:${FR.NATIONS[h.nation].color}">${svgFigure(heroId, opts)}<img src="art/heroes/${heroId}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
