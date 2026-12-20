@@ -18,6 +18,7 @@
     if (n < 1e9) return (n / 1e6).toFixed(n < 1e7 ? 2 : 1).replace('.', ',') + ' Mio';
     return (n / 1e9).toFixed(2).replace('.', ',') + ' Mrd';
   };
+  FR.fmtNum = (n) => fmt(n);
   const fmtTime = (sec) => {
     sec = Math.max(0, Math.ceil(sec));
     if (sec < 60) return sec + ' Sek';
@@ -48,7 +49,7 @@
     const inTeam = S.team.includes(id);
     const canLv = owned && FR.canLevel(S, id);
     const stars = owned ? o.stars : 0;
-    return `<button class="hcard${owned ? '' : ' locked'}${inTeam && !opts.noTeam ? ' in' : ''}" style="--tc:${tierColor(h.tier)}" data-act="hero" data-id="${id}" aria-label="${esc(h.name)}">
+    return `<button class="hcard${owned ? '' : ' locked'}${inTeam && !opts.noTeam ? ' in' : ''}${FR.tierIdx(h.tier) >= 3 ? ' glow' : ''}" style="--tc:${tierColor(h.tier)}" data-act="hero" data-id="${id}" aria-label="${esc(h.name)}">
       ${FR.heroSvg(id)}
       <span class="tag">${tierName(h.tier)}</span>
       ${owned ? `<span class="lv">Lv ${o.lvl}</span>` : ''}
@@ -62,14 +63,14 @@
 
   // ---------- Kopfzeile & Navigation ----------
   function questBadge() {
-    let n = FR.QUESTS.filter((q) => FR.questDone(S, q) && !S.questClaimed[q.id]).length;
+    let n = FR.activeQuests(S).filter((q) => FR.questDone(S, q) && !S.questClaimed[q.id]).length;
     if (!S.login.claimed) n++;
-    if (!S.questBonus && FR.QUESTS.every((q) => S.questClaimed[q.id])) n++;
+    if (!S.questBonus && FR.activeQuests(S).every((q) => S.questClaimed[q.id])) n++;
     return n;
   }
   function renderTop() {
     $('#top').innerHTML = `
-      <div id="power"><b>${fmt(FR.teamPower(S))}</b><small>Kampfkraft</small></div>
+      <div id="power"><span class="crest">${FR.icon('schwert')}</span><div><b>${fmt(FR.teamPower(S))}</b><small>Kampfkraft</small></div></div>
       <span class="pill">${FR.icon('gold')}${fmt(S.gold)}</span>
       <button class="pill plus" data-act="tab" data-tab="truhen" aria-label="Kronen kaufen">${FR.icon('krone')}${fmt(S.kronen)}<span class="add">${FR.icon('plus')}</span></button>
       <button class="iconbtn" data-act="quests" aria-label="Aufgaben">${FR.icon('aufgaben')}${questBadge() ? `<span class="badge">${questBadge()}</span>` : ''}</button>
@@ -85,13 +86,19 @@
     return '';
   }
   function renderNav() {
-    $('#nav').innerHTML = TABS.map(([id, label, ic]) => {
+    const list = TABS.filter(([id]) => FR.isUnlocked(S, id));
+    const nu = FR.UNLOCKS.find((u) => !FR.isUnlocked(S, u.id));
+    let html = list.map(([id, label, ic]) => {
       const b = navBadge(id);
-      return `<button data-act="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${FR.icon(ic)}${label}${b ? `<span class="badge">${b}</span>` : ''}</button>`;
+      return `<button data-act="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}><span class="ni">${FR.icon(ic)}</span><span class="nl">${label}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`;
     }).join('');
+    if (nu) html += `<button class="locked" data-act="lockinfo" data-u="${nu.id}" aria-label="${esc(nu.name)}: nach Stufe ${nu.stage}"><span class="ni">${FR.icon('schloss')}</span><span class="nl">Stufe ${nu.stage}</span></button>`;
+    $('#nav').style.setProperty('--n', list.length + (nu ? 1 : 0));
+    $('#nav').innerHTML = html;
   }
 
   function render() {
+    if (!FR.isUnlocked(S, tab)) tab = 'kampf';
     renderTop();
     renderNav();
     main.innerHTML = VIEWS[tab]();
@@ -116,36 +123,35 @@
     const myP = FR.teamPower(S), enP = sidePower(enemy);
     const dots = Array.from({ length: 10 }, (_, i) => {
       const st = ch * 10 + i + 1;
-      return `<i class="${st < n ? 'done' : st === n ? 'now' : ''}${st % 10 === 0 ? ' boss' : ''}"></i>`;
+      return `<i class="${st < n ? 'done' : st === n ? 'now' : ''}${st % 10 === 0 ? ' boss' : ''}">${st % 10 === 0 ? FR.icon('krone') : ''}</i>`;
     }).join('');
     const r = FR.stageReward(n);
     const mineG = Math.floor(S.mineStored), cap = FR.mineCap(S);
-    const done = FR.QUESTS.filter((q) => S.questClaimed[q.id]).length;
+    const qs = FR.activeQuests(S), done = qs.filter((q) => S.questClaimed[q.id]).length;
+    const nu = FR.UNLOCKS.find((u) => !FR.isUnlocked(S, u.id));
+    const fig = (id, foe, i, len) => `<img src="art/sprites/${id}.webp" alt="" style="--i:${i};--n:${len}" class="${foe ? 'foe' : ''}" onerror="this.remove()">`;
+    const mine = S.team.filter(Boolean);
     return `
-    <section class="chapter sec">
-      <p class="muted">Kapitel ${ch + 1} · ${FR.chapterName(n)}</p>
-      <h2>Stufe ${n}${FR.isBossStage(n) ? ' · Anführer' : ''}</h2>
-      <div class="dots">${dots}</div>
-      <div class="versus">
-        <div><div class="minis">${S.team.filter(Boolean).map((id) => mini(id)).join('')}</div><p class="pw ${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</p></div>
-        <span class="vs">VS</span>
-        <div style="text-align:right"><div class="minis" style="justify-content:flex-end">${enemy.units.map((u) => mini(u.heroId, true)).join('')}</div><p class="pw">${fmt(enP)}</p></div>
+    <section class="scene sec" style="background-image:url(art/bg/${BG_OF_CHAPTER(n)}.webp)">
+      <div class="scene-top">
+        <span class="chap">Kapitel ${ch + 1} · ${FR.chapterName(n)}</span>
+        <h2>Stufe ${n}</h2>
+        ${FR.isBossStage(n) ? '<span class="bosstag">Anführer</span>' : ''}
       </div>
-      ${enemy.trait ? `<div class="trait"><b>Anführer: ${esc(enemy.trait.name)}</b><p class="small">${esc(enemy.trait.text)}</p><p class="small"><b>Konter:</b> ${esc(enemy.trait.counter)}</p></div>` : ''}
-      <button class="btn main big" data-act="fight" ${S.team.some(Boolean) ? '' : 'disabled'}>${FR.icon('schwert')}Kämpfen</button>
-      <p class="muted center small" style="margin-top:8px">Belohnung: ${gold(r.gold)}${r.kronen ? ' · ' + kron(r.kronen) : ''}${r.chests ? ' · ' + r.chests + ' Kampftruhe' : ''}</p>
+      <div class="path">${dots}</div>
+      <div class="lineup"><div class="side me">${mine.map((id, i) => fig(id, false, i, mine.length)).join('')}</div><div class="side foe">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div></div>
+      <div class="vsbar"><div><small>Dein Team</small><b class="${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</b></div><span class="vs">VS</span><div class="r"><small>Gegner</small><b>${fmt(enP)}</b></div></div>
     </section>
+    ${enemy.trait ? `<div class="trait sec"><b>Anführer: ${esc(enemy.trait.name)}</b><p class="small">${esc(enemy.trait.text)}</p><p class="small"><b>Konter:</b> ${esc(enemy.trait.counter)}</p></div>` : ''}
+    <button class="btn main big fight" data-act="fight" ${S.team.some(Boolean) ? '' : 'disabled'}>${FR.icon('schwert')}Kämpfen</button>
+    <p class="reward">Belohnung ${gold(r.gold)}${r.kronen ? kron(r.kronen) : ''}${r.chests ? `<span class="price">${FR.icon('truhe')}+${r.chests}</span>` : ''}</p>
     <div class="hint sec">${FR.icon('stern')}<span>${esc(nextHint())}</span></div>
     <div class="quick sec">
-      <div class="card"><h3>Goldmine</h3><p class="muted">${fmt(mineG)} / ${fmt(cap)}</p><div class="bar"><i style="width:${Math.min(100, (mineG / cap) * 100)}%"></i></div>
-        <button class="btn go" data-act="collect" ${mineG >= 1 ? '' : 'disabled'}>Einsammeln</button></div>
-      <div class="card"><h3>Truhen</h3><p class="muted">${S.chests.kampf} Kampftruhe${S.chests.kampf === 1 ? '' : 'n'}</p>
-        <p class="small muted">${FR.freeChestReady(S) ? 'Gratis-Truhe bereit!' : 'Gratis in <span data-until="' + S.freeChestAt + '"></span>'}</p>
-        <button class="btn" data-act="tab" data-tab="truhen">Öffnen</button></div>
-      <div class="card"><h3>Aufgaben</h3><p class="muted">${done} von ${FR.QUESTS.length} erledigt</p><div class="bar"><i style="width:${(done / FR.QUESTS.length) * 100}%"></i></div>
-        <button class="btn" data-act="quests">Ansehen</button></div>
-      <div class="card"><h3>Arena</h3><p class="muted">${FR.arenaRank(S.arena.rating)} · ${S.arena.rating}</p><p class="small muted">${S.arena.tickets} Kämpfe heute</p>
-        <button class="btn" data-act="tab" data-tab="arena">Zur Arena</button></div>
+      <button class="tile" data-act="tab" data-tab="truhen">${FR.chestImg('kampf')}<b>Truhen</b><small>${S.chests.kampf ? S.chests.kampf + ' bereit' : FR.freeChestReady(S) ? 'Gratis bereit' : 'Gratis in <span data-until="' + S.freeChestAt + '"></span>'}</small>${S.chests.kampf || FR.freeChestReady(S) ? '<span class="badge">!</span>' : ''}</button>
+      <button class="tile" data-act="quests"><span class="ti">${FR.icon('aufgaben')}</span><b>Aufgaben</b><small>${done} von ${qs.length} erledigt</small><span class="tbar"><i style="width:${(done / qs.length) * 100}%"></i></span></button>
+      ${FR.isUnlocked(S, 'festung') ? `<button class="tile" data-act="collect" ${mineG >= 1 ? '' : 'disabled'}><span class="ti">${FR.icon('gold')}</span><b>Goldmine</b><small>${fmt(mineG)} / ${fmt(cap)}</small><span class="tbar"><i style="width:${Math.min(100, (mineG / cap) * 100)}%"></i></span></button>` : ''}
+      ${FR.isUnlocked(S, 'arena') ? `<button class="tile" data-act="tab" data-tab="arena"><span class="ti">${FR.icon('arena')}</span><b>Arena</b><small>${FR.arenaRank(S.arena.rating)} · ${S.arena.tickets} Kämpfe</small></button>` : ''}
+      ${nu ? `<div class="tile teaser"><span class="ti">${FR.icon('schloss')}</span><b>${esc(nu.name)}</b><small>Nach Stufe ${nu.stage} · noch ${Math.max(0, nu.stage - (n - 1))}</small><span class="tbar"><i style="width:${Math.min(100, ((n - 1) / nu.stage) * 100)}%"></i></span></div>` : ''}
     </div>`;
   }
 
@@ -202,12 +208,12 @@
       </div>
       <p><b>${esc(ab.name)}:</b> ${esc(ab.text)}</p>
       <div class="card" style="margin-top:12px">
-        <div class="h-row"><b>Heldenstufe ${o.lvl} / ${cap}</b><span class="small muted">Max. durch Kaserne</span></div>
+        <div class="h-row"><b>Heldenstufe ${o.lvl} / ${cap}</b><span class="small muted">${FR.isUnlocked(S, 'festung') ? 'Grenze: Kaserne' : 'Grenze steigt mit der Festung'}</span></div>
         <div class="row wrap">
           <button class="btn main grow" data-act="lvl" data-id="${id}" ${FR.canLevel(S, id) ? '' : 'disabled'}>Verbessern ${gold(cost)}</button>
           <button class="btn" data-act="lvlmax" data-id="${id}" ${FR.canLevel(S, id) ? '' : 'disabled'}>Max</button>
         </div>
-        ${o.lvl >= cap ? '<p class="small muted" style="margin-top:6px">Stufengrenze erreicht. Baue die Kaserne aus.</p>' : ''}
+        ${o.lvl >= cap ? `<p class="small muted" style="margin-top:6px">${FR.isUnlocked(S, 'festung') ? 'Stufengrenze erreicht. Baue die Kaserne aus.' : 'Stufengrenze erreicht. Nach Stufe ' + FR.UNLOCKS[0].stage + ' wird die Festung freigeschaltet.'}</p>` : ''}
       </div>
       <div class="card" style="margin-top:10px">
         <div class="h-row"><b>Sterne ${o.stars} / 5</b><span class="small muted">${FR.icon('splitter')} ${o.shards}${o.stars < 5 ? ' / ' + starNeed : ''} Splitter</span></div>
@@ -254,7 +260,7 @@
       else act = `<p class="small muted">${FR.icon('uhr')} ${fmtTime(time)}</p>
           <button class="btn go" data-act="build" data-b="${b}" ${FR.canUpgrade(S, b) ? '' : 'disabled'} style="margin-top:6px">Ausbauen ${gold(cost)}</button>
           ${!free && !busy ? '<p class="small muted">Kein Baumeister frei.</p>' : ''}`;
-      return `<div class="card bcard">${FR.buildingSvg(b)}<div>
+      return `<div class="card bcard">${FR.buildingImg(b)}<div>
         <div class="h-row" style="margin-bottom:4px"><h3>${def.name}</h3><b>Stufe ${x.lvl}</b></div>
         <p class="small muted">${def.text}</p>
         <p class="eff">Jetzt <b>${effectText(b, x.lvl)}</b>${max ? '' : ` → <b>${effectText(b, x.lvl + 1)}</b>`}</p>
@@ -279,7 +285,7 @@
     const btn = cid === 'kampf'
       ? `<button class="btn go" data-act="open" data-c="kampf" ${S.chests.kampf > 0 ? '' : 'disabled'}>Öffnen (${S.chests.kampf})</button>`
       : `<button class="btn main" data-act="open" data-c="${cid}" ${S.kronen >= c.price ? '' : 'disabled'}>${kron(c.price)}</button>`;
-    return `<div class="chest" style="--tc:${color}">${cid !== 'kampf' ? `<span class="gt">${tierName(tierKey)}</span>` : ''}${FR.chestSvg(color, cid === 'elite')}
+    return `<div class="chest" style="--tc:${color}">${cid !== 'kampf' ? `<span class="gt">${tierName(tierKey)}</span>` : ''}${FR.chestImg(cid, color)}
       <b>${esc(c.name)}</b><p class="tagline">${esc(c.text)}</p>${btn}${odds}</div>`;
   }
   function viewTruhen() {
@@ -323,7 +329,7 @@
     const color = cid === 'kampf' ? '#c08a4a' : tierColor(tierKey);
     const h = FR.HERO[res.heroId];
     const again = cid === 'kampf' ? S.chests.kampf > 0 : S.kronen >= c.price;
-    sheet(`<div class="reveal" id="rv">${FR.chestSvg(color, true)}<p class="muted">Die Truhe öffnet sich …</p></div>`);
+    sheet(`<div class="reveal" id="rv">${FR.chestImg(cid, color)}<p class="muted">Die Truhe öffnet sich …</p></div>`);
     setTimeout(() => {
       const rv = $('#rv');
       if (!rv) return;
@@ -355,7 +361,7 @@
     const total = FR.bossTotal(S), pct = Math.min(100, (total / a.bossHp) * 100);
     const miles = FR.BOSS_MILESTONES.map((m, i) => {
       const got = a.claimed.includes(i), ready = !got && pct >= m.pct;
-      return `<button class="${got ? 'got' : ready ? 'ready' : ''}" data-act="mile" data-i="${i}" ${ready ? '' : 'disabled'}>${FR.chestSvg(ready ? '#ffd23f' : '#8a6a44')}${m.pct} %<span class="price">${FR.icon('krone')}${m.kronen}</span></button>`;
+      return `<button class="${got ? 'got' : ready ? 'ready' : ''}" data-act="mile" data-i="${i}" ${ready ? '' : 'disabled'}>${FR.chestImg(ready ? 'gSS' : 'kampf')}${m.pct} %<span class="price">${FR.icon('krone')}${m.kronen}</span></button>`;
     }).join('');
     const members = FR.allianceMembers(S);
     const dcost = Math.round(FR.stageReward(S.stage).gold * 0.5);
@@ -363,7 +369,7 @@
     <section class="card alli sec"><span class="crest">${esc(info.tag)}</span><div><h3>${esc(info.name)}</h3><p class="small muted">${esc(info.motto)}</p></div><button class="btn" data-act="leave" style="min-height:36px;padding:4px 10px">Verlassen</button></section>
     <section class="bosscard sec">
       <div class="h-row"><h2>${esc(boss.name)}</h2><span class="small muted">Endet in <b data-until="${FR.weekEnd(now())}"></b></span></div>
-      ${FR.bossSvg({ nation: boss.nation })}
+      <div class="bossimg"><img src="art/bosses/${boss.nation}.webp" alt="${esc(boss.name)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:FR.bossSvg({nation:'${boss.nation}'})}))"></div>
       <div class="h-row" style="margin:8px 0 4px"><b>${fmt(total)} / ${fmt(a.bossHp)}</b><b>${pct.toFixed(1).replace('.', ',')} %</b></div>
       <div class="bar hp"><i style="width:${pct}%"></i></div>
       <p class="small muted" style="margin-top:6px">Dein Schaden diese Woche: <b>${fmt(a.myDmg)}</b> · Angriffe heute: <b>${a.attempts} / ${FR.BAL.bossAttempts}</b></p>
@@ -402,12 +408,12 @@
   // ---------- Aufgaben, Einstellungen ----------
   function questSheet() {
     const days = FR.LOGIN_REWARDS.map((k, i) => `<div class="${i + 1 === S.login.streak ? 'on' : i + 1 < S.login.streak ? 'past' : ''}">Tag ${i + 1}<br>${k}</div>`).join('');
-    const rows = FR.QUESTS.map((q) => {
+    const rows = FR.activeQuests(S).map((q) => {
       const p = Math.min(q.goal, S.quests[q.id] || 0), done = p >= q.goal, got = S.questClaimed[q.id];
       return `<div class="qrow"><div><b>${esc(q.text)}</b><div class="bar" style="margin-top:6px"><i style="width:${(p / q.goal) * 100}%"></i></div><span class="small muted">${p} / ${q.goal}</span></div>
         <button class="btn ${done && !got ? 'main' : ''}" data-act="claimq" data-q="${q.id}" ${done && !got ? '' : 'disabled'}>${got ? 'Erledigt' : kron(q.kronen)}</button></div>`;
     }).join('');
-    const allGot = FR.QUESTS.every((q) => S.questClaimed[q.id]);
+    const allGot = FR.activeQuests(S).every((q) => S.questClaimed[q.id]);
     sheet(`<h2>Täglich</h2>
       <div class="card" style="margin:12px 0"><div class="h-row"><b>Login-Serie</b><span class="small muted">Tag ${S.login.streak} von 7</span></div><div class="days">${days}</div>
       <button class="btn main" data-act="login" ${S.login.claimed ? 'disabled' : ''}>${S.login.claimed ? 'Heute abgeholt' : 'Abholen ' + kron(FR.LOGIN_REWARDS[S.login.streak - 1])}</button></div>
@@ -446,82 +452,68 @@
   }
 
   // ---------- Kampfansicht ----------
+  const BG_OF_CHAPTER = (n) => FR.NATION_IDS[Math.floor((n - 1) / 10) % 5];
   function runBattle(battle, kind, onEnd) {
     battleOpen = true;
     closeSheet();
     const el = document.createElement('div');
     el.id = 'battle';
-    if (kind === 'boss') el.className = 'boss';
-    const title = kind === 'stage' ? `Stufe ${S.stage}` : kind === 'boss' ? FR.bossOf(S).name : 'Arena';
-    const unitHtml = (u) => u.isBoss
-      ? `<div class="unit boss" data-k="${u.key}"><div class="pic" style="border:0;background:transparent;box-shadow:none">${FR.bossSvg({ nation: u.nation })}</div></div>`
-      : `<div class="unit" data-k="${u.key}" style="--tc:${tierColor(u.tier)}"><div class="pic">${FR.heroSvg(u.heroId, { enemy: u.side === 1 })}<span class="shd"></span></div><div class="hpb"><i></i></div><div class="enb"><i></i></div></div>`;
-    el.innerHTML = `<div class="bhead"><h3>${esc(title)}</h3><span class="timer" id="btime">0 s</span>
-      <div class="speed row" style="gap:4px">${[1, 2, 4].map((x) => `<button data-sp="${x}" aria-pressed="${x === 1}">${x}×</button>`).join('')}</div>
-      <button class="btn" id="bskip" style="min-height:40px;padding:4px 10px">Überspringen</button></div>
-      <div class="field"><div class="side foe">${battle.sides[1].map(unitHtml).join('')}</div>
-      <div class="mid" id="bmid">${kind === 'boss' ? '<span class="bossdmg" id="bdmg">0</span>' : ''}</div>
-      <div class="side me">${battle.sides[0].map(unitHtml).join('')}</div></div>`;
+    const boss = kind === 'boss' ? FR.bossOf(S) : null;
+    const bgN = boss ? boss.nation : kind === 'arena' ? FR.NATION_IDS[S.arena.wins % 5] : BG_OF_CHAPTER(S.stage);
+    const sub = kind === 'stage' ? `Kapitel ${Math.floor((S.stage - 1) / 10) + 1} · ${FR.chapterName(S.stage)}` : kind === 'boss' ? 'Bündnis-Boss' : 'Arena';
+    const title = kind === 'stage' ? `Stufe ${S.stage}${FR.isBossStage(S.stage) ? ' · Anführer' : ''}` : boss ? boss.name : 'Arena-Kampf';
+    const mine = battle.sides[0];
+    el.innerHTML = `
+      <div class="bhead">
+        <div class="btitle"><small>${esc(sub)}</small><b>${esc(title)}</b></div>
+        <span class="timer" id="btime">0 s</span>
+      </div>
+      <div class="arena">
+        <div class="world" style="background-image:url(art/bg/${bgN}.webp)"></div>
+        <div class="units"></div><div class="fx"></div>
+        ${kind === 'boss' ? '<div class="bossdmg"><small>Schaden</small><b id="bdmg">0</b></div>' : ''}
+      </div>
+      <div class="bfoot">
+        <div class="pts">${mine.map((u) => `<div class="pt" data-k="${u.key}" style="--tc:${tierColor(u.tier)}"><span class="face">${FR.heroSvg(u.heroId)}</span><i class="hp"><b></b></i><i class="en"><b></b></i></div>`).join('')}</div>
+        <div class="bctl"><div class="speed">${[1, 2, 4].map((x) => `<button data-sp="${x}" aria-pressed="${x === 1}">${x}×</button>`).join('')}</div>
+        <button class="btn ghost" id="bskip">Überspringen</button></div>
+      </div>`;
     app.appendChild(el);
-    const nodes = {};
-    battle.all().forEach((u) => (nodes[u.key] = el.querySelector(`[data-k="${u.key}"]`)));
-    let speed = 1, last = performance.now(), acc = 0, finished = false, raf = 0;
+    const view = FR.battleStage($('.arena', el), battle);
+    const pts = {};
+    mine.forEach((u) => (pts[u.key] = el.querySelector(`.pt[data-k="${u.key}"]`)));
+    let speed = 1, last = 0, acc = 0, finished = false, raf = 0, started = false;
     el.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => {
       speed = +b.dataset.sp;
+      view.setSpeed(speed);
       el.querySelectorAll('[data-sp]').forEach((x) => x.setAttribute('aria-pressed', x === b));
     }));
-    $('#bskip', el).addEventListener('click', () => { battle.runToEnd(); battle.events = []; draw(); end(); });
+    $('#bskip', el).addEventListener('click', () => { if (finished) return; battle.runToEnd(); battle.events = []; view.settle(); draw(); end(); });
 
-    function float(key, text, cls) {
-      const n = nodes[key];
-      if (!n) return;
-      const f = document.createElement('span');
-      f.className = 'float ' + (cls || '');
-      f.textContent = text;
-      f.style.marginLeft = (Math.random() * 30 - 15) + 'px';
-      n.appendChild(f);
-      setTimeout(() => f.remove(), 900);
-    }
-    function flash(key, cls, ms) { const n = nodes[key]; if (!n) return; n.classList.add(cls); setTimeout(() => n.classList.remove(cls), ms || 160); }
-    function banner(text) { const m = $('#bmid', el); const b = document.createElement('span'); b.className = 'banner'; b.textContent = text; m.appendChild(b); setTimeout(() => b.remove(), 1200); }
-
-    function handleEvents() {
-      const ev = battle.events;
-      battle.events = [];
-      let floats = 0;
-      for (const e of ev) {
-        if (e.type === 'dmg') {
-          if (floats++ < 14) float(e.target, fmt(e.amount), e.crit ? 'crit' : '');
-          flash(e.target, 'hitme', 250);
-          if (e.src) flash(e.src, 'atk', 140);
-        } else if (e.type === 'heal') { if (floats++ < 14) float(e.target, '+' + fmt(e.amount), 'heal'); }
-        else if (e.type === 'miss') float(e.target, 'Verfehlt', 'miss');
-        else if (e.type === 'cast') float(e.src, e.text, 'cast');
-        else if (e.type === 'down') nodes[e.target] && nodes[e.target].classList.add('down');
-        else if (e.type === 'special') banner(e.text);
-      }
-    }
     function draw() {
-      for (const u of battle.all()) {
-        const n = nodes[u.key];
-        if (!n || u.isBoss) continue;
-        n.querySelector('.hpb i').style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
-        n.querySelector('.enb i').style.width = u.energy + '%';
-        n.classList.toggle('shielded', u.shield > 0);
-        n.classList.toggle('down', !u.alive);
+      view.draw();
+      for (const u of mine) {
+        const p = pts[u.key];
+        p.querySelector('.hp b').style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
+        p.querySelector('.en b').style.width = u.energy + '%';
+        p.classList.toggle('full', u.energy >= 100 && u.alive);
+        p.classList.toggle('down', !u.alive);
       }
       $('#btime', el).textContent = Math.floor(battle.time) + ' s' + (kind === 'boss' ? ' / 30 s' : '');
       const bd = $('#bdmg', el);
       if (bd) bd.textContent = fmt(battle.damageDealt[0]);
     }
     function frame(t) {
-      const dt = Math.min(0.1, (t - last) / 1000);
+      const dt = Math.min(0.1, (t - (last || t)) / 1000);
       last = t;
       acc += dt * speed;
-      while (acc >= 0.05 && !battle.done) { battle.step(0.05); acc -= 0.05; }
-      handleEvents();
+      let steps = 0;
+      while (acc >= 0.05 && !battle.done && steps++ < 8) { battle.step(0.05); acc -= 0.05; }
+      const ev = battle.events;
+      battle.events = [];
+      view.handle(ev);
       draw();
-      if (battle.done) { end(); return; }
+      if (battle.done) { setTimeout(end, 700 / speed); return; }
       raf = requestAnimationFrame(frame);
     }
     function end() {
@@ -530,39 +522,49 @@
       cancelAnimationFrame(raf);
       const res = onEnd(battle);
       save();
-      setTimeout(() => showResult(res), kind === 'boss' ? 300 : 600);
+      setTimeout(() => showResult(res), 350);
     }
     function showResult(res) {
       const win = res.win;
       const box = document.createElement('div');
-      box.className = 'sheet-bg';
-      box.style.alignItems = 'center';
-      box.innerHTML = `<div class="sheet" style="border-radius:22px;width:92%;text-align:center">
-        <h2 style="font-size:34px;color:${win ? 'var(--gold)' : '#ff8a80'}">${res.title}</h2>
-        <div style="margin:12px 0">${res.body}</div>
-        <div class="row" style="justify-content:center">${res.next ? `<button class="btn main" id="bnext">${res.next}</button>` : ''}<button class="btn" id="bclose">Zurück</button></div></div>`;
+      box.className = 'result ' + (win ? 'win' : 'lose');
+      box.innerHTML = `<div class="rbox">
+        <div class="rtitle">${res.title}</div>
+        <div class="rbody">${res.body}</div>
+        <div class="row" style="justify-content:center;margin-top:16px">${res.next ? `<button class="btn main" id="bnext">${res.next}</button>` : ''}<button class="btn" id="bclose">Zurück</button></div></div>`;
       el.appendChild(box);
       const close = () => { el.remove(); battleOpen = false; render(); };
       $('#bclose', box).addEventListener('click', close);
       const nx = $('#bnext', box);
       if (nx) nx.addEventListener('click', () => { el.remove(); battleOpen = false; res.onNext(); });
     }
-    raf = requestAnimationFrame(frame);
+    draw();
+    view.intro(() => { if (!finished) { started = true; raf = requestAnimationFrame(frame); } });
   }
+
+  // Neu freigeschaltete Bereiche nach einem Sieg
+  function unlockBox(before) {
+    const fresh = FR.UNLOCKS.filter((u) => !before.includes(u.id) && FR.isUnlocked(S, u.id));
+    return fresh.map((u) => `<div class="unlock"><span class="ui">${FR.icon(TABS.find((t) => t[0] === u.id)[2])}</span><div><small>Neu freigeschaltet</small><b>${esc(u.name)}</b><p>${esc(u.text)}</p></div></div>`).join('');
+  }
+  const unlockedIds = () => FR.UNLOCKS.filter((u) => FR.isUnlocked(S, u.id)).map((u) => u.id);
 
   function fightStage() {
     if (!S.team.some(Boolean) || battleOpen) return;
     const b = FR.fightStage(S);
+    const before = unlockedIds();
     runBattle(b, 'stage', (battle) => {
       const r = FR.resolveStage(S, battle);
+      const ub = r.win ? unlockBox(before) : '';
       lastLoss = !r.win;
       if (r.win) {
         const rw = r.reward;
-        return { win: true, title: 'Sieg!', next: 'Nächste Stufe', onNext: fightStage,
-          body: `<p>Stufe ${r.stage} geschafft.</p><p class="row" style="justify-content:center;gap:14px;margin-top:8px;font-size:20px;font-weight:800">${gold(rw.gold)}${rw.kronen ? kron(rw.kronen) : ''}${rw.chests ? '<span>+' + rw.chests + ' Kampftruhe</span>' : ''}</p>` };
+        const nu = FR.UNLOCKS.find((u) => !before.includes(u.id) && FR.isUnlocked(S, u.id));
+        return { win: true, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
+          body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}${rw.kronen ? kron(rw.kronen) : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}</div>${ub}` };
       }
       const tips = FR.advice(S).map((t) => `<li>${esc(t)}</li>`).join('');
-      return { win: false, title: 'Niederlage', body: `<p>Die Gegner waren zu stark. Das kannst du jetzt tun:</p><ul class="tips">${tips}</ul>`,
+      return { win: false, title: 'Niederlage', body: `<p class="muted">Die Gegner waren zu stark. Das kannst du jetzt tun:</p><ul class="tips">${tips}</ul>`,
         next: 'Zum Team', onNext: () => { tab = 'team'; render(); } };
     });
   }
@@ -571,7 +573,7 @@
     const b = FR.bossBattle(S);
     runBattle(b, 'boss', (battle) => {
       const r = FR.attackBoss(S, battle);
-      return { win: true, title: fmt(r.dmg) + ' Schaden', body: `<p>Dein Beitrag zum Bündnis-Boss. Noch ${S.alliance.attempts} Angriff${S.alliance.attempts === 1 ? '' : 'e'} heute.</p>` };
+      return { win: true, title: fmt(r.dmg) + ' Schaden', next: null, body: `<p>Dein Beitrag zum Bündnis-Boss. Noch ${S.alliance.attempts} Angriff${S.alliance.attempts === 1 ? '' : 'e'} heute.</p>` };
     });
   }
   function fightArena(i) {
@@ -581,7 +583,7 @@
     runBattle(b, 'arena', (battle) => {
       const win = battle.winner === 0;
       const r = FR.arenaResult(S, opp, win);
-      return { win, title: win ? 'Sieg!' : 'Niederlage', body: `<p>Wertung ${r.gain > 0 ? '+' : ''}${r.gain} → ${S.arena.rating}</p>${win ? '<p class="muted small">+4 Kronen und Gold</p>' : ''}` };
+      return { win, title: win ? 'Sieg' : 'Niederlage', body: `<p>Wertung ${r.gain > 0 ? '+' : ''}${r.gain} → ${S.arena.rating}</p>${win ? '<p class="muted small">+4 Kronen und Gold</p>' : ''}` };
     });
   }
 
@@ -628,6 +630,7 @@
     reset: () => settingsSheet(true),
     reset2: () => { S = FR.newState(); FR.tick(S); lastLoss = false; tab = 'kampf'; closeSheet(); toast('Neues Spiel gestartet'); },
     close: closeSheet,
+    lockinfo: (d) => { const u = FR.UNLOCKS.find((x) => x.id === d.u); toast(`${u.name} wird nach Stufe ${u.stage} freigeschaltet.`); },
   };
 
   document.addEventListener('click', (e) => {

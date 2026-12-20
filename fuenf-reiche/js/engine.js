@@ -124,6 +124,15 @@
   };
   FR.enemyCount = (n) => Math.min(5, 1 + Math.floor((n + 1) / 2));
   FR.isBossStage = (n) => n % 10 === 0;
+
+  // Freischaltungen: neue Bereiche erst nach geschafften Stufen, damit der Einstieg übersichtlich bleibt
+  FR.UNLOCKS = [
+    { id: 'festung', stage: 8, name: 'Festung', text: 'Baue Goldmine, Kaserne und Schmiede aus. Die Kaserne hebt die Heldenstufen-Grenze an.' },
+    { id: 'arena', stage: 15, name: 'Arena', text: 'Kämpfe täglich gegen Teams anderer Spieler und steige in der Rangliste auf.' },
+    { id: 'buendnis', stage: 25, name: 'Bündnis', text: 'Schließe dich einem Bündnis an: Wochenboss, Bauhilfe und +10 % Gold.' },
+  ];
+  FR.activeQuests = (S) => FR.QUESTS.filter((q) => !q.needs || FR.isUnlocked(S, q.needs));
+  FR.isUnlocked = (S, id) => { const u = FR.UNLOCKS.find((x) => x.id === id); return !u || S.stage - 1 >= u.stage; };
   FR.chapterName = (n) => ['Grenzland', 'Ascheebene', 'Nebelpfad', 'Frostgrat', 'Sturmbucht'][Math.floor((n - 1) / 10) % 5];
 
   // Anführer-Stufen (jede 10.): Eigenschaft mit Konter, damit man umdenken muss
@@ -211,14 +220,14 @@
     const cap = FR.levelCap(S);
     const lvlable = team.filter((id) => FR.canLevel(S, id));
     if (lvlable.length) tips.push(lvlable.length + ' Helden im Team können mit deinem Gold aufsteigen.');
-    else if (team.length && team.every((id) => S.heroes[id].lvl >= cap)) tips.push('Alle Helden sind auf der Höchststufe ' + cap + '. Baue die Kaserne aus (+' + FR.BAL.capPer + ' Stufen).');
+    else if (team.length && team.every((id) => S.heroes[id].lvl >= cap)) tips.push(FR.isUnlocked(S, 'festung') ? 'Alle Helden sind auf der Höchststufe ' + cap + '. Baue die Kaserne aus (+' + FR.BAL.capPer + ' Stufen).' : 'Alle Helden sind auf der Höchststufe ' + cap + '. Öffne Truhen für stärkere Helden. Nach Stufe ' + FR.UNLOCKS[0].stage + ' kommt die Festung dazu.');
     const stars = Object.keys(S.heroes).filter((id) => S.heroes[id].stars < 5 && S.heroes[id].shards >= FR.starCost(S, id));
     if (stars.length) tips.push(FR.HERO[stars[0]].name + ' kann einen Stern aufwerten (+20 % Werte).');
     if (S.chests.kampf > 0) tips.push('Du hast ' + S.chests.kampf + ' ungeöffnete Kampftruhe(n).');
     if (S.mineStored >= 1 && team.some((id) => S.heroes[id].lvl < cap)) tips.push('In der Goldmine liegen ' + Math.floor(S.mineStored) + ' Gold bereit.');
     if (FR.busyBuilders(S) < S.builders && FR.canUpgrade(S, 'schmiede')) tips.push('Die Schmiede kann ausgebaut werden: +5 % Werte für alle Helden.');
     if (team.length < 5 && Object.keys(S.heroes).length > team.length) tips.push('Im Team ist noch ein Platz frei.');
-    if (!tips.length) tips.push('Sammle Gold und warte auf den nächsten Ausbau. Die Bündnis-Hilfe verkürzt Bauzeiten.');
+    if (!tips.length) tips.push(FR.isUnlocked(S, 'festung') ? 'Sammle Gold und warte auf den nächsten Ausbau.' + (S.alliance ? ' Die Bündnis-Hilfe verkürzt Bauzeiten.' : '') : 'Öffne Truhen und verbessere deine Helden.');
     return tips.slice(0, 3);
   };
 
@@ -247,7 +256,7 @@
   FR.busyBuilders = (S) => Object.values(S.buildings).filter((x) => x.until > FR.now(S)).length;
   FR.canUpgrade = (S, b) => {
     const x = S.buildings[b];
-    return x.lvl < FR.BUILDINGS[b].max && !(x.until > FR.now(S)) && FR.busyBuilders(S) < S.builders && S.gold >= FR.upgradeCost(b, x.lvl);
+    return FR.isUnlocked(S, 'festung') && x.lvl < FR.BUILDINGS[b].max && !(x.until > FR.now(S)) && FR.busyBuilders(S) < S.builders && S.gold >= FR.upgradeCost(b, x.lvl);
   };
   FR.startUpgrade = function (S, b) {
     if (!FR.canUpgrade(S, b)) return false;
@@ -351,7 +360,7 @@
     return true;
   };
   FR.claimQuestBonus = function (S) {
-    if (S.questBonus || !FR.QUESTS.every((q) => S.questClaimed[q.id])) return false;
+    if (S.questBonus || !FR.activeQuests(S).every((q) => S.questClaimed[q.id])) return false;
     S.questBonus = true;
     S.kronen += FR.QUEST_BONUS.kronen;
     S.chests.kampf++;
@@ -440,6 +449,7 @@
   FR.allianceInfo = (S) => S.alliance && FR.ALLIANCES.find((a) => a.id === S.alliance.id);
   FR.allianceBonus = (S) => (S.alliance ? 0.1 : 0); // +10 % Gold aus der Mine für Bündnismitglieder
   FR.joinAlliance = function (S, id) {
+    if (!FR.isUnlocked(S, 'buendnis')) return false;
     S.alliance = { id, week: null, myDmg: 0, attempts: FR.BAL.bossAttempts, claimed: [], bossHp: 0, joinedAt: FR.now(S), donated: 0 };
     FR.newWeek(S);
   };

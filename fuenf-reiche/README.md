@@ -26,17 +26,34 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 - **Täglich:** Login-Serie über 7 Tage, 6 Aufgaben, alle 6 Stunden eine Gratis-Kampftruhe.
 - **Shop (simuliert):** Kronen-Pakete in Reddit-Gold, ein Starterpaket, ein Goldsack und ein zweiter Baumeister.
 
+## Freischaltungen
+
+Am Anfang gibt es nur **Kampf, Team und Truhen**. Weitere Bereiche kommen mit dem Fortschritt dazu (Werte in `FR.UNLOCKS`, `js/engine.js`):
+
+| Bereich | Freigeschaltet nach |
+|---|---|
+| Festung | Stufe 8 |
+| Arena | Stufe 15 |
+| Bündnis | Stufe 25 |
+
+Im Menü ist immer nur der nächste gesperrte Bereich mit Schloss zu sehen. Nach dem Sieg, der etwas freischaltet, zeigt das Ergebnis den neuen Bereich mit direktem Sprung dorthin. Aufgaben für gesperrte Bereiche sind ausgeblendet.
+
+## Kampfbühne
+
+`js/stage.js` zeigt jeden Kampf animiert: Beide Teams marschieren von links und rechts ein, Tanks und Krieger stürmen zum Gegner und schlagen zu, Schützen schießen Pfeile (Sturmküste: Kugeln), Magier und Heiler werfen Zauber in ihrer Reichsfarbe, Fähigkeiten zeigen ihren Namen und einen Lichtring, Schilde erscheinen als Blase, besiegte Helden fallen um. Die Kampflogik (`js/battle.js`) bleibt davon unberührt.
+
 ## Fortschritt (Balance-Simulation)
 
 `node sim/balance.js` spielt einen Gratis-Spieler und einen Zahler (Starterpaket + 1000 Reddit-Gold pro Woche) über 90 Tage. Beide sammeln regelmäßig ein, verbessern ihre Helden, bauen aus und kämpfen.
 
 | Zeitpunkt | Gratis | Zahler |
 |---|---|---|
-| 15 Min | Stufe ~30 | ~45 |
-| Tag 1 | ~49 | ~49 |
-| Tag 7 | ~69 | ~74 |
-| Tag 30 | ~87 | ~95 |
-| Tag 90 | ~108 | ~123 |
+| 15 Min | Stufe ~32 | ~39 |
+| 1 Std | ~39 | ~48 |
+| Tag 1 | ~48 | ~49 |
+| Tag 7 | ~67 | ~69–74 |
+| Tag 30 | ~86 | ~89–95 |
+| Tag 90 | ~106 | ~123 |
 
 Am Anfang geht es sehr schnell, danach immer langsamer, aber man kommt nie ganz zum Stehen. Wer zahlt, erreicht dieselben Stufen etwa doppelt so schnell. Alle Stellschrauben stehen zentral in `FR.BAL` in `js/engine.js`.
 
@@ -45,8 +62,11 @@ Am Anfang geht es sehr schnell, danach immer langsamer, aber man kommt nie ganz 
 - `js/data.js` – Nationen, Helden, Gebäude, Truhen, Shop, Aufgaben
 - `js/battle.js` – Kampfsystem (reine Logik, läuft auch in Node)
 - `js/engine.js` – Wirtschaft, Fortschritt, Bündnis, Arena, Speichern
-- `js/art.js` – gezeichnete Figuren und Symbole (SVG)
+- `js/art.js` – Symbole, Bild-Einbindung und gezeichnete Ersatzgrafiken
+- `js/stage.js` – animierte Kampfbühne
 - `js/ui.js`, `style.css`, `index.html` – Oberfläche
+- `art/heroes/` – Heldenbilder (Ganzkörper), `art/sprites/` – freigestellte Helden für den Kampf
+- `art/bg/` – Kampfschauplätze je Kapitel und Titelbild, `art/bosses/`, `art/chests/`, `art/buildings/`
 - `sim/balance.js` – Balance-Simulation
 
 ## Nächste Schritte für Reddit

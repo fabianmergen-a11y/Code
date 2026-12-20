@@ -67,7 +67,7 @@ function session(S, opts) {
     const team = S.team.filter(Boolean).filter((id) => FR.canLevel(S, id)).sort((a, b) => FR.levelCost(S, a) - FR.levelCost(S, b));
     if (!team.length) break;
     const next = ['kaserne', 'mine', 'schmiede'].map((b) => FR.upgradeCost(b, S.buildings[b].lvl)).sort((a, b) => a - b)[0];
-    if (S.gold - FR.levelCost(S, team[0]) < next * 0.3 && FR.busyBuilders(S) < S.builders) break;
+    if (FR.isUnlocked(S, 'festung') && S.gold - FR.levelCost(S, team[0]) < next * 0.3 && FR.busyBuilders(S) < S.builders) break;
     FR.levelUp(S, team[0]);
   }
   // Kämpfen bis zur ersten Niederlage (ein zweiter Versuch)
@@ -90,10 +90,9 @@ function session(S, opts) {
     else if (opts.stageAt) opts.stageAt[S.stage - 1] = (T - opts.start) / 3600e3;
   }
   if (!S.alliance) FR.joinAlliance(S, 'raben');
-  while (S.alliance.attempts > 0) FR.attackBoss(S, FR.bossBattle(S, Math.floor(rand() * 1e9)).runToEnd());
-  FR.BOSS_MILESTONES.forEach((m, i) => FR.claimMilestone(S, i));
-  FR.donate(S);
-  while (S.arena.tickets > 0) {
+  if (S.alliance) while (S.alliance.attempts > 0) FR.attackBoss(S, FR.bossBattle(S, Math.floor(rand() * 1e9)).runToEnd());
+  if (S.alliance) { FR.BOSS_MILESTONES.forEach((m, i) => FR.claimMilestone(S, i)); FR.donate(S); }
+  while (FR.isUnlocked(S, 'arena') && S.arena.tickets > 0) {
     const opp = FR.arenaOpponents(S)[1];
     const b = new FR.Battle(FR.buildSide(S, S.team), opp.side, { seed: Math.floor(rand() * 1e9) }).runToEnd();
     FR.arenaResult(S, opp, b.winner === 0);

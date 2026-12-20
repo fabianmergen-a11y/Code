@@ -112,7 +112,7 @@
       const before = tgt.hp;
       tgt.hp = Math.min(tgt.maxHp, tgt.hp + amount);
       const healed = Math.round(tgt.hp - before);
-      if (healed > 0 && !quiet) this.events.push({ type: 'heal', target: tgt.key, amount: healed });
+      if (healed > 0 && !quiet) this.events.push({ type: 'heal', target: tgt.key, src: src.key, amount: healed });
     }
 
     checkBollwerk(side) {

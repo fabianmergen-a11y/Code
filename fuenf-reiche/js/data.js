@@ -154,10 +154,10 @@
   FR.QUESTS = [
     { id: 'win',   text: 'Gewinne 3 Kampagnen-Kämpfe', goal: 3, kronen: 10 },
     { id: 'level', text: 'Verbessere Helden 3-mal',     goal: 3, kronen: 10 },
-    { id: 'build', text: 'Starte einen Ausbau',          goal: 1, kronen: 10 },
+    { id: 'build', text: 'Starte einen Ausbau',          goal: 1, kronen: 10, needs: 'festung' },
     { id: 'chest', text: 'Öffne eine Truhe',             goal: 1, kronen: 10 },
-    { id: 'boss',  text: 'Greife den Bündnis-Boss an',   goal: 1, kronen: 15 },
-    { id: 'arena', text: 'Kämpfe 2-mal in der Arena',    goal: 2, kronen: 10 },
+    { id: 'boss',  text: 'Greife den Bündnis-Boss an',   goal: 1, kronen: 15, needs: 'buendnis' },
+    { id: 'arena', text: 'Kämpfe 2-mal in der Arena',    goal: 2, kronen: 10, needs: 'arena' },
   ];
   FR.QUEST_BONUS = { kronen: 20, chest: 'kampf' };
   FR.LOGIN_REWARDS = [20, 25, 30, 40, 50, 60, 120];
