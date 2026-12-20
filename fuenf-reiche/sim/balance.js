@@ -4,10 +4,12 @@ const path = require('path');
 for (const f of ['data', 'battle', 'engine']) require(path.join(__dirname, '..', 'js', f + '.js'));
 const FR = globalThis.FR;
 if (process.env.BAL) Object.assign(FR.BAL, JSON.parse(process.env.BAL));
+if (process.env.PRICES) for (const [k, v] of Object.entries(JSON.parse(process.env.PRICES))) FR.CHESTS[k].price = v;
 
 let T = Date.UTC(2026, 0, 5, 8, 0, 0); // Montag 8 Uhr
 FR.clock = () => T;
-const rand = FR.rng(42);
+const SEED = +process.env.SEED || 42;
+const rand = FR.rng(SEED);
 Math.random = rand; // reproduzierbar
 
 function bestTeam(S) {
@@ -48,8 +50,13 @@ function session(S, opts) {
   FR.collectMine(S);
   while (S.chests.kampf > 0) FR.openChest(S, 'kampf', rand);
   if (opts.payer) {
-    // Zahler: Kronen über 1500 gehen in Garantie-Truhen, der Rest in Beschleunigungen
-    for (const c of ['elite', 'gSSp', 'gSS']) while (S.kronen - 1500 >= FR.CHESTS[c].price) FR.openChest(S, c, rand);
+    // Zahler: spart auf die beste Truhe, die zu seinem Budget passt (Wochen-Kronen × 2), und kauft sie, sobald genug da ist
+    const weekly = opts.weeklyPack ? FR.PACKS.find((x) => x.id === opts.weeklyPack).kronen * (opts.weeklyN || 1) : 0;
+    const target = ['elite', 'gSSp', 'gSS', 'gS'].find((c) => FR.CHESTS[c].price <= Math.max(500, weekly * 2)) || 'gS';
+    for (const c of ['elite', 'gSSp', 'gSS', 'gS']) {
+      if (FR.CHESTS[c].price > FR.CHESTS[target].price) continue;
+      while (S.kronen >= FR.CHESTS[c].price && (c === target || S.kronen - FR.CHESTS[c].price >= FR.CHESTS[target].price)) FR.openChest(S, c, rand);
+    }
   }
   for (const id of Object.keys(S.heroes)) while (FR.starUp(S, id));
   bestTeam(S);
@@ -59,8 +66,11 @@ function session(S, opts) {
     const sorted = order.slice().sort((a, b) => FR.upgradeCost(a, S.buildings[a].lvl) - FR.upgradeCost(b, S.buildings[b].lvl));
     for (const b of sorted) if (FR.startUpgrade(S, b)) { if (S.alliance) FR.requestHelp(S, b); break; }
   }
-  if (opts.payer) for (const b of ['kaserne', 'mine', 'schmiede', 'schatz']) { const c = FR.speedupCost(FR.remaining(S, b)); if (c > 0 && S.kronen - c >= 0) FR.speedup(S, b); }
-  if (opts.payer) while (S.kronen >= 600) FR.buyGoldsack(S);
+  // Übrige Kronen (über dem Sparziel) für Beschleunigungen
+  if (opts.payer && opts.weeklyPack) {
+    const reserve = FR.CHESTS[['elite', 'gSSp', 'gSS', 'gS'].find((c) => FR.CHESTS[c].price <= FR.PACKS.find((x) => x.id === opts.weeklyPack).kronen * (opts.weeklyN || 1) * 2) || 'gS'].price;
+    for (const b of ['kaserne', 'mine', 'schmiede', 'schatz']) { const c = FR.speedupCost(FR.remaining(S, b)); if (c > 0 && S.kronen - c >= reserve) FR.speedup(S, b); }
+  }
   // Helden leveln: immer den günstigsten im Team, aber 30 % Gold für Gebäude zurückhalten
   let guard = 0;
   while (guard++ < 500) {
@@ -120,7 +130,7 @@ function run(label, opts) {
     // Erste 2 Stunden: Dauerspielen (alle 2 Minuten). Danach: alle 3 Stunden, wenn wach.
     const step = h < 2 ? 2 / 60 : 3;
     if (h < 2 || awake) {
-      if (opts.payer && FR.weekId(T) !== lastBuyWeek) { lastBuyWeek = FR.weekId(T); FR.buyPack(S, opts.weeklyPack); }
+      if (opts.weeklyPack && FR.weekId(T) !== lastBuyWeek) { lastBuyWeek = FR.weekId(T); for (let k = 0; k < (opts.weeklyN || 1); k++) FR.buyPack(S, opts.weeklyPack); }
       session(S, opts);
     }
     while (mi < marks.length && h >= marks[mi]) {
@@ -129,11 +139,25 @@ function run(label, opts) {
     }
     T += step * 3600e3;
   }
-  console.log('\n== ' + label + ' == (Siege durch Umstellen des Teams: ' + (opts.adapt || 0) + ')');
-  console.table(out);
+  if (!process.env.PROFILE) {
+    console.log('\n== ' + label + ' == (Siege durch Umstellen des Teams: ' + (opts.adapt || 0) + ')');
+    console.table(out);
+  }
   return { S, stageAt };
 }
 
+// Profile für die Mehrfach-Auswertung (sim/multi.js): PROFILE=free|klein|mittel|gross SEED=n
+const PROFILES = {
+  free: {},
+  klein: { payer: true },                                  // nur Starterpaket (250 Gold)
+  mittel: { payer: true, weeklyPack: 'p4' },               // + 1000 Gold pro Woche
+  gross: { payer: true, weeklyPack: 'p5', weeklyN: 2 },    // + 5000 Gold pro Woche
+};
+if (process.env.PROFILE) {
+  const r = run(process.env.PROFILE, PROFILES[process.env.PROFILE]);
+  console.log(JSON.stringify({ stageAt: r.stageAt, spent: r.S.spentReal }));
+  process.exit(0);
+}
 const free = run('Gratis-Spieler', {});
 const pay = run('Zahler (Starterpaket + 1000 Gold pro Woche)', { payer: true, weeklyPack: 'p4' });
 const gap = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => ({ stufe: n, gratis_h: free.stageAt[n] !== undefined ? +free.stageAt[n].toFixed(1) : '-', zahler_h: pay.stageAt[n] !== undefined ? +pay.stageAt[n].toFixed(1) : '-' }));

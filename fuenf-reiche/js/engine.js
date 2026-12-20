@@ -17,6 +17,8 @@
     freeSpeedup: 30,     // Sekunden: kürzere Restzeit ist gratis
     freeChestEvery: 6 * 3600,
     bossAttempts: 3, arenaTickets: 5,
+    bossHp: 1.3, bossAtk: 1.05, // Anführer jeder 10. Stufe
+    traitArmor: 0.35, traitDodge: 0.3, traitThorns: 0.35, traitRegen: 0.05, // Eigenschaften der Anführer-Stufen
   };
 
   // ---------- Zeit ----------
@@ -163,15 +165,15 @@
       const boss = FR.isBossStage(n) && i === 0;
       units.push({
         heroId: h.id, name: boss ? h.name + ' (Anführer)' : h.name, role: h.role, nation: h.nation, tier: boss ? FR.TIERS[Math.min(6, FR.tierIdx(tierShown) + 1)].id : tierShown,
-        maxHp: r.hp * f * (boss ? 1.6 : 1), atk: r.atk * f * (boss ? 1.12 : 1), spd: r.spd, crit: r.crit, dodge: r.dodge, ls: 0, dr: r.dr,
+        maxHp: r.hp * f * (boss ? FR.BAL.bossHp : 1), atk: r.atk * f * (boss ? FR.BAL.bossAtk : 1), spd: r.spd, crit: r.crit, dodge: r.dodge, ls: 0, dr: r.dr,
       });
     }
     const tr = FR.stageTrait(n);
     if (tr) units.forEach((u) => {
-      if (tr.id === 'gepanzert') u.dr += 0.55;
-      if (tr.id === 'flink') u.dodge += 0.5;
-      if (tr.id === 'dornen') u.thorns = 0.6;
-      if (tr.id === 'regeneration') u.regen = 0.08;
+      if (tr.id === 'gepanzert') u.dr += FR.BAL.traitArmor;
+      if (tr.id === 'flink') u.dodge += FR.BAL.traitDodge;
+      if (tr.id === 'dornen') u.thorns = FR.BAL.traitThorns;
+      if (tr.id === 'regeneration') u.regen = FR.BAL.traitRegen;
     });
     return { units, specials: {}, trait: tr };
   };

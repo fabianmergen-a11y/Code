@@ -32,9 +32,9 @@ Am Anfang gibt es nur **Kampf, Team und Truhen**. Weitere Bereiche kommen mit de
 
 | Bereich | Freigeschaltet nach |
 |---|---|
-| Festung | Stufe 20 (etwa nach 10 Minuten) |
-| Arena | Stufe 50 (etwa am ersten Tag) |
-| Bündnis | Stufe 80 (etwa nach zwei Wochen) |
+| Festung | Stufe 20 (wenige Minuten; früher geht nicht, weil die Kaserne die Level-Grenze anhebt) |
+| Arena | Stufe 50 (gratis etwa Tag 2, Zahler ähnlich) |
+| Bündnis | Stufe 80 (gratis etwa 3 Wochen, Zahler mit 1000 Gold/Woche etwa 6 Tage) |
 
 Im Menü ist immer nur der nächste gesperrte Bereich mit Schloss zu sehen. Nach dem Sieg, der etwas freischaltet, zeigt das Ergebnis den neuen Bereich mit direktem Sprung dorthin. Aufgaben für gesperrte Bereiche sind ausgeblendet.
 
@@ -77,18 +77,25 @@ Jede Heldenkarte trägt das Wappen ihres Reichs (Eisenmark Schild, Glutwüste Fl
 
 ## Fortschritt (Balance-Simulation)
 
-`node sim/balance.js` spielt einen Gratis-Spieler und einen Zahler (Starterpaket + 1000 Reddit-Gold pro Woche) über 90 Tage. Beide sammeln regelmäßig ein, verbessern ihre Helden, bauen aus und kämpfen.
+`node sim/balance.js` spielt einen Gratis-Spieler und einen Zahler über 90 Tage (Einsammeln, Leveln, Ausbauen, Kämpfen, Team umstellen an Anführer-Stufen). Weil Truhen-Glück stark streut, wertet `node sim/multi.js [n]` jedes Profil mit n Zufallsstartwerten aus und zeigt den Median. Profile: **gratis**, **klein** (nur Starterpaket, 250 Gold), **mittel** (+1000 Gold pro Woche), **groß** (+5000 Gold pro Woche). Zahler sparen auf die beste Truhe, die zu ihrem Wochenbudget passt.
 
-| Zeitpunkt | Gratis | Zahler |
-|---|---|---|
-| 15 Min | Stufe ~38 | ~43 |
-| 1 Std | ~49 | ~49 |
-| Tag 1 | ~49 | ~49 |
-| Tag 7 | ~69 | ~69 |
-| Tag 30 | ~86 | ~89 |
-| Tag 90 | ~104 | ~119 |
+Median aus 9 Durchläufen, Zeit bis Kampagnenstufe:
 
-Am Anfang geht es sehr schnell, danach immer langsamer, aber man kommt nie ganz zum Stehen. Wer zahlt, erreicht dieselben Stufen etwa doppelt so schnell. Alle Stellschrauben stehen zentral in `FR.BAL` in `js/engine.js`.
+| Stufe | Gratis | Klein | Mittel | Groß | Gratis ÷ Mittel |
+|---|---|---|---|---|---|
+| 40 | 24 min | 16 min | 14 min | sofort | 1,7× |
+| 50 | 35 h | 2,1 T | 38 h | 4 min | 0,9× |
+| 60 | 3,5 T | 4,2 T | 2,5 T | 12 min | 1,4× |
+| 70 | 7,6 T | 7,6 T | 3,2 T | 28 min | 2,4× |
+| 80 | 21 T | 20 T | 5,5 T | 1 h | 3,9× |
+| 90 | 55 T | 41 T | 16,5 T | 14 h | 3,3× |
+| 100 | 76 T | 58 T | 35 T | 2,5 T | 2,2× |
+| 120 | – | – | 84 T | 18,5 T | |
+| 140 | – | – | – | 60 T | |
+
+Mittlere Zahler sind im Schnitt etwa doppelt so schnell. Ein kleiner Kauf hilft nur am Anfang, danach liegt er beim Gratis-Spieler. Große Zahler springen mit SS+- und Elite-Helden weit nach vorn, werden aber ab Stufe ~120 trotz 5000 Gold pro Woche deutlich langsamer (Elite-Duplikate für Sterne sind teuer).
+
+Truhenpreise (Kronen; 1500 Kronen ≈ 1000 Reddit-Gold): A 120, S 600, SS 2500, SS+ 8000, Elite 20000. Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstung +35 %, Ausweichen +30 %, Dornen 35 %, Regeneration 5 %/s). Alle Stellschrauben stehen in `FR.BAL` (`js/engine.js`) und `FR.CHESTS` (`js/data.js`).
 
 ## Dateien
 

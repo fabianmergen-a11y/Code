@@ -131,10 +131,10 @@
     kampf: { name: 'Kampftruhe', price: 0, odds: { C: 50, B: 30, A: 14, S: 5, SS: 1 },
              text: 'Wird nur erspielt: Kampagne, Tagesaufgaben, Bündnis. Kann nicht gekauft werden.' },
     gA:    { name: 'Truhe der Veteranen', price: 120, odds: { A: 100 }, text: 'Garantiert ein zufälliger Held der Stufe A.' },
-    gS:    { name: 'Truhe der Helden',    price: 350, odds: { S: 100 }, text: 'Garantiert ein zufälliger Held der Stufe S.' },
-    gSS:   { name: 'Truhe der Legenden',  price: 800, odds: { SS: 100 }, text: 'Garantiert ein zufälliger Held der Stufe SS.' },
-    gSSp:  { name: 'Truhe der Mythen',    price: 1600, odds: { 'SS+': 100 }, text: 'Garantiert ein zufälliger Held der Stufe SS+.' },
-    elite: { name: 'Elite-Truhe',         price: 3200, odds: { E: 100 }, text: 'Garantiert einer der 5 Elite-SS+-Helden, einer pro Reich.' },
+    gS:    { name: 'Truhe der Helden',    price: 600, odds: { S: 100 }, text: 'Garantiert ein zufälliger Held der Stufe S.' },
+    gSS:   { name: 'Truhe der Legenden',  price: 2500, odds: { SS: 100 }, text: 'Garantiert ein zufälliger Held der Stufe SS.' },
+    gSSp:  { name: 'Truhe der Mythen',    price: 8000, odds: { 'SS+': 100 }, text: 'Garantiert ein zufälliger Held der Stufe SS+.' },
+    elite: { name: 'Elite-Truhe',         price: 20000, odds: { E: 100 }, text: 'Garantiert einer der 5 Elite-SS+-Helden, einer pro Reich.' },
   };
   FR.DUPE_SHARDS = 10; // Doppelter Held wird zu Splittern für Sterne
   FR.STAR_COST = [0, 10, 20, 40, 80]; // Splitter für Stern 2..5
