@@ -1225,7 +1225,7 @@
       const mvp = mine.slice().sort((a, b) => score(b) - score(a))[0];
       const mst = view.stats[mvp.key] || { dmg: 0, heal: 0 };
       const mh = mvp.isPet ? { name: mvp.name, tier: mvp.tier } : FR.HERO[mvp.heroId];
-      const mimg = mvp.isPet ? `art/sprites/${mvp.heroId}.webp` : `art/thumbs/${FR.lookId(mvp.heroId, mvp.look)}.webp`;
+      const mimg = mvp.isPet ? `art/sprites/${mvp.heroId}.webp` : FR.heroImg(mvp.heroId, mvp.look);
       box.innerHTML = `${win ? '<div class="rays"></div>' : ''}<div class="rbox">
         <div class="rtitle">${res.title}</div>
         <div class="mvp" style="--tc:${tierColor(mh.tier)}"><img src="${mimg}" alt=""><div><small>Bester Kämpfer</small><b>${esc(mh.name)}</b><span>${fmt(mst.dmg)} Schaden${mst.heal ? ' · ' + fmt(mst.heal) + ' Heilung' : ''}</span></div></div>

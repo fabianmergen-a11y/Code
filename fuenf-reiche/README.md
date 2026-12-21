@@ -182,7 +182,7 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 - `js/stage.js` – animierte Kampfbühne
 - `js/feel.js` – Spielgefühl: Vibration, fliegende Belohnungen, zählende Zahlen, Wischen, Vorladen, Neuzeichnen ohne Flackern
 - `js/ui.js`, `style.css`, `index.html` – Oberfläche
-- `art/thumbs/` – kleine Heldenbilder (320 px breit) für Listen und Karten; bei neuen Heldenbildern mit erzeugen
+- `art/thumbs/` – die 35 Grundbilder klein (320 px breit) für Listen und Karten; bei neuen Helden mit erzeugen. Ein Artefakt fasst höchstens 512 Dateien, deshalb nicht für die Rüstungs-Looks
 - `art/heroes/` – Heldenbilder (Ganzkörper), `art/sprites/` – freigestellte Helden für den Kampf
 - `art/bg/` – Kampfschauplätze je Kapitel und Titelbild, `art/bosses/`, `art/chests/`, `art/buildings/`
 - `art/items/` – 56 Gegenstandsbilder (8 Plätze × 7 Seltenheiten), `art/ui/` – Amboss und Ei, `art/sprites/pet_*` – Begleiter-Tiere
