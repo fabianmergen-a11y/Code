@@ -1071,8 +1071,8 @@
       <div class="mypic">${avatar(me.pic, me.rank, 'xxl')}<p class="small muted">So sehen dich die anderen Spieler.</p></div>
       <div class="card"><h3>Rahmen</h3><div class="frames">${[1, 2, 3].map((n) => `<div class="${me.rank === n ? 'on' : ''}">${avatar(me.pic, n, 'lg')}<b>Platz ${n}</b></div>`).join('')}</div>
         <p class="small muted center">${me.rank <= 3 ? `Du trägst gerade: ${FRAME[me.rank]}` : `Du bist auf Platz ${me.rank}. Ab Platz 3 bekommst du einen Rahmen.`}</p></div>
-      <h3 style="margin:16px 0 8px">Champions</h3><div class="pics">${cell({ k: 'hero', id: S.champ }, 'auto', 'Automatisch')}${c.heroes.map((p) => cell(p, FR.picKey(p), FR.HERO[p.id].name)).join('')}</div>
-      <p class="small muted" style="margin-top:6px">Automatisch zeigt immer deinen aktuellen Champion.</p>
+      <h3 style="margin:16px 0 8px">Champions</h3><div class="pics">${cell({ k: 'hero', id: S.champ }, 'auto', 'Auto')}${c.heroes.map((p) => cell(p, FR.picKey(p), FR.HERO[p.id].name)).join('')}</div>
+      <p class="small muted" style="margin-top:6px">Auto zeigt immer deinen aktuellen Champion.</p>
       <h3 style="margin:16px 0 8px">Begleiter</h3>${c.pets.length ? `<div class="pics">${c.pets.map((p) => cell(p, FR.picKey(p), petLabel(p))).join('')}</div>` : '<p class="small muted">Noch keine Begleiter. Brüte im Stall ein Ei aus, dann kannst du das Tier hier wählen.</p>'}
       <button class="btn big" style="margin-top:16px" data-act="ranks">Zur Rangliste</button>`, { pic: true });
   }
