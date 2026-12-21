@@ -24,10 +24,26 @@ for (const st of [4, 34, 84]) exports[`Englisch vollständig, Stufe ${st}`] = as
   const g = await open({ lang: 'en' }); await g.start(rich, st);
   const rm = () => g.p.evaluate(() => document.querySelectorAll('#sheet,#summon').forEach((x) => x.parentNode.removeChild(x)));
   const peek = async (l) => { for (const s of l) if (await g.has(s + ':not([disabled])')) { await g.tap(s + ':not([disabled])'); await rm(); await g.wait(40); } };
-  await peek(['[data-act=quests]', '[data-act=ach]', '[data-act=pass]', '[data-act=event]', '[data-act=daily]', '[data-act=anvil]', '[data-act=settings]', '.gslot', '[data-act=trait]', '[data-act=unlockinfo]', '[data-act=lockinfo]', '.setline']);
+  await g.tap('#power'); await g.tap('#sheet [data-act=picsheet]'); await rm();
+  await peek(['#power', '[data-act=claimall]', '[data-act=quests]', '[data-act=ach]', '[data-act=pass]', '[data-act=event]', '[data-act=daily]', '[data-act=anvil]', '[data-act=settings]', '.gslot', '[data-act=trait]', '[data-act=unlockinfo]', '[data-act=lockinfo]', '.setline']);
   await g.fight(); await g.tap('#bclose'); await rm();
   for (const [t, s] of PAGES.slice(1)) { if (!(await g.has(`#nav [data-tab=${t}]`))) continue; await g.tab(t); if (s) { if (!(await g.has(`.seg [data-s=${s}]`))) continue; await g.tap(`.seg [data-s=${s}]`); } await peek(t === 'held' ? ['.champ', '.hcard'] : t === 'truhen' ? ['.chest [data-act=odds]', '.chest [data-act=nestinfo]', '.pack [data-act=buy]'] : []); }
   const miss = await g.p.evaluate(() => [...FR.I18N_MISS.keys()]); ok(!miss.length, 'ohne Übersetzung: ' + miss.join(' | '));
+};
+
+exports['Englisch vollständig: Willkommen zurück'] = async ({ open, ok }) => {
+  for (const min of [12, 300, 1500]) {
+    const g = await open({ lang: 'en' }); await g.start((S, m) => { S.stage = 36; S.hammers = 3; S.lastTick -= m * 6e4; S.hammerAt -= m * 6e4; S.freeChestAt = 0; S.buildings.mine.until = Date.now() - 3e5; S.buildings.mine.start = 1; S.anvil.until = Date.now() - 2e5; S.hatch = { species: 'nebel', tier: 'A', start: 1, until: Date.now() - 3e5 }; }, min);
+    await g.p.waitForSelector('#sheet .qrow.away'); await g.wait(150); const miss = await g.p.evaluate(() => [...FR.I18N_MISS.keys()]); ok(!miss.length, min + ' Min, ohne Übersetzung: ' + miss.join(' | '));
+  }
+};
+
+exports['Englisch vollständig: Freunde, Bündnis, Ausbau, Ei'] = async ({ open, ok }) => {
+  const g = await open({ lang: 'en' }); await g.start(rich, 84); const go = async (l) => { for (const s of l) { await g.p.evaluate((x) => { const e = document.querySelector(x); if (e && !e.disabled) e.click(); }, s); await g.wait(90); } };
+  await g.tab('gemeinschaft', 'freunde'); await go(['addfriend', 'addfriend', 'gsend', 'gsendall', 'gtakeall', 'borrow'].map((a) => `[data-act=${a}]`)); await g.tap('.seg [data-s=buendnis]'); await g.p.fill('#afname', '1234'); await g.p.fill('#aftag', '12'); await g.p.fill('#afmotto', '12');
+  await go(['[data-act=found]', '[data-act=app][data-y="1"]', '[data-act=leave]', '[data-act=rank]', '[data-act=donate]', '.seg [data-s=neues]', '[data-act=share]']);
+  await g.tab('festung'); await go(['.b-up', '[data-act=help]', '[data-act=speed]']); await g.tab('truhen', 'eier'); await g.tap('.chest [data-act=nest]:not([disabled])').catch(() => {}); await g.wait(1900); await go(['#summon']); await g.wait(500); await go(['#summon [data-act=tab]', '[data-act=eggsheet]', '[data-act=hatch]', '#nav [data-tab=kampf]', '[data-act=anvil]', '[data-act=anvilup]']); await g.wait(200);
+  const miss = await g.p.evaluate(() => [...FR.I18N_MISS.keys()]); ok(!miss.length, 'ohne Übersetzung: ' + miss.join(' | ')); ok(!!(await g.state()).alliance, 'Bündnis gegründet'); ok((await g.state()).anvil.until > 0, 'Amboss im Ausbau');
 };
 
 exports['Fenster: bleibt beim Abholen stehen, Wischen und Escape schließen'] = async ({ open, ok }) => {

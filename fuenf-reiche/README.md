@@ -42,9 +42,13 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 - **Gemeinschaft (Tab, ab Stufe 10, Logik in `js/community.js`):**
   - *Ziel:* Wochenziel für das ganze Subreddit (z. B. „Der Weltenfresser“, 2 Mio. Punkte). Jeder sammelt Punkte durch normales Spielen (Sieg 10, Bündnis-Boss 10, Arena 10, Truhe 5, Bauen 5, Hammerschlag 1, Heldenstufe 1). Bei 25/50/75/100 % bekommen alle Belohnungen, die mindestens 60 Punkte beigetragen haben.
   - *Freunde:* bis 20 Freunde. Täglich kostenlos Geschenke senden (5 Hämmer), Geschenke abholen (bis 10 am Tag), einmal am Tag den Champion eines Freundes für einen Kampagnenkampf leihen (kämpft mit etwa 45 % deiner Kampfkraft mit).
-  - *Neues:* Erfolge teilen (gute Ziehungen ab SS, Anführer-Stufen, Platz in der Bestenliste, eigener Fortschritt). In der Reddit-Version wird das ein Kommentar unter dem Spiel-Post; andere können reagieren.
+  - *Neues:* Erfolge teilen (gute Ziehungen ab SS, Anführer-Stufen, Platz in der Rangliste, eigener Fortschritt). In der Reddit-Version wird das ein Kommentar unter dem Spiel-Post; andere können reagieren.
   - *Bündnis (ab Stufe 80):* beitreten oder selbst gründen (500 Kronen, Name, Kürzel, Motto). Ränge: Anführer (alles, Führung übergeben, Motto), Offizier (max. 3; Bewerbungen annehmen, bis Veteran befördern, Rekruten entfernen), Veteran, Mitglied, Rekrut (wird nach einem Tag Mitglied). Dazu Bewerbungen, Freunde einladen, Bündnis-Chat, anderen beim Bauen helfen (1 Hammer pro Hilfe, 10 am Tag), Wochenboss mit Meilensteinen, Bauhilfe, Spenden. Der Anführer kann erst gehen, wenn er die Führung übergeben hat. Im Prototyp sind die anderen Spieler simuliert.
 - **Arena:** 5 Kämpfe pro Tag gegen Computer-Champions (mit Begleiter), mit Wertung und Rang.
+- **Rangliste (`js/profil.js`):** Alle Spieler in einer Liste, geordnet nach der aktuellen Kampfkraft (die Zahl oben links): Wer stärker wird als ein anderer, steht vor ihm. Ein Tipp auf das eigene Profilbild oben links öffnet sie: eigener Platz und Abstand zum nächsten, Siegertreppe, danach alle übrigen. Platz 1, 2 und 3 tragen überall im Spiel einen goldenen, silbernen oder bronzenen Rahmen (`art/ui/rahmen_1.svg` bis `_3.svg`). Im Prototyp spielen 99 simulierte Spieler mit, die sich mit der Zeit nach der Kurve aus `sim/multi.js` entwickeln. Im Arena-Tab steht zusätzlich die Arena-Wertung.
+- **Profilbild:** jeder eigene Champion oder jeder Begleiter aus dem Begleiter-Buch; „Automatisch“ zeigt immer den aktuellen Champion. Die Bilder erscheinen in Rangliste, Arena, Boss des Tages, Freunden, Neuigkeiten und Bündnis.
+- **Willkommen zurück:** Nach mindestens 10 Minuten Pause zeigt ein Fenster, was Goldmine und Hämmer gebracht haben und was fertig geworden ist; ein Knopf sammelt Gold und Gratis-Truhe ein. Solange das Spiel im Hintergrund ist, ruht es und holt beim Zurückkommen alles nach.
+- **Alles abholen:** Liegen mindestens zwei Belohnungen bereit, erscheint rechts eine grüne Kugel (auch als Knopf in Aufgaben und Erfolgen). Sie holt Login-Serie, Aufgaben, Erfolge, Saison-Pass, Ereignis und Boss des Tages auf einmal ab, zeigt die Summe je Quelle und deckt neue Champions nacheinander auf.
 - **Täglich:** Login-Serie über 14 Tage (jeden Tag Kronen, Tag 3 und 10 eine Kampftruhe, Tag 7 ein garantierter SS-Champion, Tag 14 ein garantierter SS+-Champion, bevorzugt einer, den man noch nicht hat; ein ausgelassener Tag setzt auf Tag 1 zurück), 6 Aufgaben, alle 12 Stunden eine Gratis-Kampftruhe.
 - **Shop (simuliert):** Kronen-Pakete in Reddit-Gold, ein Starterpaket (mit 200 Hämmern), Goldsack und Goldkiste, Hammerbündel (60 Kronen, 60 Hämmer) und Hammerkiste (500 Kronen, 600 Hämmer), ein Ei (150 Kronen, ab Stall) und ein zweiter Baumeister.
 
@@ -95,6 +99,14 @@ Ein Partikel-Canvas über der Bühne. Jede Nation hat ein Element: Eisen = golde
 | Elite | starke Aura, Element-Einschlag bei Kritisch | + Mehrfach-Blitze, Lichtblitz über die Bühne |
 
 Bei 2× und 4× wird die Partikelmenge reduziert, bei 4× entfallen Einblendung und Zeitlupe.
+
+### Musik
+
+`js/musik.js` enthält eigens geschriebene Musik, die der Browser selbst erzeugt (keine Dateien): ein ruhiges Stück im Menü, ein treibendes im Kampf und ein schnelleres, dunkleres für Anführer und Bosse. Jedes Reich hat im Kampf eigenen Grundton, Tonleiter und Akkorde. Jeder Ton wird nur einmal berechnet und danach als Aufnahme abgespielt; das senkt die Rechenlast im Kampf von rund 13 bis 16 % auf 3 bis 4 % eines Prozessorkerns. In den Einstellungen einzeln abschaltbar, „Ton aus“ schaltet Klänge und Musik ab. Im Hintergrund ist das Spiel still.
+
+### Auftritt der Anführer
+
+Vor jeder 10. Stufe erscheint der Anführer groß mit Name, Reich, Eigenschaft und Konter (2,3 Sekunden, bei 2× kürzer, im Auto-Kampf und bei 4× eine Sekunde). Antippen überspringt ihn.
 
 ### Ton, Titel, Beschwörung
 
@@ -193,13 +205,13 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 
 ## Tests
 
-`node tests/run.js` startet einen kleinen Webserver und spielt das Spiel in einem echten Browser durch: Schmieden, Kämpfen, Auto-Kampf, jede Freischaltung samt Knopf „Zu: …“, Truhen, Eier, Shop, Festung, Arena, Boss des Tages, Pass, Ereignis, Erfolge, Gemeinschaft, alter Spielstand. Dazu prüft es jede Seite auf fünf Bildschirmgrößen (nichts abgeschnitten, Hauptknopf sichtbar), die Vollständigkeit der englischen Texte und die Regeln von Sets, Pass und Verschmelzen. `node tests/run.js truhen` startet nur passende Tests, `1/2` und `2/2` teilen die Reihe zum Parallel-Lauf.
+`node tests/run.js` startet einen kleinen Webserver und spielt das Spiel in einem echten Browser durch: Schmieden, Kämpfen, Auto-Kampf, jede Freischaltung samt Knopf „Zu: …“, Truhen, Eier, Shop, Festung, Arena, Boss des Tages, Pass, Ereignis, Erfolge, Gemeinschaft, Rangliste, Profilbild, Willkommen zurück, Alles abholen, Anführer-Auftritt, Musik (hörbar, ohne Übersteuern), alter Spielstand. Dazu prüft es jede Seite auf fünf Bildschirmgrößen (nichts abgeschnitten, Hauptknopf sichtbar), die Vollständigkeit der englischen Texte und die Regeln von Sets, Pass und Verschmelzen. `node tests/run.js truhen` startet nur passende Tests, `1/2` und `2/2` teilen die Reihe zum Parallel-Lauf.
 
 ## Nächste Schritte für Reddit
 
 1. Reddit-Entwickler-Account anlegen und das Devvit-Payments-Template (`reddit/devvit-template-payments`) als Grundlage nehmen.
 2. Den Spielstand von `localStorage` in Devvits Redis-Speicher verschieben. In `js/community.js` sind alle Stellen, die später den Server brauchen, mit „Server:“ markiert (Gemeinschaftsziel als Zähler, Freundeslisten, Bündnis-Mitglieder, Bewerbungen, Chat über Devvit Realtime, geteilte Erfolge als Kommentare). Bündnisse, Arena und Ranglisten werden dann echte Spieler pro Subreddit.
-   - **Arena zwischen Spielern:** Jeder Spieler hinterlegt einen Verteidigungs-Stand (`FR.championSnapshot`: Champion, fertige Kampfwerte, Begleiter als JSON). Angreifer kämpfen lokal gegen diesen Stand, der Verteidiger muss nicht online sein. Im Prototyp liefert `FR.ArenaServer` (in `js/engine.js`) Computer-Stände; für Reddit werden nur `publish`, `opponents` und `leaderboard` auf Redis umgestellt: Hash `arena:snap:{userId}` für den Stand, sortierte Mengen `lb:arena`, `lb:stage` und `lb:power` für die Bestenlisten (Top 10 mit `zRange` absteigend, eigener Platz mit `zRank`). Das Kampfergebnis sollte auf dem Server nachgerechnet werden (gleicher Seed, gleiche `js/battle.js`), damit niemand Siege fälschen kann.
-   - **Bestenliste:** drei Ranglisten im Arena-Tab (Arena-Wertung, Kampagnenstufe, Kampfkraft), Top 10 und der eigene Platz, wöchentlich neu.
+   - **Arena zwischen Spielern:** Jeder Spieler hinterlegt einen Verteidigungs-Stand (`FR.championSnapshot`: Champion, fertige Kampfwerte, Begleiter als JSON). Angreifer kämpfen lokal gegen diesen Stand, der Verteidiger muss nicht online sein. Im Prototyp liefert `FR.ArenaServer` (in `js/engine.js`) Computer-Stände; für Reddit werden nur `publish` und `opponents` auf Redis umgestellt: Hash `arena:snap:{userId}` für den Stand. Das Kampfergebnis sollte auf dem Server nachgerechnet werden (gleicher Seed, gleiche `js/battle.js`), damit niemand Siege fälschen kann.
+   - **Rangliste:** `FR.RankServer.board` in `js/profil.js` liest dann statt der simulierten Spieler die sortierte Menge `lb:power` (nach jeder Änderung der Kampfkraft `zAdd`, Liste mit `zRange` absteigend, eigener Platz mit `zRank`) und das Profilbild aus dem Hash `prof:{userId}`; für die Arena-Wertung genauso `lb:arena`. Bei sehr vielen Spielern wird die Liste seitenweise geladen. Rangliste, Rahmen und Profilbilder im Spiel bleiben unverändert.
 3. Shop-Pakete als Devvit-Produkte in `products.json` anlegen und Reddit zur Prüfung vorlegen.
 4. Vor dem Start klären: Zulässigkeit von Truhen mit Zufallsinhalt in den Zielländern (zum Beispiel Belgien) und Reddits Regeln dazu.

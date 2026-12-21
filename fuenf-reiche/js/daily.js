@@ -71,7 +71,8 @@
     return Array.from({ length: FR.DAILY_RIVALS }, (_, i) => {
       // grob logarithmisch verteilt: wenige sehr starke, viele schwächere Spieler
       const f = Math.exp((rand() + rand() + rand() - 1.5) * 1.6) * (i < 3 ? 1.8 : 1);
-      return { name: FR.NPC_NAMES[(i + n) % FR.NPC_NAMES.length] + (i >= FR.NPC_NAMES.length ? '_' + ((i * 13 + n) % 89 + 10) : ''), dmg: Math.round(ref * f) };
+      const all = FR.RANK_NAMES || FR.NPC_NAMES; // dieselben Spieler wie in der Rangliste
+      return { name: all[(i * 7 + n * 3) % all.length], dmg: Math.round(ref * f) };
     });
   };
   FR.dailyBoard = function (S) {

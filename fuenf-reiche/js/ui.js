@@ -71,6 +71,14 @@
     </button>`;
   }
   const mini = (id, enemy) => `<span class="mini" style="border-color:${FR.HERO[id] ? tierColor(FR.HERO[id].tier) : '#888'}">${FR.heroSvg(id, { enemy })}</span>`;
+  // Rundes Profilbild; Platz 1 bis 3 der Rangliste tragen einen Rahmen
+  const FRAME = ['', 'Goldener Rahmen', 'Silberner Rahmen', 'Bronzener Rahmen'];
+  const avatar = (pic, rank, cls = '') => {
+    const pet = pic.k === 'pet', n = pet ? pic.species : FR.HERO[pic.id].nation, top = rank >= 1 && rank <= 3 ? rank : 0;
+    return `<span class="av${top ? ' r' + top : ''}${pet ? ' pet' : ''}${cls ? ' ' + cls : ''}" style="--tc:${tierColor(pet ? pic.tier : FR.HERO[pic.id].tier)};--nc:${FR.NATIONS[n].color}"><i><img src="${pet ? FR.petSrc(pic.species, pic.tier) : FR.heroImg(pic.id)}" alt="" loading="lazy" draggable="false"${pet ? ` onerror="${FR.petFallback(pic.species)}"` : ''}></i>${top ? `<img class="fr" src="art/ui/rahmen_${top}.svg" alt="${FRAME[top]}" draggable="false">` : ''}</span>`;
+  };
+  // Profilbild eines Spielers nach Namen; champ dient als Ersatz für Spieler außerhalb der Rangliste
+  const avatarOf = (name, champ, cls) => { const c = FR.playerCard(S, name) || { pic: { k: 'hero', id: champ || 'konrad' }, rank: 0 }; return avatar(c.pic, c.rank, cls); };
   const faceOf = (u) => (u.isPet ? FR.petImg(u.nation, u.tier, 'face') : FR.heroSvg(u.heroId, { look: u.look }));
   const sidePower = (side) => side.units.reduce((a, u) => a + FR.unitPower(u), 0);
 
@@ -87,13 +95,26 @@
     if (!t.dataset.ready) {
       t.dataset.ready = '1';
       t.innerHTML = `
-      <div id="power" data-bump><span class="crest">${FR.icon('schwert')}</span><div><b data-n="pw"></b><small>Kampfkraft</small></div></div>
+      <button id="power" data-act="ranks" aria-label="Profil und Rangliste"><span id="myav"></span><span class="pwt"><b data-n="pw"></b><small>Kampfkraft</small></span></button>
       <span class="pill" id="pgold" data-bump>${FR.icon('gold')}<b data-n="gold"></b></span>
       <button class="pill plus" id="pkron" data-bump data-act="tab" data-tab="truhen" data-sub="shop" aria-label="Kronen kaufen">${FR.icon('krone')}<b data-n="kronen"></b><span class="add">${FR.icon('plus')}</span></button>
       <button class="iconbtn" data-act="settings" aria-label="Einstellungen">${FR.icon('zahnrad')}</button>`;
     }
     const v = { pw: FR.teamPower(S), gold: S.gold, kronen: S.kronen };
     for (const k in v) FR.countTo($(`[data-n=${k}]`, t), v[k], fmt);
+    const me = FR.ranks(S).me, k = FR.picKey(me.pic) + me.rank, av = $('#myav');
+    if (av.dataset.k !== k) { av.dataset.k = k; av.innerHTML = avatar(me.pic, me.rank) + `<em>${me.rank}</em>`; }
+    rankNews(me.rank);
+  }
+  // Aufstieg in die ersten drei: sofort melden, der Rahmen ist dann schon am Profilbild
+  function rankNews(rank) {
+    const p = FR.prof(S);
+    if (rank > 3 || (p.top && p.top <= rank) || battleOpen || $('#title')) return;
+    p.top = rank;
+    toast(`Platz ${rank} der Rangliste! ${FRAME[rank]} für dein Profilbild.`);
+    FR.sfx && FR.sfx.play('level');
+    const r = $('#myav').getBoundingClientRect();
+    FR.sparkle(r.left + r.width / 2, r.top + r.height / 2, ['', '#ffd95a', '#d9e4ee', '#e29a57'][rank], 18, 40);
   }
   const TABS = [['kampf', 'Kampf', 'kampf'], ['held', 'Held', 'held'], ['festung', 'Festung', 'festung'], ['truhen', 'Truhen', 'truhe'], ['gemeinschaft', 'Sozial', 'team'], ['arena', 'Arena', 'arena']];
   // Gesehen-Liste: Hinweise in der Leiste nur für wirklich Neues
@@ -144,6 +165,7 @@
   }
 
   function render() {
+    if (!battleOpen) FR.music.set('menu');
     if (tab === 'buendnis') { tab = 'gemeinschaft'; commSub = 'buendnis'; }
     if (!FR.isUnlocked(S, tab) || !VIEWS[tab]) tab = 'kampf';
     renderTop();
@@ -286,6 +308,8 @@
       const g = Math.floor(S.mineStored), cap = FR.mineCap(S);
       if (g >= cap * 0.05) right.push(orb('collect', '<img src="art/buildings/mine.webp" alt="">', fmt(g), { aria: 'Goldmine', p: g / cap, badge: g >= cap ? '!' : '' }));
     }
+    const n = FR.claimCount(S);
+    if (n >= 2) right.push(orb('claimall', FR.icon('truhe'), 'Alles', { aria: 'Alles abholen', badge: n, cls: 'all' }));
     return `<div class="rail l">${left.join('')}</div><div class="rail r">${right.join('')}</div>`;
   }
 
@@ -481,7 +505,7 @@
     const board = FR.dailyBoard(S), me = board.find((x) => x.me);
     const my = FR.HERO[S.champ].nation === day.weak, pet = FR.activePet(S), petWeak = pet && pet.species === day.weak;
     const show = board.filter((x) => x.rank <= 10 || Math.abs(x.rank - me.rank) <= 2);
-    const rows = show.map((x, i) => `${i && x.rank - show[i - 1].rank > 1 ? '<div class="lbgap">…</div>' : ''}<div class="lrow${x.me ? ' me' : ''}${x.rank <= 3 ? ' top' + x.rank : ''}"><b>${x.rank}</b><span class="n">${esc(x.name)}</span><span>${x.dmg ? fmt(x.dmg) : '–'}</span></div>`).join('');
+    const rows = show.map((x, i) => `${i && x.rank - show[i - 1].rank > 1 ? '<div class="lbgap">…</div>' : ''}<div class="lrow${x.me ? ' me' : ''}${x.rank <= 3 ? ' top' + x.rank : ''}"><b>${x.rank}</b><span class="n">${avatarOf(x.name)}<span>${esc(x.name)}</span></span><span>${x.dmg ? fmt(x.dmg) : '–'}</span></div>`).join('');
     const p = d.prev;
     const rw = FR.dailyReward(me.rank, board.length);
     sheet(`<div class="banner bossban" style="background-image:url(art/bg/${day.boss.nation}.webp)"><img src="art/bosses/${day.boss.nation}.webp" alt=""><h2>Boss des Tages</h2></div>
@@ -510,6 +534,22 @@
   }
 
   // ---------- Erfolge ----------
+  // Ein Knopf für alles, was bereitliegt (auch in den Fenstern für Aufgaben und Erfolge)
+  const claimAllBtn = () => { const n = FR.claimCount(S); return n >= 2 ? `<button class="btn go big claimall" data-act="claimall">Alles abholen (${n})</button>` : ''; };
+  let claimed = [], revealQ = []; // neue Champions der letzten Sammel-Abholung, noch nicht aufgedeckt
+  const LOOT = [['kronen', 'krone', 'Kronen'], ['hammers', 'hammer', 'Hämmer'], ['chests', 'truhe', 'Kampftruhen'], ['eggs', 'ei', 'Eier']];
+  function claimSheet(r) {
+    const chips = (b) => LOOT.filter(([k]) => b[k] > 0).map(([k, ic, l]) => `<span class="price" title="${l}">${FR.icon(ic)}+${fmt(b[k])}</span>`).join('');
+    claimed = r.heroes;
+    sheet(`<div class="gather"><div class="rays"></div><h2>Alles abgeholt!</h2><div class="loot">${chips(r.sum)}</div></div>
+      <div class="list">${r.rows.map((x) => `<div class="lrow crow"><b>${x.n}×</b><span class="n">${esc(x.name)}</span><span class="lootrow">${chips(x.got)}${x.heroes.map((h) => `<b style="color:${tierColor(FR.HERO[h.heroId].tier)}">${esc(tierName(FR.HERO[h.heroId].tier))}</b>`).join('')}</span></div>`).join('')}</div>
+      <button class="btn main big" style="margin-top:14px" data-act="${claimed.length ? 'showheroes' : 'close'}">${claimed.length ? 'Champion ansehen' : 'Weiter'}</button>`);
+  }
+  function nextReveal() {
+    const h = revealQ.shift();
+    if (h) revealHero(h, { name: 'Belohnung', color: tierColor(FR.HERO[h.heroId].tier), art: 'gS' });
+  }
+
   function achSheet() {
     const rows = FR.achVisible(S).map((a) => {
       const lv = FR.achLevel(S, a), reach = FR.achReached(S, a), v = a.val(S), done = lv >= a.goals.length;
@@ -521,7 +561,7 @@
         <div class="col">${can ? `<button class="btn main" data-act="achclaim" data-id="${a.id}">${kron(kr)}</button>` : `<button class="btn" disabled>${done ? 'Fertig' : kron(kr)}</button>`}
         ${lv ? `<button class="btn ghost small" data-act="share" data-k="ach" data-id="${a.id}">Teilen</button>` : ''}</div></div>`;
     }).join('');
-    sheet(`<h2>Erfolge</h2><p class="small muted" style="margin:4px 0 10px">Dauerhafte Ziele in mehreren Stufen. Jede Stufe bringt einmal Kronen, die höheren mehr.</p><div class="gap">${rows}</div>`, { ach: true });
+    sheet(`<h2>Erfolge</h2><p class="small muted" style="margin:4px 0 10px">Dauerhafte Ziele in mehreren Stufen. Jede Stufe bringt einmal Kronen, die höheren mehr.</p>${claimAllBtn()}<div class="gap">${rows}</div>`, { ach: true });
   }
 
   // ---------- Begleiter verschmelzen ----------
@@ -933,7 +973,7 @@
         <p class="small muted" style="margin-top:8px">Punkte: Sieg 10, Bündnis-Boss 10, Arena 10, Truhe 5, Bauen 5, Hammerschlag 1, Heldenstufe 1.</p></section>`;
     } else if (commSub === 'freunde') {
       const sug = FR.friendSuggestions(S), giftsIn = c.friends.filter((f) => f.giftIn).length, canInv = S.alliance && FR.allyCan(S, 'accept');
-      const fr = c.friends.map((f) => `<div class="frow">${mini(f.champ, true)}<div class="grow"><b>${esc(f.name)}</b><span class="small muted">${esc(FR.HERO[f.champ].name)} · ${FR.tier(FR.HERO[f.champ].tier).name}</span></div>
+      const fr = c.friends.map((f) => `<div class="frow">${avatarOf(f.name, f.champ)}<div class="grow"><b>${esc(f.name)}</b><span class="small muted">${esc(FR.HERO[f.champ].name)} · ${FR.tier(FR.HERO[f.champ].tier).name}</span></div>
         ${f.giftIn ? `<button class="btn go sm" data-act="gtake" data-n="${esc(f.name)}" ${c.giftsGot < FR.GIFT_GOT_MAX ? '' : 'disabled'}>${FR.icon('hammer')}+${FR.GIFT_HAMMERS}</button>` : ''}
         <button class="btn sm" data-act="gsend" data-n="${esc(f.name)}" ${f.sent ? 'disabled' : ''}>${f.sent ? 'Gesendet' : 'Schenken'}</button>
         <button class="btn blue sm" data-act="borrow" data-n="${esc(f.name)}" ${c.borrowDay === S.day ? 'disabled' : ''}>Leihen</button>
@@ -943,10 +983,10 @@
         ${c.borrow ? `<p class="small" style="color:var(--gold)">${esc(c.borrow.name)} leiht dir ${esc(FR.HERO[c.borrow.champ].name)}: kämpft im nächsten Kampagnenkampf mit.</p>` : ''}
         <div class="gap">${fr || '<p class="muted small">Noch keine Freunde. Füge unten jemanden hinzu.</p>'}</div>
         <p class="small muted" style="margin-top:8px">Schenken kostet nichts: Jeder Freund bekommt ${FR.GIFT_HAMMERS} Hämmer, und oft schenken sie zurück. Einmal am Tag kannst du dir einen Champion eines Freundes für einen Kampf leihen.</p></section>
-        <section class="card sec"><h3 style="margin-bottom:8px">Vorschläge</h3><div class="gap">${sug.map((x) => `<div class="frow">${mini(x.champ, true)}<div class="grow"><b>${esc(x.name)}</b><span class="small muted">${esc(FR.HERO[x.champ].name)}</span></div><button class="btn go sm" data-act="addfriend" data-n="${esc(x.name)}" ${c.friends.length < FR.FRIEND_MAX ? '' : 'disabled'}>Hinzufügen</button></div>`).join('')}</div></section>`;
+        <section class="card sec"><h3 style="margin-bottom:8px">Vorschläge</h3><div class="gap">${sug.map((x) => `<div class="frow">${avatarOf(x.name, x.champ)}<div class="grow"><b>${esc(x.name)}</b><span class="small muted">${esc(FR.HERO[x.champ].name)}</span></div><button class="btn go sm" data-act="addfriend" data-n="${esc(x.name)}" ${c.friends.length < FR.FRIEND_MAX ? '' : 'disabled'}>Hinzufügen</button></div>`).join('')}</div></section>`;
     } else if (commSub === 'neues') {
       body = `<section class="card sec"><div class="h-row"><h3>Aus dem Subreddit</h3><button class="btn main sm" data-act="share" data-k="progress">Fortschritt teilen</button></div>
-        <div class="gap" style="margin-top:8px">${FR.feed(S).map((p) => `<div class="post${p.mine ? ' me' : ''}"><div class="h-row"><b>u/${esc(p.who === 'Du' ? 'du' : p.who)}</b><span class="small muted">${ago(p.at)}</span></div><p>${esc(p.text)}</p>
+        <div class="gap" style="margin-top:8px">${FR.feed(S).map((p) => `<div class="post${p.mine ? ' me' : ''}"><div class="h-row"><span class="who">${avatarOf(p.who)}<b>u/${esc(p.who === 'Du' ? 'du' : p.who)}</b></span><span class="small muted">${ago(p.at)}</span></div><p>${esc(p.text)}</p>
           <button class="like${c.liked.includes(p.id) ? ' on' : ''}" data-act="like" data-id="${esc(p.id)}">${FR.icon('herz')} ${FR.likesOf(S, p)}</button></div>`).join('')}</div>
         <p class="small muted" style="margin-top:8px">Geteilte Erfolge erscheinen in der Reddit-Version als Kommentar unter dem Spiel-Post.</p></section>`;
     } else {
@@ -963,9 +1003,9 @@
     const help = FR.helpRequests(S), c = FR.comm(S);
     const chat = FR.chatVisible(S).slice(-12);
     return `
-    ${apps.length ? `<section class="card sec"><h3 style="margin-bottom:8px">Bewerbungen</h3><div class="gap">${apps.map((x) => `<div class="frow">${mini(x.champ, true)}<div class="grow"><b>${esc(x.name)}</b></div><button class="btn go sm" data-act="app" data-n="${esc(x.name)}" data-y="1">Annehmen</button><button class="btn sm" data-act="app" data-n="${esc(x.name)}" data-y="0">Ablehnen</button></div>`).join('')}</div></section>` : ''}
+    ${apps.length ? `<section class="card sec"><h3 style="margin-bottom:8px">Bewerbungen</h3><div class="gap">${apps.map((x) => `<div class="frow">${avatarOf(x.name, x.champ)}<div class="grow"><b>${esc(x.name)}</b></div><button class="btn go sm" data-act="app" data-n="${esc(x.name)}" data-y="1">Annehmen</button><button class="btn sm" data-act="app" data-n="${esc(x.name)}" data-y="0">Ablehnen</button></div>`).join('')}</div></section>` : ''}
     ${help.length ? `<section class="card sec"><div class="h-row"><h3>Hilfe für andere</h3><span class="small muted">${c.helped}/${FR.HELP_MAX} heute</span></div><div class="gap" style="margin-top:8px">${help.map((h) => `<div class="frow"><div class="grow"><b>${esc(h.who)}</b><span class="small muted">${esc(h.what)} Stufe ${h.lvl}</span></div><button class="btn blue sm" data-act="helpm" data-i="${h.id}" ${c.helped < FR.HELP_MAX ? '' : 'disabled'}>Helfen ${FR.icon('hammer')}+1</button></div>`).join('')}</div></section>` : ''}
-    <section class="card sec"><h3 style="margin-bottom:8px">Mitglieder und Ränge</h3><div class="list">${byRank.map((m) => `<div class="lrow mrow${m.me ? ' me' : ''}"><span class="rk rk-${m.rank}">${FR.rankName(m.rank)}</span><span class="n">${m.champ ? mini(m.champ, true) : ''}${esc(m.name)}</span><span class="small">${fmt(m.dmg)}</span>${ctl(m)}</div>`).join('')}</div>
+    <section class="card sec"><h3 style="margin-bottom:8px">Mitglieder und Ränge</h3><div class="list">${byRank.map((m) => `<div class="lrow mrow${m.me ? ' me' : ''}"><span class="rk rk-${m.rank}">${FR.rankName(m.rank)}</span><span class="n">${avatarOf(m.name, m.champ)}<span>${esc(m.name)}</span></span><span class="small">${fmt(m.dmg)}</span>${ctl(m)}</div>`).join('')}</div>
       <p class="small muted" style="margin-top:8px">Anführer: alles, auch Führung übergeben. Offiziere (max. 3): Bewerbungen annehmen, bis Veteran befördern, Rekruten entfernen. Rekruten werden nach einem Tag Mitglied. Zahl rechts: Bossschaden diese Woche.</p>
       ${FR.allyCan(S, 'edit') ? `<div class="form" style="margin-top:8px"><input id="amotto" maxlength="60" placeholder="Neues Motto"><button class="btn sm" data-act="motto">Motto ändern</button></div>` : ''}</section>
     <section class="card sec"><h3 style="margin-bottom:8px">Bündnis-Chat</h3><div class="chat">${chat.length ? chat.map((m) => `<p><b>${esc(m.who)}</b> <span class="rk rk-${m.rank}">${FR.rankName(m.rank)}</span> ${esc(m.text)}</p>`).join('') : '<p class="muted small">Noch keine Nachrichten. Sag Hallo!</p>'}</div>
@@ -1008,31 +1048,53 @@
 
   // ---------- Arena ----------
   let arenaOpps = null;
-  let lbKind = 'arena';
-  const LB_KINDS = [['arena', 'Arena', (v) => v], ['stage', 'Kampagne', (v) => 'Stufe ' + v], ['power', 'Kampfkraft', (v) => fmt(v)]];
+  const lbRow = (m) => `<div class="lrow${m.me ? ' me' : ''}${m.rank <= 3 ? ' top' + m.rank : ''}"><b>${m.rank}</b><span class="n">${avatar(m.pic, FR.ranks(S).of[m.name].rank)}<span>${esc(m.name)}</span></span><span>${fmt(m.v)}</span></div>`;
+  // Fenster „Rangliste“: eigenes Profil, Siegertreppe, danach alle Spieler nach Kampfkraft
+  function rankSheet() {
+    const b = FR.ranks(S), me = b.me, up = b.rows[me.rank - 2];
+    const pod = [1, 0, 2].map((i) => b.rows[i]).map((m) => `<div class="pod p${m.rank}${m.me ? ' me' : ''}">${avatar(m.pic, m.rank)}<b>${esc(m.name)}</b><span>${fmt(m.v)}</span><i>${m.rank}</i></div>`).join('');
+    sheet(`<h2>Rangliste</h2><p class="small muted">Alle Spieler, geordnet nach Kampfkraft</p>
+      <div class="card mycard">${avatar(me.pic, me.rank, 'xl')}<div class="grow"><b class="big">Platz ${me.rank} <small>von ${b.total}</small></b>
+        <p class="small muted">${up ? `Bis Platz ${up.rank}: ${fmt(up.v - me.v + 1)} Kampfkraft` : 'Niemand ist vor dir.'}</p>
+        <div class="row wrap"><button class="btn sm main" data-act="picsheet">Profilbild ändern</button><button class="btn sm" data-act="share" data-k="rank" data-rank="${me.rank}">Teilen</button></div></div></div>
+      <div class="podium">${pod}</div>
+      <div class="list ranks">${b.rows.slice(3).map(lbRow).join('')}</div>
+      <p class="small muted" style="margin-top:10px">Die ersten drei tragen überall im Spiel einen goldenen, silbernen oder bronzenen Rahmen.</p>
+      <p class="small muted" style="margin-top:6px">Im Prototyp sind die anderen ${b.total - 1} Spieler simuliert. In der Reddit-Version stehen hier alle echten Spieler.</p>`, { ranks: true });
+  }
+  // Profilbild wählen: Helden aus der Sammlung oder Begleiter aus dem Begleiter-Buch
+  function picSheet() {
+    const cur = FR.prof(S).pic ? FR.picKey(FR.profPic(S)) : 'auto', me = FR.ranks(S).me, c = FR.picChoices(S);
+    const cell = (p, key, label) => `<button class="pic${key === cur ? ' on' : ''}" data-act="setpic" data-p="${key}" aria-pressed="${key === cur}">${avatar(p)}<small>${esc(label)}</small></button>`;
+    const petLabel = (p) => FR.PETS[p.species].name;
+    sheet(`<h2>Profilbild</h2>
+      <div class="mypic">${avatar(me.pic, me.rank, 'xxl')}<p class="small muted">So sehen dich die anderen Spieler.</p></div>
+      <div class="card"><h3>Rahmen</h3><div class="frames">${[1, 2, 3].map((n) => `<div class="${me.rank === n ? 'on' : ''}">${avatar(me.pic, n, 'lg')}<b>Platz ${n}</b></div>`).join('')}</div>
+        <p class="small muted center">${me.rank <= 3 ? `Du trägst gerade: ${FRAME[me.rank]}` : `Du bist auf Platz ${me.rank}. Ab Platz 3 bekommst du einen Rahmen.`}</p></div>
+      <h3 style="margin:16px 0 8px">Champions</h3><div class="pics">${cell({ k: 'hero', id: S.champ }, 'auto', 'Automatisch')}${c.heroes.map((p) => cell(p, FR.picKey(p), FR.HERO[p.id].name)).join('')}</div>
+      <p class="small muted" style="margin-top:6px">Automatisch zeigt immer deinen aktuellen Champion.</p>
+      <h3 style="margin:16px 0 8px">Begleiter</h3>${c.pets.length ? `<div class="pics">${c.pets.map((p) => cell(p, FR.picKey(p), petLabel(p))).join('')}</div>` : '<p class="small muted">Noch keine Begleiter. Brüte im Stall ein Ei aus, dann kannst du das Tier hier wählen.</p>'}
+      <button class="btn big" style="margin-top:16px" data-act="ranks">Zur Rangliste</button>`, { pic: true });
+  }
   function viewArena() {
     arenaOpps = FR.arenaOpponents(S);
     const def = S.arena.defense || FR.ArenaServer.publish(S);
     const rank = FR.arenaRank(S.arena.rating);
-    const kind = LB_KINDS.find((k) => k[0] === lbKind);
-    const lb = FR.ArenaServer.leaderboard(S, lbKind);
-    const row = (m) => `<div class="lrow${m.me ? ' me' : ''}${m.rank <= 3 ? ' top' + m.rank : ''}"><b>${m.rank}</b><span class="n">${mini(m.champ, true)}${esc(m.name)}</span><span>${kind[2](m.v)}</span></div>`;
-    const rows = lb.top.map(row).join('') + (lb.me.rank > 10 ? '<div class="lgap">…</div>' + row(lb.me) : '');
+    const lb = FR.RankServer.board(S, 'arena');
+    const rows = lb.rows.slice(0, 10).map(lbRow).join('') + (lb.me.rank > 10 ? '<div class="lgap">…</div>' + lbRow(lb.me) : '');
     return `
     <section class="rankhead sec"><div class="medal r-${rank.toLowerCase()}">${FR.icon('arena')}</div><div class="grow"><small>${rank}</small><h2>${S.arena.rating}</h2><p class="small muted">${S.arena.wins} Siege</p></div>
       <div class="tix" aria-label="${S.arena.tickets} / ${FR.BAL.arenaTickets} Kämpfe heute"><span>${Array.from({ length: FR.BAL.arenaTickets }, (_, i) => `<i class="${i < S.arena.tickets ? 'on' : ''}">${FR.icon('kampf')}</i>`).join('')}</span><small>Kämpfe heute</small></div></section>
     <section class="sec"><div class="gap">
       ${arenaOpps.map((o, i) => { const d = o.power / FR.teamPower(S), lead = o.ids[0];
         return `<div class="opp" style="--nc:${(FR.NATIONS[(FR.HERO[lead] || {}).nation] || {}).color || 'var(--gold)'}"><span class="oppart" style="background-image:url(art/bg/${(FR.HERO[lead] || { nation: 'eisen' }).nation}.webp)"><img src="art/sprites/${lead}.webp" alt=""></span>
-        <div class="oppinfo"><b>${esc(o.name)}</b><span class="small muted">Wertung ${o.rating}</span><span class="opw"><b class="pw ${d <= 1 ? 'hi' : 'lo'}">${fmt(o.power)}</b><em class="${d <= 0.85 ? 'hi' : d <= 1.1 ? '' : 'lo'}">${d <= 0.85 ? 'Leicht' : d <= 1.1 ? 'Ebenbürtig' : 'Schwer'}</em></span></div>
+        <div class="oppinfo"><b class="oppn">${(FR.playerCard(S, o.name) || {}).rank <= 3 ? avatarOf(o.name, lead) : ''}${esc(o.name)}</b><span class="small muted">Wertung ${o.rating}</span><span class="opw"><b class="pw ${d <= 1 ? 'hi' : 'lo'}">${fmt(o.power)}</b><em class="${d <= 0.85 ? 'hi' : d <= 1.1 ? '' : 'lo'}">${d <= 0.85 ? 'Leicht' : d <= 1.1 ? 'Ebenbürtig' : 'Schwer'}</em></span></div>
         <button class="btn red" data-act="arena" data-i="${i}" ${S.arena.tickets > 0 ? '' : 'disabled'}>Angreifen</button></div>`; }).join('')}
     </div></section>
     <section class="card sec defbox">${mini(def.side.units[0].heroId, true)}<div class="grow"><h3>Deine Verteidigung</h3><p class="small muted">Kampfkraft ${fmt(def.power)} · kämpft für dich, auch wenn du offline bist.</p></div><button class="btn sm" data-act="defense">Aktualisieren</button></section>
-    <section class="card sec"><h3 style="margin-bottom:8px">Bestenliste im Subreddit</h3>
-      <div class="lbtabs">${LB_KINDS.map((k) => `<button class="chip${k[0] === lbKind ? ' on' : ''}" data-act="lb" data-k="${k[0]}">${k[1]}</button>`).join('')}</div>
+    <section class="card sec"><div class="h-row"><h3>Arena-Wertung</h3><button class="btn sm" data-act="ranks">Zur Rangliste</button></div>
       <div class="list">${rows}</div>
-      <button class="btn sm" style="margin-top:8px" data-act="share" data-k="rank" data-rank="${lb.me.rank}" data-board="${kind[1]}">Platz teilen</button>
-      <p class="small muted" style="margin-top:8px">Platz ${lb.me.rank} von ${lb.total}. Wöchentlich neu. Im Prototyp sind die anderen Spieler simuliert; in der Reddit-Version stehen hier echte Spieler des Subreddits, und du kämpfst gegen ihre gespeicherten Champions.</p></section>`;
+      <p class="small muted" style="margin-top:8px">Im Prototyp sind die anderen Spieler simuliert. In der Reddit-Version sind es echte Spieler, und du kämpfst gegen ihre gespeicherten Champions.</p></section>`;
   }
 
   const VIEWS = { kampf: viewKampf, held: viewHeld, festung: viewFestung, truhen: viewTruhen, gemeinschaft: viewGemeinschaft, arena: viewArena };
@@ -1047,7 +1109,7 @@
         <button class="btn ${done && !got ? 'main' : ''}" data-act="claimq" data-q="${q.id}" ${done && !got ? '' : 'disabled'}>${got ? 'Erledigt' : kron(q.kronen)}</button></div>`;
     }).join('');
     const allGot = FR.activeQuests(S).every((q) => S.questClaimed[q.id]);
-    sheet(`<h2>Täglich</h2>
+    sheet(`<h2>Täglich</h2>${claimAllBtn()}
       <div class="card" style="margin:12px 0"><div class="h-row"><b>Login-Serie</b><span class="small muted">Tag ${S.login.streak} von ${FR.LOGIN_REWARDS.length}</span></div><div class="days">${days}</div>
       <p class="small muted" style="margin:0 0 8px">Jeden Tag Kronen. Tag 7: garantierter SS-Champion, Tag 14: garantierter SS+-Champion. Wer einen Tag auslässt, beginnt wieder bei Tag 1.</p>
       <button class="btn main" data-act="login" ${S.login.claimed ? 'disabled' : ''}>${S.login.claimed ? 'Heute abgeholt' : 'Abholen ' + kron(FR.LOGIN_REWARDS[S.login.streak - 1])}</button></div>
@@ -1062,7 +1124,8 @@
       <div class="card"><h3>Testfunktionen</h3><p class="small muted" style="margin:4px 0 10px">Nur im Prototyp, um späte Spielphasen auszuprobieren.</p>
         <div class="row wrap"><button class="btn" data-act="skip" data-h="1">Zeit +1 Std</button><button class="btn" data-act="skip" data-h="8">+8 Std</button><button class="btn" data-act="skip" data-h="24">+1 Tag</button><button class="btn" data-act="testkronen">+99.999 Kronen</button><button class="btn" data-act="testgold">+9.999 Mrd Gold</button></div></div>
       <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Sprache</h3><p class="small muted">Language</p></span><div class="speed" data-notr>${[['de', 'Deutsch'], ['en', 'English']].map(([l, n]) => `<button data-act="lang" data-l="${l}" aria-pressed="${FR.lang === l}">${n}</button>`).join('')}</div></div></div>
-      <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Ton</h3><p class="small muted">Kampfklänge, Fanfare und Truhen</p></span><button class="btn" data-act="sound">${FR.icon(FR.sfx.muted ? 'stumm' : 'ton')} ${FR.sfx.muted ? 'Aus' : 'An'}</button></div></div>
+      <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Ton</h3><p class="small muted">Schaltet Klänge und Musik zusammen</p></span><button class="btn" data-act="sound">${FR.icon(FR.sfx.muted ? 'stumm' : 'ton')} ${FR.sfx.muted ? 'Aus' : 'An'}</button></div></div>
+      <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Musik</h3><p class="small muted">Ruhig im Menü, treibend im Kampf</p></span><button class="btn" data-act="musik" ${FR.sfx.muted ? 'disabled' : ''}>${FR.music.on && !FR.sfx.muted ? 'An' : 'Aus'}</button></div></div>
       ${FR.haptic.can ? `<div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Vibration</h3><p class="small muted">Kurzes Feedback beim Tippen und bei Treffern</p></span><button class="btn" data-act="haptik">${FR.haptic.on ? 'An' : 'Aus'}</button></div></div>` : ''}
       <div class="card" style="margin-top:12px"><h3>Spielstand</h3>
         ${confirmReset ? '<p style="margin:8px 0">Wirklich alles löschen und neu beginnen?</p><div class="row"><button class="btn red" data-act="reset2">Ja, löschen</button><button class="btn" data-act="settings">Abbrechen</button></div>'
@@ -1092,13 +1155,14 @@
   }
   // Schließen: das Fenster gleitet nach unten weg (instant = sofort, z. B. weil ein anderes folgt)
   function closeSheet(instant) {
-    const s = $('#sheet');
+    const s = $('#sheet'), wasAway = sheetCtx && sheetCtx.away;
     sheetCtx = null;
     if (!s) return;
     s.removeAttribute('id');
     if (instant === true || FR.calm()) s.remove();
     else { s.classList.add('closing'); setTimeout(() => s.remove(), 200); }
-    if (instant !== true && !battleOpen) { renderNav(); paint(); }
+    if (instant !== true && !battleOpen) { renderNav(); paint(); setTimeout(showAway, 260); }
+    if (instant !== true && wasAway && !S.login.claimed) setTimeout(() => { if (!$('#sheet') && !$('#summon') && !battleOpen) questSheet(); }, 900);
   }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !battleOpen) { const o = $('#summon.shown'); if (o) o.remove(); else closeSheet(); }
@@ -1112,6 +1176,7 @@
     else if (sheetCtx.event) eventSheet();
     else if (sheetCtx.daily) dailySheet();
     else if (sheetCtx.ach) achSheet();
+    else if (sheetCtx.ranks) rankSheet();
   }
 
   // ---------- Kampfansicht ----------
@@ -1146,6 +1211,8 @@
         <button class="btn ghost" id="bskip">Überspringen</button></div>
       </div>`;
     app.appendChild(el);
+    const lead = kind === 'stage' && FR.isBossStage(S.stage) ? FR.stageEnemies(S.stage) : null;
+    FR.music.set(boss || lead ? 'boss' : 'kampf', bgN);
     const view = FR.battleStage($('.arena', el), battle);
     const pts = {};
     mine.forEach((u) => (pts[u.key] = el.querySelector(`.pt[data-k="${u.key}"]`)));
@@ -1160,7 +1227,7 @@
       el.querySelectorAll('[data-sp]').forEach((x) => x.setAttribute('aria-pressed', x === b));
       FR.buzz(8);
     }));
-    $('#bskip', el).addEventListener('click', () => { if (finished) return; battle.runToEnd(); view.tally(battle.events); battle.events = []; view.settle(); draw(); end(); });
+    $('#bskip', el).addEventListener('click', () => { if (finished) return; battle.runToEnd(); view.tally(battle.events); battle.events = []; view.settle(); draw(); end(); const li = $('.leadin', el); if (li) li.click(); });
     $('#bsnd', el).addEventListener('click', (e) => { const m = FR.sfx.toggle(); e.currentTarget.innerHTML = FR.icon(m ? 'stumm' : 'ton'); });
 
     // Gesamtleben beider Seiten oben, wie bei einem Tauziehen
@@ -1234,6 +1301,7 @@
         <div class="rbtns">${res.next ? `<button class="btn main big" id="bnext">${res.next}</button>` : ''}<div class="row">${res.share ? '<button class="btn" id="bshare">Teilen</button>' : ''}<button class="btn" id="bclose">Zurück</button></div></div></div>`;
       el.appendChild(box);
       box.querySelectorAll('.loot > *').forEach((n, i) => (n.style.animationDelay = 0.7 + i * 0.18 + 's'));
+      FR.music.duck(true);
       FR.sfx && FR.sfx.play(win ? 'win' : 'lose');
       FR.buzz(win ? [20, 60, 20, 60, 50] : 80);
       const close = () => { el.remove(); battleOpen = false; render(); };
@@ -1263,7 +1331,26 @@
       $('#bclose', box).addEventListener('click', () => clearTimeout(autoT));
     }
     draw();
-    view.intro(() => { if (!finished) raf = requestAnimationFrame(frame); });
+    const go = () => { if (!finished) view.intro(() => { if (!finished) raf = requestAnimationFrame(frame); }); };
+    if (lead) leaderIntro($('.arena', el), lead, speed, go); else go();
+  }
+  // Auftritt eines Anführers: großes Bild, Name, Eigenschaft und Konter. Antippen überspringt ihn.
+  function leaderIntro(arena, side, speed, done) {
+    const u = side.units[0], t = side.trait, n = FR.NATIONS[u.nation], e = document.createElement('div'), calm = FR.calm();
+    const ms = autoFight || speed >= 4 ? 1000 : speed >= 2 ? 1500 : 2300;
+    e.className = 'leadin' + (calm ? ' calm' : '');
+    e.style.setProperty('--nc', n.color);
+    e.style.setProperty('--ms', ms + 'ms');
+    e.innerHTML = `<div class="li-bg"></div><div class="li-fig"><img src="art/sprites/${u.heroId}.webp" alt="" draggable="false"></div>
+      <div class="li-txt"><small>Anführer · Kapitel ${Math.floor((S.stage - 1) / 10) + 1}</small><h2>${esc(FR.HERO[u.heroId].name)}</h2><span class="li-nat">${FR.nationBadge(u.nation, 'sm')}${esc(n.name)}</span>
+      ${t ? `<div class="li-trait"><b>${esc(t.name)}</b><p>${esc(t.text)}</p><p><b>Konter:</b> ${esc(t.counter)}</p></div>` : ''}</div>`;
+    arena.appendChild(e);
+    FR.sfx && FR.sfx.play('boss');
+    FR.buzz([30, 220, 50]);
+    let over = false;
+    const end = () => { if (over) return; over = true; clearTimeout(tm); e.classList.add('out'); setTimeout(() => e.remove(), calm ? 0 : 220); done(); };
+    const tm = setTimeout(end, ms);
+    e.addEventListener('click', end);
   }
 
   // Neu freigeschaltete Bereiche nach einem Sieg
@@ -1334,7 +1421,7 @@
       tab = d.tab;
       if (d.sub && tab === 'held') heldSub = d.sub;
       if (d.sub && tab === 'truhen') shopSub = d.sub;
-      closeSheet(); const so = $('#summon'); if (so) so.remove(); render();
+      revealQ = []; closeSheet(); const so = $('#summon'); if (so) so.remove(); render();
     },
     hsub: (d) => { heldSub = d.s; },
     ssub: (d) => { shopSub = d.s; },
@@ -1343,6 +1430,13 @@
     nestinfo: () => nestInfoSheet(),
     trait: () => traitSheet(),
     unlockinfo: (d) => unlockSheet(d.id),
+    musik: () => { FR.music.toggle(); settingsSheet(false); },
+    ranks: () => rankSheet(),
+    picsheet: () => picSheet(),
+    setpic: (d) => { if (d.p === 'auto') FR.prof(S).pic = null; else FR.setPic(S, d.p); picSheet(); },
+    claimall: () => { const r = FR.claimAll(S); if (r.n) claimSheet(r); },
+    showheroes: () => { revealQ = claimed.slice(); claimed = []; closeSheet(true); nextReveal(); },
+    awaytake: () => { const r = FR.awayCollect(S); if (r.chest) toast('Gratis-Kampftruhe erhalten!'); closeSheet(); },
     haptik: () => { FR.haptic.toggle(); settingsSheet(false); },
     fight: fightStage,
     collect: () => { FR.collectMine(S); },
@@ -1350,7 +1444,7 @@
     lvl: (d) => { if (FR.levelUp(S, d.id)) { levelFx(); refreshSheet(); } },
     lvlmax: (d) => { let n = 0; while (FR.levelUp(S, d.id)) n++; if (n) { toast(FR.HERO[d.id].name + ' +' + n + ' Stufen'); levelFx(); } refreshSheet(); },
     star: (d) => { if (FR.starUp(S, d.id)) { levelFx(); toast('Neuer Stern für ' + FR.HERO[d.id].name + '!'); refreshSheet(); } },
-    champ: (d) => { if (FR.setChamp(S, d.id)) { toast(FR.HERO[d.id].name + ' ist jetzt dein Champion!'); const o = $('#summon'); if (o) o.remove(); closeSheet(); } },
+    champ: (d) => { if (FR.setChamp(S, d.id)) { toast(FR.HERO[d.id].name + ' ist jetzt dein Champion!'); const o = $('#summon'); if (o) o.remove(); closeSheet(); nextReveal(); } },
     forge: () => { stopAutoForge(); doForge(); },
     forgeauto: () => { if (autoForge) stopAutoForge(); else startAutoForge(); },
     autostop: (d) => { S.autoStop = d.t; refreshSheet(); },
@@ -1397,7 +1491,7 @@
     help: (d) => { const n = FR.requestHelp(S, d.b); if (n) toast('Hilfe angefordert. Bündnismitglieder helfen gleich.'); },
     builder: () => { if (FR.buyBuilder(S)) toast('Zweiter Baumeister eingestellt!'); },
     open: (d) => openChest(d.c),
-    closesummon: () => { const o = $('#summon'); if (o) o.remove(); },
+    closesummon: () => { const o = $('#summon'); if (o) o.remove(); nextReveal(); },
     sound: () => { FR.sfx.toggle(); settingsSheet(false); },
     freechest: () => { if (FR.claimFreeChest(S)) toast('Gratis-Kampftruhe erhalten!'); },
     buy: (d) => buySheet(d.p),
@@ -1434,7 +1528,6 @@
     mile: (d) => { if (FR.claimMilestone(S, +d.i)) toast('Bündnis-Belohnung erhalten!'); },
     donate: () => { if (FR.donate(S)) toast('Danke für die Spende! +3 Kronen'); },
     arena: (d) => fightArena(+d.i),
-    lb: (d) => { lbKind = d.k; },
     defense: () => { FR.ArenaServer.publish(S); toast('Verteidigung aktualisiert'); },
     quests: questSheet,
     claimq: (d) => { if (FR.claimQuest(S, d.q)) refreshSheet(); },
@@ -1452,7 +1545,7 @@
   };
 
   // Rückmeldung nach jeder Aktion: gewonnene Dinge fliegen zur Anzeige, neue Kampfkraft leuchtet auf
-  const SOUND = { tab: 'tab', hsub: 'tab', ssub: 'tab', csub: 'tab', pickchest: 'tab', filter: 'tab', lb: 'tab', close: 'close', forge: '', open: '', nest: '', sound: '', lvl: '', lvlmax: '', star: '' };
+  const SOUND = { tab: 'tab', hsub: 'tab', ssub: 'tab', csub: 'tab', pickchest: 'tab', filter: 'tab', claimall: 'level', close: 'close', forge: '', open: '', nest: '', sound: '', lvl: '', lvlmax: '', star: '' };
   const mark = () => ({ gold: S.gold, kronen: S.kronen, hammers: S.hammers, pw: FR.teamPower(S) });
   function gains(a, from) {
     const b = mark(), up = (k) => b[k] > a[k];
@@ -1501,7 +1594,7 @@
     updateTimers();
   });
   // Diese Aktionen ändern nur das offene Fenster; die Seite dahinter wird beim Schließen aktualisiert
-  const SHEET_ONLY = new Set(['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight', 'sets', 'pass', 'passclaim', 'passall', 'event', 'evclaim', 'evbonus', 'daily', 'dailyclaim', 'ach', 'achclaim', 'odds', 'nestinfo', 'trait', 'unlockinfo', 'lockinfo', 'haptik']);
+  const SHEET_ONLY = new Set(['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight', 'sets', 'pass', 'passclaim', 'passall', 'event', 'evclaim', 'evbonus', 'daily', 'dailyclaim', 'ach', 'achclaim', 'odds', 'nestinfo', 'trait', 'unlockinfo', 'lockinfo', 'haptik', 'musik', 'ranks', 'picsheet', 'claimall']);
 
   // ---------- Uhr ----------
   function updateTimers() {
@@ -1515,10 +1608,27 @@
       n.innerHTML = c ? 'Beschleunigen ' + kron(c) : 'Gratis fertigstellen';
     });
   }
+  // Willkommen zurück: wartet, bis kein anderes Fenster und kein Kampf offen ist
+  let awayInfo = null;
+  const showAway = () => { if (awayInfo && !battleOpen && !$('#sheet') && !$('#summon') && !$('#title')) { const a = awayInfo; awayInfo = null; awaySheet(a); return true; } return false; };
+  function awaySheet(a) {
+    const g = a.gold ? Math.floor(S.mineStored) : 0, row = (img, title, text, val) => `<div class="qrow away"><span class="ai">${img}</span><div><b>${title}</b>${text ? `<p class="small muted">${text}</p>` : ''}</div><span class="price">${val}</span></div>`;
+    const done = a.done.map((e) => e.type === 'built' ? row(`<img src="art/buildings/${e.b}.webp" alt="">`, FR.BUILDINGS[e.b].name, 'Ausbau fertig', 'Lv ' + e.lvl)
+      : e.type === 'anvil' ? row('<img src="art/ui/amboss.webp" alt="">', 'Amboss', 'Ausbau fertig', 'Lv ' + S.anvil.lvl)
+        : e.type === 'hatched' ? row(FR.petImg(e.pet.species, e.pet.tier), FR.PETS[e.pet.species].name, 'Aus dem Ei geschlüpft', `<b style="color:${tierColor(e.pet.tier)}">${tierName(e.pet.tier)}</b>`) : '').join('');
+    const take = g > 0 || a.chest;
+    sheet(`<h2>Willkommen zurück!</h2><p class="muted" style="margin:4px 0 12px">Du warst weg: <b>${fmtTime(Math.floor(a.min) * 60).replace(/(Std|T) 0 (Min|Std)$/, '$1').trim()}</b></p>
+      <div class="gap">${g ? row('<img src="art/buildings/mine.webp" alt="">', 'Goldmine', a.full ? `Voll! Sie sammelt höchstens ${a.capH} Std.` : 'Liegt zum Einsammeln bereit', gold(g)) : ''}
+      ${a.chest ? row(FR.chestImg('kampf'), 'Gratis-Kampftruhe', 'Liegt zum Einsammeln bereit', '+1') : ''}
+      ${a.hammers ? row(FR.icon('hammer'), 'Hämmer', S.hammers >= FR.BAL.hammerCap ? 'Vorrat ist aufgefüllt' : 'Nachgewachsen, schon im Vorrat', '+' + a.hammers) : ''}${done}</div>
+      <button class="btn ${take ? 'go' : 'main'} big" style="margin-top:14px" data-act="awaytake">${take ? 'Alles einsammeln' : 'Weiter'}</button>`, { away: true });
+  }
   let lastDay = null;
   function tickNow() {
-    const ev = FR.tick(S);
-    for (const e of ev) {
+    if (document.hidden) return; // im Hintergrund ruht das Spiel; beim Zurückkommen wird alles nachgeholt
+    const { ev, away } = FR.awayTick(S);
+    if (away) awayInfo = !awayInfo ? away : { ...away, min: awayInfo.min + away.min, hammers: awayInfo.hammers + away.hammers, done: awayInfo.done.concat(away.done) };
+    if (!away) for (const e of ev) {
       if (e.type === 'built') toast(FR.BUILDINGS[e.b].name + ' ist jetzt Stufe ' + e.lvl + '!');
       if (e.type === 'anvil') toast('Amboss ist jetzt Stufe ' + S.anvil.lvl + '!');
       if (e.type === 'hatched') toast('Geschlüpft: ' + FR.PETS[e.pet.species].name + ' (' + tierName(e.pet.tier) + ')');
@@ -1530,6 +1640,7 @@
       if (ev.length || dayChanged) { renderTop(); renderNav(); if (!$('#sheet')) paint(); }
       else renderTop();
       updateTimers();
+      showAway();
     }
     save();
   }
@@ -1540,13 +1651,14 @@
     S = data && data.v === 1 ? FR.migrate(data) : data && data.v === 2 ? data : null;
     if (stored && (!S || stored.lastTick > S.lastTick)) S = stored;
     if (!S) S = FR.newState();
-    FR.tick(S);
+    awayInfo = FR.awayTick(S).away;
     lastDay = S.day;
     window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => S);
     render();
     motes();
-    titleScreen(() => { if (!S.login.claimed) setTimeout(questSheet, 300); });
+    titleScreen(() => { renderTop(); setTimeout(() => { if (!showAway() && !S.login.claimed && !$('#sheet') && !battleOpen) questSheet(); }, 300); });
     setInterval(tickNow, 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tickNow(); });
   }
 
   // Schwebende Lichtfunken hinter der Oberfläche

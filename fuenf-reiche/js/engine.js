@@ -798,7 +798,7 @@
   // Jeder Spieler hinterlegt einen "Verteidigungs-Stand" (Champion, Ausrüstungswerte, Begleiter) als JSON.
   // Angreifer kämpfen gegen diesen Stand; der Verteidiger muss dafür nicht online sein.
   // Im Prototyp liefert FR.ArenaServer Computer-Stände. In der Reddit-Version ersetzt Devvit-Redis diese Funktionen
-  // (Hash "arena:snap:{userId}", sortierte Mengen "lb:arena", "lb:stage", "lb:power"), die Kampflogik bleibt gleich.
+  // (Hash "arena:snap:{userId}"), die Kampflogik bleibt gleich. Die Rangliste steht in js/profil.js.
   FR.championSnapshot = function (S, name) {
     const side = FR.buildSide(S);
     return { name: name || S.playerName || 'Du', champ: S.champ, rating: S.arena.rating, stage: S.stage, power: Math.round(FR.teamPower(S)),
@@ -828,23 +828,6 @@
           power: Math.round(power * f), side: { units, specials: {} }, bot: true };
         return { ...snap, factor: f, ids: units.map((x) => x.heroId), snap };
       });
-    },
-    // Bestenliste: kind = arena | stage | power. Liefert die Top 10 und den eigenen Platz (Reddit: zRevRange + zRevRank)
-    leaderboard(S, kind) {
-      const mine = { arena: S.arena.rating, stage: S.stage - 1, power: Math.round(FR.teamPower(S)) }[kind];
-      const rand = FR.rng(FR.weekId(FR.now(S)) * 13 + { arena: 1, stage: 2, power: 3 }[kind]);
-      const n = 60; // simulierte Spieler im Subreddit
-      const rows = [];
-      for (let i = 0; i < n; i++) {
-        const q = Math.pow(rand(), 1.8); // wenige sehr starke, viele mittlere
-        const v = kind === 'arena' ? 900 + q * 1300 : kind === 'stage' ? 1 + q * Math.max(60, mine * 1.6) : Math.max(50, mine) * (0.2 + q * 2.2);
-        rows.push({ name: FR.NPC_NAMES[i % FR.NPC_NAMES.length] + (i >= FR.NPC_NAMES.length ? '_' + (Math.floor(i / FR.NPC_NAMES.length) + 1) : ''), v: Math.round(v),
-          champ: FR.HEROES[Math.floor(rand() * FR.HEROES.length)].id });
-      }
-      rows.push({ name: 'Du', v: mine, champ: S.champ, me: true });
-      rows.sort((x, y) => y.v - x.v || (x.me ? -1 : 1));
-      rows.forEach((r, i) => (r.rank = i + 1));
-      return { top: rows.slice(0, 10), me: rows.find((r) => r.me), total: rows.length };
     },
   };
   FR.arenaOpponents = (S) => FR.ArenaServer.opponents(S);

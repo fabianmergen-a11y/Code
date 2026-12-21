@@ -8,7 +8,7 @@
   const last = {};
 
   function init() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
+    if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
@@ -69,6 +69,12 @@
     shot: (t) => { noise(t, 0.12, { vol: 0.5, type: 'lowpass', from: 3000, to: 200 }); tone(70, t, 0.15, { vol: 0.3, to: 40 }); },
     orb: (t) => { tone(500, t, 0.25, { vol: 0.08, to: 1100 }); tone(750, t + 0.02, 0.22, { type: 'triangle', vol: 0.05, to: 1600 }); },
     cast: (t) => { [0, 4, 7, 12].forEach((s, i) => tone(N(72 + s), t + i * 0.035, 0.4, { type: 'triangle', vol: 0.07 })); noise(t, 0.35, { vol: 0.12, type: 'highpass', from: 3000, to: 8000 }); },
+    // Auftritt eines Anführers: zwei tiefe Schläge, dann ein dunkler Akkord
+    boss: (t) => {
+      [0, 0.32].forEach((o) => { tone(82, t + o, 0.6, { vol: 0.5, to: 38 }); noise(t + o, 0.12, { vol: 0.35, type: 'lowpass', from: 1200, to: 200 }); });
+      [38, 45, 50, 53].forEach((m) => tone(N(m), t + 0.64, 1.5, { type: 'sawtooth', vol: 0.07, filter: 900, attack: 0.06 }));
+      noise(t + 0.55, 0.9, { vol: 0.12, type: 'highpass', from: 2500, to: 7000 });
+    },
     cutin: (t) => { noise(t, 0.35, { vol: 0.35, from: 800, to: 6000, q: 0.6 }); tone(N(48), t + 0.05, 0.6, { type: 'sawtooth', vol: 0.08, filter: 1200 }); tone(N(55), t + 0.05, 0.6, { type: 'sawtooth', vol: 0.06, filter: 1200 }); },
     heal: (t) => [0, 4, 7, 11].forEach((s, i) => tone(N(79 + s), t + i * 0.06, 0.35, { type: 'sine', vol: 0.07 })),
     shield: (t) => { tone(N(67), t, 0.4, { type: 'triangle', vol: 0.08 }); tone(N(74), t + 0.05, 0.4, { type: 'triangle', vol: 0.06 }); },
@@ -97,6 +103,8 @@
 
   FR.sfx = {
     unlock: init,
+    get ctx() { return ctx; },
+    get out() { return master; },
     get muted() { return muted; },
     play(name, arg) {
       if (muted || !ctx || !SOUNDS[name]) return;
@@ -114,6 +122,8 @@
     },
   };
   // Erste Berührung schaltet den Ton frei (Browser-Vorgabe)
-  const first = () => { init(); window.removeEventListener('pointerdown', first, true); };
-  window.addEventListener('pointerdown', first, true);
+  // (auch nach einem Anruf oder Bildschirmsperre, wenn das Handy den Ton angehalten hat)
+  window.addEventListener('pointerdown', () => { if (!ctx || ctx.state !== 'running') init(); }, true);
+  // Im Hintergrund ist das Spiel still
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => {}); });
 }

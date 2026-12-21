@@ -17,10 +17,10 @@
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const terms = Object.keys(T).sort((a, b) => b.length - a.length).map(esc).join('|');
   // Zahl (deutsch geschrieben) oder Eigenname, Eigennamen nur als ganze Wörter
-  const TOK = new RegExp((terms ? `(?<![\\p{L}])(?:${terms})(?![\\p{L}])|` : '') + '\\d+(?:[.,]\\d+)*(?:k| Mio| Mrd)?(?![\\p{L}])|\\d+(?:[.,]\\d+)*', 'gu');
+  const TOK = new RegExp((terms ? `(?<![\\p{L}])(?:${terms})(?![\\p{L}])|` : '') + '\\d+(?:[.,]\\d+)*(?:k| Mio| Mrd| Bio)?(?![\\p{L}])|\\d+(?:[.,]\\d+)*', 'gu');
   const isNum = (x) => /^\d/.test(x);
   // 1.234,5 -> 1,234.5
-  const num = (x) => x.replace(/[.,]/g, (c) => (c === '.' ? ',' : '.')).replace(/ Mio$/, 'M').replace(/ Mrd$/, 'B');
+  const num = (x) => x.replace(/[.,]/g, (c) => (c === '.' ? ',' : '.')).replace(/ Mio$/, 'M').replace(/ Mrd$/, 'B').replace(/ Bio$/, 'T');
   const conv = (x) => (isNum(x) ? num(x) : T[x] != null ? T[x] : x);
   FR.I18N_MISS = new Map();
 
@@ -35,7 +35,7 @@
     miss(key, s);
     return null;
   }
-  function miss(key, s) { if (!FR.I18N_MISS.has(key)) FR.I18N_MISS.set(key, s); }
+  function miss(key, s) { if (/\p{L}/u.test(key.replace(/\{\d+\}/g, '')) && !FR.I18N_MISS.has(key)) FR.I18N_MISS.set(key, s); }
   // ganzer Text mit Leerraum an den Rändern
   FR.tr = function (s) {
     if (FR.lang !== 'en' || !s) return s;

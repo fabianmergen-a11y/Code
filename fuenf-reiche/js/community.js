@@ -132,7 +132,7 @@
     const champ = FR.HERO[S.champ];
     if (kind === 'hero') return `Gerade gezogen: ${FR.HERO[d.heroId].name} (${FR.tier(FR.HERO[d.heroId].tier).name})!`;
     if (kind === 'stage') return `Stufe ${d.stage} geschafft mit ${champ.name}. Kampfkraft ${Math.round(FR.teamPower(S)).toLocaleString('de-DE')}.`;
-    if (kind === 'rank') return `Platz ${d.rank} in der Bestenliste (${d.board}).`;
+    if (kind === 'rank') return `Platz ${d.rank} in der Rangliste mit Kampfkraft ${Math.round(FR.teamPower(S)).toLocaleString('de-DE')}.`;
     if (kind === 'daily') { const dd = FR.daily(S), me = FR.dailyBoard(S).find((x) => x.me); return `Boss des Tages (${FR.dailyOf(FR.now(S)).boss.name}): ${Math.round(dd.best).toLocaleString('de-DE')} Schaden, Platz ${me.rank} im Subreddit. Schaffst du mehr?`; }
     if (kind === 'ach') { const a = FR.ACHIEVEMENTS.find((x) => x.id === d.id), lv = FR.achLevel(S, a);
       if (FR.lang === 'en') return `Achievement “${FR.tr(a.name)}” tier ${lv} of ${a.goals.length}: ${FR.tr((a.fmt ? a.fmt(a.goals[lv - 1]) : a.goals[lv - 1].toLocaleString('de-DE')) + ' ' + a.unit)}.`;

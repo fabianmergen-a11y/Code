@@ -102,9 +102,9 @@ exports['Festung: ausbauen, einsammeln'] = async ({ open, ok }) => {
   await g.tap('.b-up'); s = await g.state(); ok(Object.values(s.buildings).some((b) => b.until), 'Ausbau läuft'); ok(await g.has('.b-busy'), 'Fortschritt sichtbar');
 };
 
-exports['Arena: Bestenliste, Verteidigung, Kampf'] = async ({ open, ok }) => {
+exports['Arena: Wertung, Verteidigung, Kampf'] = async ({ open, ok }) => {
   const g = await open(); await g.start(strong, 55); await g.tab('arena');
-  ok(await g.p.$$eval('.opp', (x) => x.length) === 3, '3 Gegner'); for (const k of ['stage', 'power']) { await g.tap(`[data-act=lb][data-k=${k}]`); ok((await g.text('.list')).length > 40, 'Bestenliste ' + k); }
+  ok(await g.p.$$eval('.opp', (x) => x.length) === 3, '3 Gegner'); ok(await g.p.$$eval('.list .lrow .av', (x) => x.length) >= 10, 'Arena-Wertung mit Profilbildern');
   const a = await g.state(); await g.fight('[data-act=arena][data-i="0"]'); await g.tap('#bclose'); await g.wait(200); const s = await g.state(); ok(s.arena.tickets === a.arena.tickets - 1, 'ein Kampf verbraucht'); ok(!!s.arena.defense, 'Verteidigung gespeichert');
 };
 
@@ -112,7 +112,7 @@ exports['Boss des Tages: angreifen, teilen, Belohnung am nächsten Tag'] = async
   const g = await open(); await g.start(strong, 61); await g.tap('[data-act=daily]'); await g.fight('#sheet [data-act=dailyfight]');
   ok(/Schaden/i.test(await g.text('.rbox')), 'Schaden gezählt'); await g.tap('#bshare'); ok(!!(await g.toast()), 'geteilt'); await g.tap('#bclose'); await g.wait(300);
   await g.p.evaluate(() => document.querySelectorAll('#sheet').forEach((x) => x.parentNode.removeChild(x)));
-  await g.tap('[data-act=settings]'); await g.tap('#sheet [data-act=skip][data-h="24"]'); await g.wait(300); await g.p.evaluate(() => document.querySelectorAll('#sheet').forEach((x) => x.parentNode.removeChild(x)));
+  await g.tap('[data-act=settings]'); await g.tap('#sheet [data-act=skip][data-h="24"]'); await g.close(); await g.p.waitForSelector('#sheet .qrow.away'); await g.wait(300); await g.close(); await g.p.waitForSelector('#sheet [data-act=login]'); await g.wait(300); await g.close();
   await g.tab('kampf'); await g.tap('[data-act=daily]'); const a = await g.state(); await g.tap('#sheet [data-act=dailyclaim]'); const s = await g.state(); ok(JSON.stringify(a.kronen) !== JSON.stringify(s.kronen) || s.hammers !== a.hammers, 'Belohnung abgeholt');
 };
 
