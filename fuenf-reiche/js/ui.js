@@ -706,7 +706,7 @@
       <div class="bhead">
         <div class="btitle"><small>${esc(sub)}</small><b>${esc(title)}</b></div>
         <button class="snd" id="bsnd" aria-label="Ton an oder aus">${FR.icon(FR.sfx && FR.sfx.muted ? 'stumm' : 'ton')}</button>
-        <span class="timer" id="btime">0 s</span>
+        <span class="timer" id="btime">${battle.maxTime} s</span>
       </div>
       <div class="arena">
         <div class="world" style="background-image:url(art/bg/${bgN}.webp)"></div>
@@ -723,7 +723,8 @@
     const view = FR.battleStage($('.arena', el), battle);
     const pts = {};
     mine.forEach((u) => (pts[u.key] = el.querySelector(`.pt[data-k="${u.key}"]`)));
-    let speed = battleSpeed, last = 0, acc = 0, finished = false, raf = 0, started = false;
+    // clock: echte Sekunden × Geschwindigkeit. Das Zeitlimit gilt in echter Zeit, Zeitlupe und Ruckler verlängern den Kampf nicht.
+    let speed = battleSpeed, last = 0, acc = 0, finished = false, raf = 0, started = false, clock = 0;
     if (speed !== 1) view.setSpeed(speed);
     const ab = $('#bauto', el);
     if (ab) ab.addEventListener('click', () => { autoFight = !autoFight; ab.classList.toggle('on', autoFight); ab.setAttribute('aria-pressed', autoFight); ab.textContent = 'Auto ' + (autoFight ? 'an' : 'aus'); });
@@ -745,16 +746,21 @@
         p.classList.toggle('full', u.energy >= 100 && u.alive);
         p.classList.toggle('down', !u.alive);
       }
-      $('#btime', el).textContent = Math.floor(battle.time) + ' s' + (kind === 'boss' ? ' / 30 s' : '');
+      const left = Math.max(0, Math.ceil(battle.maxTime - Math.max(clock, battle.time) - 0.001));
+      const tm = $('#btime', el);
+      tm.textContent = (battle.done && battle.timedOut ? 'Zeit!' : left + ' s');
+      tm.classList.toggle('low', left <= 10);
       const bd = $('#bdmg', el);
       if (bd) bd.textContent = fmt(battle.damageDealt[0]);
     }
     function frame(t) {
-      const dt = Math.min(0.1, (t - (last || t)) / 1000);
+      const dt = Math.min(0.25, (t - (last || t)) / 1000);
       last = t;
+      clock += dt * speed;
       acc += dt * speed * (performance.now() < view.slowUntil ? 0.18 : 1);
       let steps = 0;
       while (acc >= 0.05 && !battle.done && steps++ < 8) { battle.step(0.05); acc -= 0.05; }
+      if (!battle.done && clock >= battle.maxTime) { battle.timedOut = true; battle.finish(battle.bossMode ? 0 : 1); }
       const ev = battle.events;
       battle.events = [];
       view.handle(ev);
@@ -838,8 +844,9 @@
         return { win: true, auto: !nu, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
           body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}<span class="price">${FR.icon('hammer')}+${rw.hammers}</span>${rw.kronen ? kron(rw.kronen) : ''}${rw.eggs ? '<span class="price">' + FR.icon('ei') + '+' + rw.eggs + '</span>' : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}</div>${ub}` };
       }
-      const tips = FR.advice(S).map((t) => `<li>${esc(t)}</li>`).join('');
-      return { win: false, title: 'Niederlage', body: `<p class="muted">Die Gegner waren zu stark. Das kannst du jetzt tun:</p><ul class="tips">${tips}</ul>`,
+      const to = battle.timedOut;
+      const tips = (to ? ['Dein Champion hält gut durch, macht aber zu wenig Schaden. Mehr Angriff hilft: Waffe, Handschuhe, Amulett und Ring, oder ein Krieger, Schütze oder Magier als Champion.'] : []).concat(FR.advice(S)).slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join('');
+      return { win: false, title: to ? 'Zeit abgelaufen' : 'Niederlage', body: `<p class="muted">${to ? 'Nach ' + battle.maxTime + ' Sekunden standen noch Gegner. Das kannst du jetzt tun:' : 'Die Gegner waren zu stark. Das kannst du jetzt tun:'}</p><ul class="tips">${tips}</ul>`,
         next: 'Zum Helden', onNext: () => { tab = 'held'; render(); } };
     });
   }

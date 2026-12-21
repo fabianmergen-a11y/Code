@@ -191,7 +191,7 @@
       }
       if (!this.alive(1).length) this.finish(0);
       else if (!this.alive(0).length) this.finish(1);
-      else if (this.time >= this.maxTime) this.finish(this.bossMode ? 0 : 1); // Zeit abgelaufen: Verteidiger gewinnt
+      else if (this.time >= this.maxTime) { this.timedOut = true; this.finish(this.bossMode ? 0 : 1); } // Zeit abgelaufen: Verteidiger gewinnt
     }
 
     finish(w) {

@@ -617,3 +617,5 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .autostop .row{gap:6px;margin:8px 0}
 .chip{min-height:36px;padding:4px 12px;border-radius:10px;border:1px solid var(--tc,var(--rim));background:rgba(10,6,12,.6);font-weight:900;color:var(--tc,var(--ink))}
 .chip.on{background:var(--tc,var(--gold));color:#120a0a;box-shadow:0 0 10px color-mix(in srgb,var(--tc,var(--gold)) 60%,transparent)}
+
+#btime.low{color:#ff8a7a;border-color:#d9483b;animation:pulse .8s ease-in-out infinite}
