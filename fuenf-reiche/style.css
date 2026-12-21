@@ -356,8 +356,6 @@ button{transition:transform .12s var(--press)}
 .tix small{font:800 11px "Nunito",sans-serif;color:var(--soft)}
 .defbox .mini{flex:none;width:52px;height:52px;border-radius:12px;overflow:hidden;border:2px solid}
 .defbox{display:flex;align-items:center;gap:10px;padding:10px 12px}
-.minis{display:flex;flex-wrap:wrap;gap:4px}
-.minis .mini{width:40px;height:40px;border-radius:10px;overflow:hidden;border:2px solid #0006}
 
 /* Kampfbühne */
 #battle{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#050307}
@@ -627,6 +625,7 @@ img.chest-art,img.bld{object-fit:contain;display:block}
 .sm-tier{font-family:"Cinzel",serif;font-weight:900;font-size:48px;line-height:1;text-shadow:0 0 20px currentColor,0 3px 0 #000;animation:titleIn .6s cubic-bezier(.2,1.4,.4,1)}
 .sm-card h2{font-size:28px}
 .sm-new{font-weight:900;font-size:17px;color:var(--gold-hi)}
+.sm-pw{font-weight:900;color:#8de59a;animation:cardIn .5s .5s both}
 .sm-btns{display:grid;gap:9px;width:100%;max-width:360px;margin-top:14px}
 .sm-btns .row{justify-content:center}
 .sm-btns .row .btn{flex:1;white-space:nowrap;padding:8px 10px}
@@ -793,8 +792,8 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .lvlbtn{justify-content:center;gap:12px;min-height:52px;font-size:17px}
 .lvlbtn small{font-size:12px}
 .tagpill{display:inline-block;padding:1px 8px;border-radius:7px;text-shadow:none;color:#120a0a;font-weight:900;font-size:11px}
-.petimg{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--tc) 35%,transparent),transparent 70%);border:2px solid var(--tc)}
-.petimg img{width:88%;height:88%;object-fit:contain}
+.petimg{display:inline-grid;grid-template:100%/100%;place-items:center;overflow:hidden;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--tc) 35%,transparent),transparent 70%);border:2px solid var(--tc)}
+.petimg img{width:92%;height:92%;object-fit:contain;transform:scale(1.42)}
 .petimg.big{width:84px;height:84px}
 .petimg.huge{width:150px;height:150px;border-width:3px;box-shadow:0 0 24px color-mix(in srgb,var(--tc) 55%,transparent)}
 .petimg.face{width:100%;height:100%;border:0;border-radius:0}
@@ -970,4 +969,8 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 @media (max-width:380px){.forgebtn b{font-size:14px}.hs-name h2{font-size:27px}}
 html[lang=en] .orb b{font-size:9.5px}
 .cmpbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
-.cmpbtns .btn.big{width:100%;min-height:58px;font-size:18px;padding:4px 8px;gap:6px}
+.cmpbtns .btn.big{width:100%;min-height:60px;font-size:18px;line-height:1.15;padding:4px 8px;gap:1px;flex-direction:column}
+.cmpbtns .price{font-size:15px}
+.mini{border-radius:8px;overflow:hidden}
+.bosscard .h-row{flex-wrap:wrap;gap:2px 10px}
+.bosscard .bossimg{height:min(200px,26vh)}

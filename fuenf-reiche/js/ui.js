@@ -904,7 +904,8 @@
       shown = true;
       ov.classList.add('shown');
       ov.innerHTML = `${o.lvl ? '<div class="rays"></div>' : ''}<div class="sm-card">${card()}</div>`;
-      if (ov.dataset.pw) setTimeout(() => ov.isConnected && powerPop(+ov.dataset.pw), 500);
+      const nw = $('.sm-new', ov); // neue Kampfkraft als Zeile unter dem Fund
+      if (nw && +ov.dataset.pw > 0) nw.insertAdjacentHTML('afterend', `<p class="sm-pw">Kampfkraft +${fmt(+ov.dataset.pw)}</p>`);
       if (o.lvl >= 1) { const r = ov.getBoundingClientRect(); FR.sparkle(r.left + r.width / 2, r.top + r.height * 0.42, o.color, 12 + o.lvl * 8, r.width * 0.42, ov); }
     }
     ov.addEventListener('click', () => { clearTimeout(t1); burst(); });
@@ -1148,7 +1149,7 @@
     const view = FR.battleStage($('.arena', el), battle);
     const pts = {};
     mine.forEach((u) => (pts[u.key] = el.querySelector(`.pt[data-k="${u.key}"]`)));
-    let speed = battleSpeed, last = 0, acc = 0, finished = false, raf = 0, started = false;
+    let speed = battleSpeed, last = 0, acc = 0, finished = false, raf = 0;
     if (speed !== 1) view.setSpeed(speed);
     const ab = $('#bauto', el);
     if (ab) ab.addEventListener('click', () => { autoFight = !autoFight; ab.classList.toggle('on', autoFight); ab.setAttribute('aria-pressed', autoFight); ab.textContent = 'Auto ' + (autoFight ? 'an' : 'aus'); });
@@ -1262,7 +1263,7 @@
       $('#bclose', box).addEventListener('click', () => clearTimeout(autoT));
     }
     draw();
-    view.intro(() => { if (!finished) { started = true; raf = requestAnimationFrame(frame); } });
+    view.intro(() => { if (!finished) raf = requestAnimationFrame(frame); });
   }
 
   // Neu freigeschaltete Bereiche nach einem Sieg

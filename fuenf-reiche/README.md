@@ -26,7 +26,7 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 
   Nach einer Niederlage zeigt das Spiel bis zu 3 konkrete Tipps, zum Beispiel den passenden Konter, leere Ausrüstungsplätze, den Amboss oder die Kaserne als Engpass.
 - **Festung:** Goldmine, Kaserne (Heldenstufen-Grenze), Stall (Brutzeit und bessere Eier, ab Stufe 30), Schatzkammer (Offline-Speicher). Die Bauzeiten steigen von Sekunden auf bis zu 48 Stunden und lassen sich mit Kronen verkürzen. Unter 30 Sekunden ist das gratis.
-- **Truhen:** Jede Truhe ist zufällig, keine garantiert eine bestimmte Stufe. Kampftruhe (erspielt) und Goldtruhe (für Spielgold) haben dieselben Chancen von C bis Elite. Kronen-Truhen werden teurer und dafür besser. Jede Truhe hat eine sichtbare Garantie (Zähler). Alle Chancen und alle Helden stehen auf der Truhenkarte. Doppelte Helden werden zu Splittern für Sterne.
+- **Truhen:** Jede Truhe ist zufällig, keine garantiert eine bestimmte Stufe. Kampftruhe (erspielt) und Goldtruhe (für Spielgold) haben dieselben Chancen von C bis Elite. Kronen-Truhen werden teurer und dafür besser. Jede Truhe hat eine sichtbare Garantie (Zähler). Alle Chancen stehen auf der Truhenkarte, die Chance jedes einzelnen Helden unter „Alle Helden einzeln“. Doppelte Helden werden zu Splittern für Sterne.
 - **Umschmieden (`js/reroll.js`):** Ein angelegtes Teil ab B antippen → „Umschmieden“. Die Zusatzwerte werden neu gewürfelt (Art und Höhe), Platz, Seltenheit, Stufe und Hauptwert bleiben. Kosten in Hämmern: B 20, A 30, S 50, SS 80, SS+ 140, Elite 300. Einen Zusatzwert festhalten kostet zusätzlich Kronen (B 10 bis Elite 100; ab zwei Zusatzwerten). Das Ergebnis erscheint neben dem alten Teil mit Kampfkraft-Vergleich und wird erst mit „Übernehmen“ wirksam.
 - **Ausrüstungs-Sets (`js/season.js`):** Jedes geschmiedete Teil gehört zu einem Reich (farbiger Punkt am Platz, Schild auf der Karte). Mehrere Teile desselben Reichs geben einen Bonus, es gilt die höchste Schwelle (2/4/6/8 Teile, `FR.SET_BONUS`), zum Beispiel Glutwüste +5/+10/+16/+24 % Angriff. Zwei Sets gleichzeitig sind möglich. Der Set-Bonus zählt im Kampfkraft-Vergleich und beim Auto-Schmieden mit. Ältere Teile bekommen beim ersten Laden einmalig ein zufälliges Reich.
 - **Begleiter verschmelzen:** Gleiche Tierart in gleicher Seltenheit: 3 werden zu einem Tier eine Stufe höher (C bis SS), Elite nur aus 5 SS+. Ist der aktive Begleiter dabei, wird das neue Tier Begleiter. Neue Seltenheiten zählen im Begleiter-Buch.
@@ -48,6 +48,16 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 - **Täglich:** Login-Serie über 14 Tage (jeden Tag Kronen, Tag 3 und 10 eine Kampftruhe, Tag 7 ein garantierter SS-Champion, Tag 14 ein garantierter SS+-Champion, bevorzugt einer, den man noch nicht hat; ein ausgelassener Tag setzt auf Tag 1 zurück), 6 Aufgaben, alle 12 Stunden eine Gratis-Kampftruhe.
 - **Shop (simuliert):** Kronen-Pakete in Reddit-Gold, ein Starterpaket (mit 200 Hämmern), Goldsack und Goldkiste, Hammerbündel (60 Kronen, 60 Hämmer) und Hammerkiste (500 Kronen, 600 Hämmer), ein Ei (150 Kronen, ab Stall) und ein zweiter Baumeister.
 
+## Aufbau der Oberfläche
+
+Das Spiel ist für Handys im Hochformat gebaut und liegt auf jedem Bildschirm in einer höchstens 520 px breiten Spalte. Die Hauptknöpfe sind ohne Scrollen erreichbar (geprüft von 360×560 bis 412×915 und am Desktop).
+
+- **Kampf:** alles auf einem Bildschirm. Oben die Szene mit Champion, Begleiter und Gegnern, an den Rändern runde Knöpfe mit Fortschrittsring (Pass, Ereignis, Boss | Aufgaben, Erfolge, Goldmine), unten Hinweis, Ausrüstung mit Amboss, „Kämpfen“ und „Auto“. Auf Anführer-Stufen steht statt des Hinweises die Eigenschaft samt Konter (antippen für mehr).
+- **Held:** Unterseiten Champion (mit Verbessern im Daumenbereich), Helden, Begleiter.
+- **Truhen:** Unterseiten Helden, Eier, Shop. Eine große Truhe pro Seite, zum Wischen; Chancen und Garantie stehen auf der Karte, „Alle Helden einzeln“ zeigt jede einzelne Chance.
+- **Fenster** kommen von unten, lassen sich nach unten wegwischen (oder ×, Hintergrund, Escape) und behalten beim Abholen von Belohnungen ihren Scrollstand.
+- **Spielgefühl (`js/feel.js`):** Belohnungen fliegen zur Anzeige, Zahlen zählen hoch, Änderungen der Kampfkraft leuchten auf, kurze Vibration auf Android (abschaltbar), nur Geändertes wird neu gezeichnet (`FR.morph`). Wer im Gerät „Bewegung reduzieren“ einstellt, bekommt das Spiel ohne diese Animationen.
+
 ## Freischaltungen
 
 Am Anfang gibt es nur **Kampf (mit Amboss), Held und Truhen**. Weitere Bereiche kommen mit dem Fortschritt dazu (Werte in `FR.UNLOCKS`, `js/engine.js`):
@@ -63,7 +73,7 @@ Am Anfang gibt es nur **Kampf (mit Amboss), Held und Truhen**. Weitere Bereiche 
 | Arena | Stufe 50 (gratis etwa Tag 2, Zahler mit 1000 Gold/Woche etwa Tag 1) |
 | Bündnis | Stufe 80 (gratis etwa 12 Tage, Zahler mit 1000 Gold/Woche etwa 8 Tage) |
 
-Im Menü ist immer nur der nächste gesperrte Bereich mit Schloss zu sehen. Nach dem Sieg, der etwas freischaltet, zeigt das Ergebnis den neuen Bereich mit direktem Sprung dorthin. Aufgaben für gesperrte Bereiche sind ausgeblendet.
+Zu sehen ist immer nur die nächste Freischaltung mit Schloss: Bereiche mit eigenem Reiter unten im Menü, die übrigen als gesperrte Kugel auf der Kampfseite; Antippen zeigt, was kommt und wie weit es noch ist. Nach dem Sieg, der etwas freischaltet, zeigt das Ergebnis den neuen Bereich mit direktem Sprung dorthin. Aufgaben für gesperrte Bereiche sind ausgeblendet.
 
 Hinweise in der unteren Leiste erscheinen nur für Neues: Held bei neuen Helden, einem neu möglichen Stern oder einem Ei, das ausgebrütet werden kann (neue Helden tragen ein „Neu“-Schild), Festung bei fertigem Ausbau, Truhen bei ungeöffneten Truhen, Arena und Bündnis einmal pro Tag bei neuen Tickets bzw. Angriffen und jeder Bereich direkt nach der Freischaltung. Was gesehen wurde, steht in `S.seen`.
 
@@ -88,13 +98,13 @@ Bei 2× und 4× wird die Partikelmenge reduziert, bei 4× entfallen Einblendung 
 
 ### Ton, Titel, Beschwörung
 
-`js/audio.js` erzeugt alle Klänge im Browser (Web Audio, keine Dateien): Hiebe, Pfeile, Zauber, Heilung, eine eigene Sieges-Fanfare und Truhen-Klänge. Ton lässt sich im Kampf und in den Einstellungen abschalten. Beim Start erscheint ein Titelbildschirm mit den fünf Kristallen; Truhen werden als Beschwörung mit Lichtsäule in der Farbe der gezogenen Stufe geöffnet. Nach dem Kampf zeigt der Siegerbildschirm den besten Kämpfer und den Schaden jedes Helden.
+`js/audio.js` erzeugt alle Klänge im Browser (Web Audio, keine Dateien): Hiebe, Pfeile, Zauber, Heilung, eine eigene Sieges-Fanfare und Truhen-Klänge. Ton lässt sich im Kampf und in den Einstellungen abschalten. Beim Start erscheint ein Titelbildschirm mit den fünf Kristallen; Truhen werden als Beschwörung geöffnet: Die Truhe lädt sich auf, das Licht wechselt zur Farbe der gezogenen Stufe, dann bricht sie auf (je seltener der Fund, desto länger; Antippen überspringt). Beim Titelbild lädt das Spiel die Bilder der ersten Seite vor. Nach dem Kampf zeigt der Siegerbildschirm den besten Kämpfer und den Schaden jedes Helden.
 
 ## Ausrüstung am Helden sichtbar
 
 Angelegte Ausrüstung verändert das Aussehen des Champions, ohne neue Bilder pro Held zu brauchen:
 
-- Die 8 Plätze liegen als Figurenansicht links und rechts um den Champion. Jeder Platz trägt Rahmen und Leuchten seiner Seltenheit; ab S leuchtet er, ab SS pulsiert er, Elite hat einen umlaufenden Lichtkranz.
+- Die 8 Plätze liegen auf der Kampfseite links und rechts vom Amboss. Jeder Platz trägt Rahmen und Leuchten seiner Seltenheit; ab S leuchtet er, ab SS pulsiert er, Elite hat einen umlaufenden Lichtkranz.
 - Der Durchschnitt der Seltenheit aller 8 Plätze (leer zählt −1) ergibt den Look 0 bis 6 (`FR.gearLook`: 0 = Grundbild, 1 = B … 6 = Elite, gerundet ab ,75). Daraus folgt die Stärke der Leucht-Effekte 0 bis 3 (`FR.lookFx`: ab Look 2, 4 und 6): Aura (violett, orange, gold), leuchtende Figur im Kampf und aufsteigende Funken.
 - Die Waffe färbt im Kampf die Hiebe und Treffer in ihrer Seltenheitsfarbe, ab S mit Leuchtball und Ring.
 - Beim Anlegen blitzt der Champion in der Farbe des neuen Teils auf.
@@ -170,13 +180,20 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 - `js/i18n.js`, `js/lang_en.js` – Sprachumschalter und englisches Wörterbuch
 - `js/art.js` – Symbole, Bild-Einbindung und gezeichnete Ersatzgrafiken
 - `js/stage.js` – animierte Kampfbühne
+- `js/feel.js` – Spielgefühl: Vibration, fliegende Belohnungen, zählende Zahlen, Wischen, Vorladen, Neuzeichnen ohne Flackern
 - `js/ui.js`, `style.css`, `index.html` – Oberfläche
+- `art/thumbs/` – kleine Heldenbilder (320 px breit) für Listen und Karten; bei neuen Heldenbildern mit erzeugen
 - `art/heroes/` – Heldenbilder (Ganzkörper), `art/sprites/` – freigestellte Helden für den Kampf
 - `art/bg/` – Kampfschauplätze je Kapitel und Titelbild, `art/bosses/`, `art/chests/`, `art/buildings/`
 - `art/items/` – 56 Gegenstandsbilder (8 Plätze × 7 Seltenheiten), `art/ui/` – Amboss und Ei, `art/sprites/pet_*` – Begleiter-Tiere
 - `art/sprites/pet_<art>_<0..6>.webp` – je Tier ein eigenes Bild pro Seltenheit (C bis Elite: Rüstung, Aura, Heiligenschein); fehlt eins, gilt `pet_<art>.webp`
 - `art/ui/seal_<reich>.webp` – Set-Siegel, `art/ui/ev_<besonderheit>.webp` – Symbole der Wochen-Ereignisse, `art/bg/banner_pass.webp` und `art/bg/banner_<reich>.webp` – Banner für Saison-Pass und Reich der Woche
 - `sim/balance.js` – Balance-Simulation
+- `tests/` – automatische Tests im Browser (Playwright)
+
+## Tests
+
+`node tests/run.js` startet einen kleinen Webserver und spielt das Spiel in einem echten Browser durch: Schmieden, Kämpfen, Auto-Kampf, jede Freischaltung samt Knopf „Zu: …“, Truhen, Eier, Shop, Festung, Arena, Boss des Tages, Pass, Ereignis, Erfolge, Gemeinschaft, alter Spielstand. Dazu prüft es jede Seite auf fünf Bildschirmgrößen (nichts abgeschnitten, Hauptknopf sichtbar), die Vollständigkeit der englischen Texte und die Regeln von Sets, Pass und Verschmelzen. `node tests/run.js truhen` startet nur passende Tests, `1/2` und `2/2` teilen die Reihe zum Parallel-Lauf.
 
 ## Nächste Schritte für Reddit
 
