@@ -10,7 +10,7 @@
     { id: 'S',   name: 'S',         mult: 3.40, color: '#9b5de5', cost: 1.75 },
     { id: 'SS',  name: 'SS',        mult: 6.80, color: '#f0a020', cost: 2.1 },
     { id: 'SS+', name: 'SS+',       mult: 17.0, color: '#e8453c', cost: 2.5 },
-    { id: 'E',   name: 'Elite SS+', mult: 34.0, color: '#ffd23f', cost: 3.0 },
+    { id: 'E',   name: 'Elite SS+', mult: 68.0, color: '#ffd23f', cost: 3.0 },
   ];
   FR.tierIdx = (id) => FR.TIERS.findIndex((t) => t.id === id);
   FR.tier = (id) => FR.TIERS[FR.tierIdx(id)];
@@ -175,7 +175,9 @@
     { id: 'arena', text: 'Kämpfe 2-mal in der Arena',    goal: 2, kronen: 10, needs: 'arena' },
   ];
   FR.QUEST_BONUS = { kronen: 20, chest: 'kampf' };
-  FR.LOGIN_REWARDS = [20, 25, 30, 40, 50, 60, 120];
+  FR.LOGIN_REWARDS = [20, 25, 30, 40, 50, 60, 120, 40, 45, 50, 60, 70, 80, 200]; // Kronen je Tag der 14-Tage-Serie
+  FR.LOGIN_HEROES = { 7: 'SS', 14: 'SS+' }; // garantierter Champion dieser Seltenheit am Serientag
+  FR.LOGIN_CHESTS = [3, 10]; // Kampftruhe an diesen Serientagen
 
   FR.ALLIANCES = [
     { id: 'raben',   name: 'Die Eisernen Raben', tag: 'RABE', motto: 'Gemeinsam bis zum letzten Schild.', size: 18, activity: 0.9 },
@@ -200,7 +202,7 @@
     { id: 'ring',       name: 'Ring',       main: 'atk', w: 1.0, names: ['Rostiger Ring', 'Eisenring', 'Saphirring', 'Amethystring', 'Bernsteinring', 'Rubinring', 'Ring der Fünf Kristalle'] },
   ];
   FR.SLOT = Object.fromEntries(FR.SLOTS.map((s) => [s.id, s]));
-  FR.ITEM_MULT = [1, 1.6, 2.5, 4, 6.5, 10.5, 17]; // Hauptwert je Seltenheit
+  FR.ITEM_MULT = [1, 1.6, 2.5, 4, 6.5, 10.5, 34]; // Hauptwert je Seltenheit; Elite doppelt so stark wie zuvor (17 → 34)
   FR.ITEM_SUBS = [0, 1, 1, 2, 2, 3, 3];          // Zusatzwerte je Seltenheit
   FR.SUBSTATS = {
     crit:  { name: 'Krit',        per: 0.012, pct: true },

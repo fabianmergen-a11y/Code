@@ -387,18 +387,34 @@
     // Login-Serie
     const yesterday = FR.dayId(t - 86400000);
     S.login.streak = S.login.last === yesterday ? S.login.streak + 1 : 1;
-    if (S.login.streak > 7) S.login.streak = 1;
+    if (S.login.streak > FR.LOGIN_REWARDS.length) S.login.streak = 1;
     S.login.last = S.day;
     S.login.claimed = false;
   };
 
-  FR.claimLogin = function (S) {
-    if (S.login.claimed) return 0;
-    const k = FR.LOGIN_REWARDS[S.login.streak - 1] || 20;
-    S.kronen += k;
-    if (S.login.streak === 3 || S.login.streak === 7) S.chests.kampf++;
+  FR.claimLogin = function (S, rand) {
+    if (S.login.claimed) return null;
+    const day = S.login.streak;
+    const res = { kronen: FR.LOGIN_REWARDS[day - 1] || 20 };
+    S.kronen += res.kronen;
+    if (FR.LOGIN_CHESTS.includes(day)) { S.chests.kampf++; res.chest = true; }
+    if (FR.LOGIN_HEROES[day]) res.hero = FR.grantTierHero(S, FR.LOGIN_HEROES[day], rand);
     S.login.claimed = true;
-    return k;
+    return res;
+  };
+
+  // Garantierter Held einer Seltenheit (Login-Serie). Bevorzugt einen, den man noch nicht hat; sonst Splitter.
+  FR.grantTierHero = function (S, tier, rand) {
+    rand = rand || Math.random;
+    const all = FR.HEROES.filter((h) => h.tier === tier);
+    const fresh = all.filter((h) => !S.heroes[h.id]);
+    const list = fresh.length ? fresh : all;
+    const pick = list[Math.floor(rand() * list.length)];
+    const res = { heroId: pick.id, isNew: !S.heroes[pick.id] };
+    if (res.isNew) S.heroes[pick.id] = { lvl: 1, stars: 1, shards: 0 };
+    else { S.heroes[pick.id].shards += FR.DUPE_SHARDS; res.shards = FR.DUPE_SHARDS; }
+    if (res.isNew && FR.teamPower(S, pick.id) > FR.teamPower(S)) res.stronger = true;
+    return res;
   };
 
   // ---------- Aufgaben ----------

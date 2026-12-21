@@ -9,7 +9,7 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 - **Champion:** Man kämpft mit einem Helden. Jeder gesammelte Held kann Champion werden („Als Champion wählen“), die Ausrüstung bleibt beim Wechsel erhalten.
 - **Reich-Bonus:** Ab 2/3/4/5 gesammelten Helden aus dem Reich des Champions gibt es einen steigenden Bonus, mit 5 kommt ein Spezialeffekt dazu. Reiche: Eisenmark, Glutwüste, Nebelwald, Frostklan, Sturmküste.
 - **Sammlung:** Jeder gesammelte Held gibt dauerhaft +0,5 % × (Stufe + 1) Leben und Angriff (C +0,5 %, Elite +3,5 %).
-- **Amboss und Ausrüstung:** 8 Plätze (Waffe, Helm, Rüstung, Handschuhe, Stiefel, Gürtel, Amulett, Ring). Jeder Hammerschlag schmiedet einen zufälligen Gegenstand; man legt ihn an oder verkauft ihn für Gold. „Auto“ schmiedet fortlaufend (etwa 2,5 Hämmer pro Sekunde), legt bessere Teile selbst an und verkauft schwächere; es hält an, wenn die Hämmer leer sind oder ein Teil ab der gewählten Seltenheit kommt (einstellbar im Amboss: A, S, SS, SS+, Elite oder nie, Standard SS). Hämmer gibt es für jeden Sieg (3, Anführer 15), alle 5 Minuten einen bis 50 und im Shop. Die Amboss-Stufe (1 bis 40, Gold und Wartezeit) bestimmt die Seltenheit, die Gegenstandsstufe folgt der Kampagne. Seltenere Teile haben mehr Hauptwert (×1 bis ×17) und bis zu 3 Zusatzwerte (Krit, Ausweichen, Lebensraub, Tempo, Rüstung).
+- **Amboss und Ausrüstung:** 8 Plätze (Waffe, Helm, Rüstung, Handschuhe, Stiefel, Gürtel, Amulett, Ring). Jeder Hammerschlag schmiedet einen zufälligen Gegenstand; man legt ihn an oder verkauft ihn für Gold. „Auto“ schmiedet fortlaufend (etwa 2,5 Hämmer pro Sekunde), legt bessere Teile selbst an und verkauft schwächere; es hält an, wenn die Hämmer leer sind oder ein Teil ab der gewählten Seltenheit kommt (einstellbar im Amboss: A, S, SS, SS+, Elite oder nie, Standard SS). Hämmer gibt es für jeden Sieg (3, Anführer 15), alle 5 Minuten einen bis 50 und im Shop. Die Amboss-Stufe (1 bis 40, Gold und Wartezeit) bestimmt die Seltenheit, die Gegenstandsstufe folgt der Kampagne. Seltenere Teile haben mehr Hauptwert (×1 bis ×10,5, Elite ×34) und bis zu 3 Zusatzwerte (Krit, Ausweichen, Lebensraub, Tempo, Rüstung).
 - **Begleiter:** Der Stall (ab Stufe 30) brütet Eier aus. Eier gibt es bei jedem Anführer und im Shop. Ein Tier kämpft mit 10 % (C) bis 55 % (Elite) der Werte des Champions und gibt einen Bonus; stammt es aus dem Reich des Champions, zählt der Bonus 1,5-fach.
 - **Stufen:** C → B → A → S → SS → SS+ → Elite SS+ (genau ein Elite-Held pro Reich, 35 Helden insgesamt).
 - **Rollen:** Tank, Krieger, Schütze, Magier, Heiler. Jede Rolle hat eine eigene Fähigkeit, Elite-Helden haben stärkere eigene. Die Rolle des Champions entscheidet, welche Anführer-Eigenschaft ihm liegt.
@@ -29,7 +29,7 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 - **Truhen:** Jede Truhe ist zufällig, keine garantiert eine bestimmte Stufe. Kampftruhe (erspielt) und Goldtruhe (für Spielgold) haben dieselben Chancen von C bis Elite. Kronen-Truhen werden teurer und dafür besser. Jede Truhe hat eine sichtbare Garantie (Zähler). Alle Chancen und alle Helden stehen auf der Truhenkarte. Doppelte Helden werden zu Splittern für Sterne.
 - **Bündnis:** Wochenboss mit Meilenstein-Belohnungen, Bauhilfe, Spenden und Rangliste. Im Prototyp sind die Mitglieder Computer-Spieler.
 - **Arena:** 5 Kämpfe pro Tag gegen Computer-Champions (mit Begleiter), mit Wertung und Rang.
-- **Täglich:** Login-Serie über 7 Tage, 6 Aufgaben, alle 12 Stunden eine Gratis-Kampftruhe.
+- **Täglich:** Login-Serie über 14 Tage (jeden Tag Kronen, Tag 3 und 10 eine Kampftruhe, Tag 7 ein garantierter SS-Champion, Tag 14 ein garantierter SS+-Champion, bevorzugt einer, den man noch nicht hat; ein ausgelassener Tag setzt auf Tag 1 zurück), 6 Aufgaben, alle 12 Stunden eine Gratis-Kampftruhe.
 - **Shop (simuliert):** Kronen-Pakete in Reddit-Gold, ein Starterpaket (mit 200 Hämmern), Goldsack und Goldkiste, Hammerbündel (60 Kronen, 60 Hämmer) und Hammerkiste (500 Kronen, 600 Hämmer), ein Ei (150 Kronen, ab Stall) und ein zweiter Baumeister.
 
 ## Freischaltungen
@@ -100,9 +100,9 @@ Der Stufenfaktor multipliziert Leben und Angriff eines Helden. Er gilt für die 
 
 | C | B | A | S | SS | SS+ | Elite SS+ |
 |---|---|---|---|---|---|---|
-| 1,0 | 1,45 | 2,1 | 3,4 | 6,8 (2× S) | 17 (5× S) | 34 (10× S) |
+| 1,0 | 1,45 | 2,1 | 3,4 | 6,8 (2× S) | 17 (5× S) | 68 (20× S) |
 
-Warum die Seltenheit nicht auch die Ausrüstung vervielfacht: Mit nur einem Champion würde ein einziger Elite-Zug (×34 auf alles) das ganze Spiel entscheiden; in der Simulation lag der Unterschied zwischen Glück und Pech dann bei über 50 Kampagnenstufen. So bleibt ein Elite-Held ein großer Sprung, aber Amboss, Ausrüstung und Heldenlevel bleiben wichtig. Gegner werden ab Stufe 20 um 9 % pro Kampagnenstufe stärker, ein Heldenlevel bringt +3,1 % auf alles, ein Stern +7 %, eine Gegenstandsstufe +2 %. Anführer-Stufen (jede 10.) bremsen zusätzlich, bis der Champion zur Eigenschaft passt.
+Warum die Seltenheit nicht auch die Ausrüstung vervielfacht: Mit nur einem Champion würde ein einziger Elite-Zug (früher ×34 auf alles) das ganze Spiel entscheiden; in der Simulation lag der Unterschied zwischen Glück und Pech dann bei über 50 Kampagnenstufen. Elite-Helden haben seit dem Doppel-Update ×68 auf die Grundwerte und sind damit ein deutlich spürbarer Sprung, aber Amboss, Ausrüstung und Heldenlevel bleiben wichtig. Gegner werden ab Stufe 20 um 9 % pro Kampagnenstufe stärker, ein Heldenlevel bringt +3,1 % auf alles, ein Stern +7 %, eine Gegenstandsstufe +2 %. Anführer-Stufen (jede 10.) bremsen zusätzlich, bis der Champion zur Eigenschaft passt.
 
 Jede Heldenkarte trägt das Wappen ihres Reichs (Eisenmark Schild, Glutwüste Flamme, Nebelwald Blatt, Frostklan Schneeflocke, Sturmküste Blitz).
 

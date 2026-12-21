@@ -19,7 +19,8 @@
     if (n < 10000) return n.toLocaleString('de-DE');
     if (n < 1e6) return (n / 1000).toFixed(n < 1e5 ? 1 : 0).replace('.', ',') + 'k';
     if (n < 1e9) return (n / 1e6).toFixed(n < 1e7 ? 2 : 1).replace('.', ',') + ' Mio';
-    return (n / 1e9).toFixed(2).replace('.', ',') + ' Mrd';
+    if (n < 1e12) return (n / 1e9).toFixed(2).replace('.', ',') + ' Mrd';
+    return (n / 1e12).toFixed(2).replace('.', ',') + ' Bio';
   };
   FR.fmtNum = (n) => fmt(n);
   const fmtTime = (sec) => {
@@ -539,20 +540,25 @@
     if (!res) { toast(cur === 'frei' ? 'Keine Kampftruhe vorhanden.' : cur === 'gold' ? 'Nicht genug Gold.' : 'Nicht genug Kronen.'); return; }
     save();
     closeSheet();
+    const c = FR.CHESTS[cid];
+    revealHero(res, { name: c.name, color: c.color, art: cid, again: FR.canOpenChest(S, cid) ? cid : null });
+  }
+
+  // Beschwörungs-Animation für einen erhaltenen Helden (Truhe oder Login-Belohnung)
+  function revealHero(res, o) {
     const old = $('#summon');
     if (old) old.remove();
-    const c = FR.CHESTS[cid];
-    const color = c.color;
+    const c = { name: o.name }, color = o.color, cid = o.again;
     const h = FR.HERO[res.heroId];
     const hc = tierColor(h.tier);
     const lvl = Math.max(0, FR.tierIdx(h.tier) - 2); // ab S steigt die Pracht
-    const again = FR.canOpenChest(S, cid);
+    const again = !!cid;
     const ov = document.createElement('div');
     ov.id = 'summon';
     ov.className = 'summon lv' + lvl;
     ov.style.setProperty('--c', hc);
     const shards = Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360) / 14 + Math.random() * 12}deg;--r:${110 + Math.random() * 90}px;--d:${(Math.random() * 0.15).toFixed(2)}s"></i>`).join('');
-    ov.innerHTML = `<div class="sm-stage"><div class="sm-pillar"></div><div class="sm-chest">${FR.chestImg(cid, color)}</div><div class="sm-shards">${shards}</div></div><div class="sm-flash"></div><p class="sm-hint">${esc(c.name)}</p>`;
+    ov.innerHTML = `<div class="sm-stage"><div class="sm-pillar"></div><div class="sm-chest">${FR.chestImg(o.art, color)}</div><div class="sm-shards">${shards}</div></div><div class="sm-flash"></div><p class="sm-hint">${esc(c.name)}</p>`;
     app.appendChild(ov);
     FR.sfx && FR.sfx.play('charge');
     let shown = false;
@@ -644,7 +650,8 @@
 
   // ---------- Aufgaben, Einstellungen ----------
   function questSheet() {
-    const days = FR.LOGIN_REWARDS.map((k, i) => `<div class="${i + 1 === S.login.streak ? 'on' : i + 1 < S.login.streak ? 'past' : ''}">Tag ${i + 1}<br>${k}</div>`).join('');
+    const days = FR.LOGIN_REWARDS.map((k, i) => { const d = i + 1, ht = FR.LOGIN_HEROES[d];
+      return `<div class="${d === S.login.streak ? 'on' : d < S.login.streak ? 'past' : ''}${ht ? ' hero' : ''}"${ht ? ` style="--c:${tierColor(ht)}"` : ''}>Tag ${d}<br>${ht ? '<b>' + esc(tierName(ht)) + '</b>' : FR.LOGIN_CHESTS.includes(d) ? FR.icon('truhe') : k}</div>`; }).join('');
     const rows = FR.activeQuests(S).map((q) => {
       const p = Math.min(q.goal, S.quests[q.id] || 0), done = p >= q.goal, got = S.questClaimed[q.id];
       return `<div class="qrow"><div><b>${esc(q.text)}</b><div class="bar" style="margin-top:6px"><i style="width:${(p / q.goal) * 100}%"></i></div><span class="small muted">${p} / ${q.goal}</span></div>
@@ -652,7 +659,8 @@
     }).join('');
     const allGot = FR.activeQuests(S).every((q) => S.questClaimed[q.id]);
     sheet(`<h2>Täglich</h2>
-      <div class="card" style="margin:12px 0"><div class="h-row"><b>Login-Serie</b><span class="small muted">Tag ${S.login.streak} von 7</span></div><div class="days">${days}</div>
+      <div class="card" style="margin:12px 0"><div class="h-row"><b>Login-Serie</b><span class="small muted">Tag ${S.login.streak} von ${FR.LOGIN_REWARDS.length}</span></div><div class="days">${days}</div>
+      <p class="small muted" style="margin:0 0 8px">Jeden Tag Kronen. Tag 7: garantierter SS-Champion, Tag 14: garantierter SS+-Champion. Wer einen Tag auslässt, beginnt wieder bei Tag 1.</p>
       <button class="btn main" data-act="login" ${S.login.claimed ? 'disabled' : ''}>${S.login.claimed ? 'Heute abgeholt' : 'Abholen ' + kron(FR.LOGIN_REWARDS[S.login.streak - 1])}</button></div>
       <div class="gap">${rows}</div>
       <div class="qrow" style="margin-top:12px;background:#ffd23f22"><div><b>Alle Aufgaben erledigt</b><p class="small muted">${FR.QUEST_BONUS.kronen} Kronen und eine Kampftruhe</p></div>
@@ -663,7 +671,7 @@
     sheet(`<h2>Einstellungen</h2>
       <p class="muted" style="margin:6px 0 14px">Prototyp von „Fünf Reiche“. Der Spielstand wird in diesem Browser gespeichert.</p>
       <div class="card"><h3>Testfunktionen</h3><p class="small muted" style="margin:4px 0 10px">Nur im Prototyp, um späte Spielphasen auszuprobieren.</p>
-        <div class="row wrap"><button class="btn" data-act="skip" data-h="1">Zeit +1 Std</button><button class="btn" data-act="skip" data-h="8">+8 Std</button><button class="btn" data-act="skip" data-h="24">+1 Tag</button><button class="btn" data-act="testkronen">+99.999 Kronen</button></div></div>
+        <div class="row wrap"><button class="btn" data-act="skip" data-h="1">Zeit +1 Std</button><button class="btn" data-act="skip" data-h="8">+8 Std</button><button class="btn" data-act="skip" data-h="24">+1 Tag</button><button class="btn" data-act="testkronen">+99.999 Kronen</button><button class="btn" data-act="testgold">+9.999 Mrd Gold</button></div></div>
       <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Ton</h3><p class="small muted">Kampfklänge, Fanfare und Truhen</p></span><button class="btn" data-act="sound">${FR.icon(FR.sfx.muted ? 'stumm' : 'ton')} ${FR.sfx.muted ? 'Aus' : 'An'}</button></div></div>
       <div class="card" style="margin-top:12px"><h3>Spielstand</h3>
         ${confirmReset ? '<p style="margin:8px 0">Wirklich alles löschen und neu beginnen?</p><div class="row"><button class="btn red" data-act="reset2">Ja, löschen</button><button class="btn" data-act="settings">Abbrechen</button></div>'
@@ -924,9 +932,11 @@
     quests: questSheet,
     claimq: (d) => { if (FR.claimQuest(S, d.q)) refreshSheet(); },
     qbonus: () => { if (FR.claimQuestBonus(S)) { toast('Bonus: Kronen und Kampftruhe!'); refreshSheet(); } },
-    login: () => { const k = FR.claimLogin(S); if (k) { toast('+' + k + ' Kronen'); refreshSheet(); } },
+    login: () => { const r = FR.claimLogin(S); if (!r) return; toast('+' + r.kronen + ' Kronen' + (r.chest ? ' und eine Kampftruhe' : '')); save();
+      if (r.hero) { closeSheet(); revealHero(r.hero, { name: 'Treue-Belohnung · Tag ' + (S.login.streak), color: tierColor(FR.HERO[r.hero.heroId].tier), art: 'gS' }); } else refreshSheet(); },
     settings: () => settingsSheet(false),
     skip: (d) => { S.timeOffset = (S.timeOffset || 0) + d.h * 3600e3; tickNow(); toast('Zeit vorgespult: +' + d.h + ' Std'); },
+    testgold: () => { S.gold += 9999e9; toast('+9.999 Mrd Gold (Test)'); },
     testkronen: () => { S.kronen += 99999; toast("+99.999 Kronen (Test)"); },
     reset: () => settingsSheet(true),
     reset2: () => { stopAutoForge(); autoFight = false; S = FR.newState(); FR.tick(S); lastLoss = false; tab = 'kampf'; closeSheet(); toast('Neues Spiel gestartet'); },
