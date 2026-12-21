@@ -116,7 +116,14 @@
     sylvara:  { name: 'Sternenregen',        text: '7 Pfeile mit je 90 % Schaden.' },
     ragnar:   { name: 'Blutsturm',           text: '280 % Schaden, heilt sich um die Hälfte davon.' },
     corva:    { name: 'Breitseite der Admiralin', text: 'Zwei Salven mit je 120 % Schaden an allen Gegnern.' },
+    // Begleiter: jede Art hat eine eigene Fähigkeit, die mit der Seltenheit (C = 0 … Elite = 6) wächst
+    pet_eisen: { name: 'Eisenwall',   pet: true, text: (t) => `Schild für den Champion: ${10 + 4 * t} % seines Lebens.` },
+    pet_glut:  { name: 'Glutatem',    pet: true, text: (t) => `${80 + 15 * t} % Schaden an allen Gegnern.` },
+    pet_nebel: { name: 'Moosheilung', pet: true, text: (t) => `Heilt alle Verbündeten um ${5 + 2 * t} % ihres Lebens.` },
+    pet_frost: { name: 'Frostbiss',   pet: true, text: (t) => `${150 + 25 * t} % Schaden am vordersten Gegner und verlangsamt ihn um ${(0.5 + 0.1 * t).toFixed(1).replace('.', ',')} Sek.` },
+    pet_sturm: { name: 'Sturmböe',    pet: true, text: (t) => `${2 + Math.floor(t / 2)} Windstöße mit je 70 % Schaden auf zufällige Gegner.` },
   };
+  FR.abilityText = (id, tier) => { const ab = FR.ABILITIES[id]; return !ab ? '' : typeof ab.text === 'function' ? ab.text(Math.max(0, FR.tierIdx(tier))) : ab.text; };
 
   // Festung: Gebäude mit steigenden Bauzeiten
   FR.BUILDINGS = {

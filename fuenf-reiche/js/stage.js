@@ -43,7 +43,7 @@
     const skillKind = (u) => {
       if (u.isBoss) return 'nova';
       const key = FR.ABILITIES[u.heroId] ? u.heroId : u.role;
-      return { tank: 'guard', mathilda: 'guard', heiler: 'heal', schuetze: 'volley', sylvara: 'volley', magier: 'nova', ifrit: 'nova', corva: 'nova' }[key] || 'strike';
+      return { tank: 'guard', mathilda: 'guard', heiler: 'heal', schuetze: 'volley', sylvara: 'volley', magier: 'nova', ifrit: 'nova', corva: 'nova', pet_eisen: 'guard', pet_glut: 'nova', pet_nebel: 'heal', pet_sturm: 'volley' }[key] || 'strike';
     };
     const now = () => performance.now();
     const ms = (x) => Math.max(70, x / Math.min(speed, 4));
@@ -58,8 +58,8 @@
         const s = u.isBoss ? 1 : 0.74 + (y - 0.62) * 1.0;
         const nat = FR.NATIONS[u.nation] || {};
         const d = document.createElement('div');
-        d.className = 'ft s' + side + (u.isBoss ? ' boss' : '') + (u.isPet ? ' pet' : '') + ' t' + (u.isBoss ? 6 : Math.max(0, FR.tierIdx(u.tier))) + (u.look ? ' g' + u.look : '');
-        d.style.cssText = `left:${x}%;top:${y * 100}%;--s:${(s * (u.isPet ? 0.62 : 1)).toFixed(3)};z-index:${Math.round(y * 100)};--nc:${nat.color || '#fff'};--tc:${u.tier ? FR.tier(u.tier).color : '#e8453c'};--gc:${GEAR_COLOR[u.look || 0]}`;
+        d.className = 'ft s' + side + (u.isBoss ? ' boss' : '') + (u.isPet ? ' pet' : '') + ' t' + (u.isBoss ? 6 : Math.max(0, FR.tierIdx(u.tier))) + (FR.lookFx(u.look || 0) ? ' g' + FR.lookFx(u.look) : '');
+        d.style.cssText = `left:${x}%;top:${y * 100}%;--s:${(s * (u.isPet ? 0.62 : 1)).toFixed(3)};z-index:${Math.round(y * 100)};--nc:${nat.color || '#fff'};--tc:${u.tier ? FR.tier(u.tier).color : '#e8453c'};--gc:${GEAR_COLOR[FR.lookFx(u.look || 0)]}`;
         d.innerHTML = `<div class="shadow"></div><div class="mv"><div class="body" style="animation-delay:-${(Math.random() * 2).toFixed(2)}s">${spriteHtml(u)}</div><div class="bubble"></div>
           ${u.isBoss ? '' : `<div class="hud"><span class="tg">${u.tier ? FR.tier(u.tier).name.replace('Elite SS+', 'E') : ''}</span><i class="hp"><b></b></i></div>`}</div>`;
         units.appendChild(d);
@@ -224,7 +224,7 @@
     const aura = setInterval(() => {
       if (!arena.isConnected) { clearInterval(aura); return; }
       for (const u of battle.all()) {
-        if (u.look && u.alive && Math.random() < 0.18 + u.look * 0.18) { const r = at(u.key, 0.6); vx.motes(r.x, r.y, GEAR_COLOR[u.look], u.look, r.w * 0.3, 30 + u.look * 12, 1.2); }
+        const fx = FR.lookFx(u.look || 0); if (fx && u.alive && Math.random() < 0.18 + fx * 0.18) { const r = at(u.key, 0.6); vx.motes(r.x, r.y, GEAR_COLOR[fx], fx, r.w * 0.3, 30 + fx * 12, 1.2); }
         const p = pw(u);
         if (p < 3 || !u.alive || u.isBoss || Math.random() > (p - 2) * 0.22) continue;
         const r = at(u.key, 0.7);

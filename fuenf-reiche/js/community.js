@@ -23,7 +23,7 @@
   // ---------- Gemeinschaftsziel (ganzes Subreddit, wöchentlich) ----------
   FR.COMM_TARGET = 2000000; // Punkte, die das Subreddit pro Woche gemeinsam sammeln soll
   FR.COMM_MIN = 60;         // eigener Mindestbeitrag, um Belohnungen abzuholen
-  FR.COMM_POINTS = { win: 10, boss: 10, arena: 10, chest: 5, forge: 1, build: 5, level: 1 };
+  FR.COMM_POINTS = { win: 10, boss: 10, tagesboss: 10, arena: 10, chest: 5, forge: 1, build: 5, level: 1 };
   FR.COMM_GOALS = [
     { name: 'Der Weltenfresser', text: 'Ein Drache aus der Tiefe bedroht alle fünf Reiche.' },
     { name: 'Die Flutkrone',     text: 'Eine Sturmflut rollt auf die Küsten zu.' },
@@ -133,6 +133,11 @@
     if (kind === 'hero') return `Gerade gezogen: ${FR.HERO[d.heroId].name} (${FR.tier(FR.HERO[d.heroId].tier).name})!`;
     if (kind === 'stage') return `Stufe ${d.stage} geschafft mit ${champ.name}. Kampfkraft ${Math.round(FR.teamPower(S)).toLocaleString('de-DE')}.`;
     if (kind === 'rank') return `Platz ${d.rank} in der Bestenliste (${d.board}).`;
+    if (kind === 'daily') { const dd = FR.daily(S), me = FR.dailyBoard(S).find((x) => x.me); return `Boss des Tages (${FR.dailyOf(FR.now(S)).boss.name}): ${Math.round(dd.best).toLocaleString('de-DE')} Schaden, Platz ${me.rank} im Subreddit. Schaffst du mehr?`; }
+    if (kind === 'ach') { const a = FR.ACHIEVEMENTS.find((x) => x.id === d.id), lv = FR.achLevel(S, a);
+      if (FR.lang === 'en') return `Achievement “${FR.tr(a.name)}” tier ${lv} of ${a.goals.length}: ${FR.tr((a.fmt ? a.fmt(a.goals[lv - 1]) : a.goals[lv - 1].toLocaleString('de-DE')) + ' ' + a.unit)}.`;
+      return `Erfolg „${a.name}“ Stufe ${lv} von ${a.goals.length}: ${a.fmt ? a.fmt(a.goals[lv - 1]) : a.goals[lv - 1].toLocaleString('de-DE')} ${a.unit}.`; }
+    if (kind === 'pet') return `Mein Begleiter: ${FR.PETS[d.s].name} in ${FR.tier(d.t).name}!`;
     return `Ich spiele Fünf Reiche: Stufe ${S.stage - 1}, Champion ${champ.name}. Wer ist dabei?`;
   };
   FR.share = function (S, kind, d) {

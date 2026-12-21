@@ -130,7 +130,7 @@
   FR.PASS_XP = 300;        // Punkte je Stufe
   FR.PASS_DAY_CAP = 450;   // höchstens so viele Punkte pro Tag
   FR.PASS_PRICE = 500;     // Reddit-Gold (simuliert)
-  FR.PASS_POINTS = { win: 15, boss: 25, arena: 15, chest: 15, forge: 0.5, level: 5, build: 20 };
+  FR.PASS_POINTS = { win: 15, boss: 25, tagesboss: 20, arena: 15, chest: 15, forge: 0.5, level: 5, build: 20 };
   FR.seasonId = (t) => Math.floor((t - EPOCH) / (FR.SEASON_DAYS * DAY));
   FR.seasonEnd = (t) => EPOCH + (FR.seasonId(t) + 1) * FR.SEASON_DAYS * DAY;
   FR.passFree = function (l) {

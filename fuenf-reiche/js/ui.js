@@ -211,7 +211,7 @@
     return `<section class="forge sec">
       <div class="doll">
         <div class="gcol">${left}</div>
-        <button class="champ g${look}" data-act="hero" data-id="${S.champ}" style="--tc:${tierColor(h.tier)}" aria-label="Champion ${esc(h.name)}">
+        <button class="champ g${FR.lookFx(look)}" data-act="hero" data-id="${S.champ}" style="--tc:${tierColor(h.tier)}" aria-label="Champion ${esc(h.name)}">
           <span class="aura"></span><img src="art/sprites/${FR.lookId(S.champ, look)}.webp" alt="">
           <span class="cname">${esc(h.name)} <small>${tierName(h.tier)} · Lv ${S.heroes[S.champ].lvl}</small></span></button>
         <div class="gcol">${right}</div>
@@ -261,6 +261,8 @@
       <button class="tile" data-act="quests"><span class="ti">${FR.icon('aufgaben')}</span><b>Aufgaben</b><small>${done} von ${qs.length} erledigt</small><span class="tbar"><i style="width:${(done / qs.length) * 100}%"></i></span></button>
       ${FR.isUnlocked(S, 'pass') ? passTile() : ''}
       ${FR.isUnlocked(S, 'ereignis') ? eventTile() : ''}
+      ${FR.isUnlocked(S, 'tagesboss') ? dailyTile() : ''}
+      ${achTile()}
       ${FR.isUnlocked(S, 'festung') ? `<button class="tile" data-act="collect" ${mineG >= 1 ? '' : 'disabled'}><span class="ti">${FR.icon('gold')}</span><b>Goldmine</b><small>${fmt(mineG)} / ${fmt(cap)}</small><span class="tbar"><i style="width:${Math.min(100, (mineG / cap) * 100)}%"></i></span></button>` : ''}
       ${FR.isUnlocked(S, 'arena') ? `<button class="tile" data-act="tab" data-tab="arena"><span class="ti">${FR.icon('arena')}</span><b>Arena</b><small>${FR.arenaRank(S.arena.rating)} · ${S.arena.tickets} Kämpfe</small></button>` : ''}
       ${nu ? `<div class="tile teaser"><span class="ti">${FR.icon('schloss')}</span><b>${esc(nu.name)}</b><small>Nach Stufe ${nu.stage} · noch ${Math.max(0, nu.stage - (n - 1))}</small><span class="tbar"><i style="width:${Math.min(100, ((n - 1) / nu.stage) * 100)}%"></i></span></div>` : ''}
@@ -390,7 +392,7 @@
       <p class="small muted">Saison endet in <b data-until="${FR.seasonEnd(FR.now(S))}"></b></p>
       <div class="card" style="margin:10px 0"><div class="h-row"><b>Stufe ${l} von ${FR.PASS_LEVELS}</b><span class="small">${max ? 'Alles erreicht' : fmt(Math.floor(p.xp % FR.PASS_XP)) + ' / ' + FR.PASS_XP + ' Punkte'}</span></div>
         <div class="bar" style="margin:6px 0"><i style="width:${max ? 100 : ((p.xp % FR.PASS_XP) / FR.PASS_XP) * 100}%"></i></div>
-        <p class="small muted">Heute ${fmt(Math.floor(p.dayXp))} von ${fmt(cap)} Punkten${FR.passMul(S) > 1 ? ' (Ruhmeswoche: +50 %)' : ''}. Punkte gibt es für Siege (15), Truhen (15), Arena (15), Ausbau (20), Bündnis-Boss (25), Champion verbessern (5) und je 2 geschmiedete Teile (1).</p></div>
+        <p class="small muted">Heute ${fmt(Math.floor(p.dayXp))} von ${fmt(cap)} Punkten${FR.passMul(S) > 1 ? ' (Ruhmeswoche: +50 %)' : ''}. Punkte gibt es für Siege (15), Truhen (15), Arena (15), Ausbau (20), Bündnis-Boss (25), Boss des Tages (20), Champion verbessern (5) und je 2 geschmiedete Teile (1).</p></div>
       ${p.premium ? '' : `<div class="card passbuy"><div class="grow"><b>Königs-Pass</b><p class="small">Schaltet die rechte Spur frei, auch für schon erreichte Stufen: SS-Champion auf Stufe 15, SS+-Champion auf Stufe 30, zwei Legenden-Eier, Kronen, Truhen und Hämmer.</p></div><button class="btn main" data-act="buy" data-p="pass">${FR.PASS_PRICE} Reddit-Gold</button></div>`}
       <div class="phead"><span></span><b>Gratis</b><b class="gold">König</b></div>
       <div class="ptrack">${rows}</div>
@@ -419,6 +421,64 @@
         <button class="btn main" data-act="evbonus" ${FR.eventBonusReady(S) ? '' : 'disabled'}>${e.bonus ? 'Erledigt' : 'Abholen'}</button></div>
       <p class="small muted" style="margin-top:10px">Jede Woche wechseln Reich und Besonderheit. In der Reddit-Version gilt das Ereignis für alle Spieler des Subreddits gleichzeitig.</p>`, { event: true });
     updateTimers();
+  }
+
+  // ---------- Boss des Tages ----------
+  function dailyTile() {
+    const d = FR.daily(S), day = FR.dailyOf(now()), nat = FR.NATIONS[day.boss.nation];
+    const ready = d.prev && !d.prev.claimed;
+    return `<button class="tile evtile" data-act="daily" style="--nc:${nat.color}"><span class="ti">${FR.icon('schwert')}</span><b>Boss des Tages</b><small>${esc(day.boss.name)} · ${d.tries} von ${FR.DAILY_TRIES} Versuchen</small>${d.tries || ready ? `<span class="badge">${ready ? '!' : d.tries}</span>` : ''}</button>`;
+  }
+  function dailySheet() {
+    const d = FR.daily(S), day = FR.dailyOf(now()), nat = FR.NATIONS[day.boss.nation], wk = FR.NATIONS[day.weak];
+    const board = FR.dailyBoard(S), me = board.find((x) => x.me);
+    const my = FR.HERO[S.champ].nation === day.weak, pet = FR.activePet(S), petWeak = pet && pet.species === day.weak;
+    const show = board.filter((x) => x.rank <= 10 || Math.abs(x.rank - me.rank) <= 2);
+    const rows = show.map((x, i) => `${i && x.rank - show[i - 1].rank > 1 ? '<div class="lbgap">…</div>' : ''}<div class="lrow${x.me ? ' me' : ''}${x.rank <= 3 ? ' top' + x.rank : ''}"><b>${x.rank}</b><span class="n">${esc(x.name)}</span><span>${x.dmg ? fmt(x.dmg) : '–'}</span></div>`).join('');
+    const p = d.prev;
+    const rw = FR.dailyReward(me.rank, board.length);
+    sheet(`<div class="banner" style="background-image:url(art/bg/${day.boss.nation}.webp)"><h2>Boss des Tages</h2></div>
+      <p class="small muted">Neuer Boss in <b data-until="${day.end}"></b></p>
+      ${p && !p.claimed ? `<div class="qrow" style="margin:10px 0;background:#ffd23f22"><div><b>Gestern: Platz ${p.rank} von ${p.of}</b><p class="small muted">${fmt(p.best)} Schaden · ${esc(FR.rewardText(p.reward))}</p></div><button class="btn main" data-act="dailyclaim">Abholen</button></div>` : ''}
+      <div class="evhead" style="--nc:${nat.color}">${FR.sealImg(day.boss.nation, 'lg')}<div><small>Heute im Subreddit</small><b>${esc(day.boss.name)}</b>
+        <p class="small">Schwäche des Tages: <b style="color:${wk.color}">${wk.name}</b>. Champion und Begleiter aus ${wk.name} machen +${Math.round(FR.DAILY_WEAK_BONUS * 100)} % Schaden.</p>
+        <p class="small ${my || petWeak ? 'hi' : 'muted'}">${my ? 'Dein Champion nutzt die Schwäche.' : petWeak ? 'Dein Begleiter nutzt die Schwäche.' : 'Dein Team nutzt die Schwäche heute nicht.'}</p></div></div>
+      <div class="card" style="margin:10px 0"><div class="h-row"><b>Dein bester Angriff</b><b>${fmt(d.best)}</b></div>
+        <p class="small muted">${d.best ? `Platz ${me.rank} von ${board.length} · Belohnung morgen: ${esc(FR.rewardText(rw))}` : 'Noch kein Angriff heute.'} Es zählt dein bester von ${FR.DAILY_TRIES} Versuchen.</p>
+        <button class="btn go big" style="margin-top:8px" data-act="dailyfight" ${d.tries > 0 ? '' : 'disabled'}>${d.tries > 0 ? `Angreifen (${d.tries} übrig)` : 'Morgen wieder'}</button>
+        ${d.best ? '<button class="btn" style="margin-top:8px" data-act="share" data-k="daily">Ergebnis teilen</button>' : ''}</div>
+      <h3 style="margin:12px 0 8px">Rangliste heute</h3><div class="list">${rows}</div>
+      <p class="small muted" style="margin-top:8px">Gemeinsamer Schaden des Subreddits: <b>${fmt(board.reduce((a, x) => a + x.dmg, 0))}</b></p>
+      <p class="small muted">Belohnung: Platz 1: ${FR.DAILY_REWARDS[0].kronen} Kronen und 2 Truhen, Top 3: ${FR.DAILY_REWARDS[1].kronen} Kronen und eine Truhe, Top 10: ${FR.DAILY_REWARDS[2].kronen} Kronen und eine Truhe, danach ${FR.DAILY_REWARDS[3].kronen} bis ${FR.DAILY_REWARDS[5].kronen} Kronen. Abholen am nächsten Tag.</p>`, { daily: true });
+    updateTimers();
+  }
+  function fightDaily() {
+    const d = FR.daily(S);
+    if (d.tries <= 0 || battleOpen) return;
+    runBattle(FR.dailyBattle(S), 'daily', (battle) => {
+      const r = FR.attackDaily(S, battle);
+      return { win: true, title: fmt(r.dmg) + ' Schaden', next: null, share: { k: 'daily' },
+        body: `<p>${r.rec ? 'Neue Bestleistung! ' : ''}Platz ${r.rank} von ${r.of} im Subreddit.</p><p class="small muted">Noch ${d.tries} Versuch${d.tries === 1 ? '' : 'e'} heute.</p>` };
+    });
+  }
+
+  // ---------- Erfolge ----------
+  function achTile() {
+    const n = FR.achClaimable(S), all = FR.achVisible(S), got = all.reduce((a, x) => a + FR.achLevel(S, x), 0), max = all.reduce((a, x) => a + x.goals.length, 0);
+    return `<button class="tile" data-act="ach"><span class="ti">${FR.icon('krone')}</span><b>Erfolge</b><small>${got} von ${max} Stufen</small><span class="tbar"><i style="width:${(got / max) * 100}%"></i></span>${n ? `<span class="badge">${n}</span>` : ''}</button>`;
+  }
+  function achSheet() {
+    const rows = FR.achVisible(S).map((a) => {
+      const lv = FR.achLevel(S, a), reach = FR.achReached(S, a), v = a.val(S), done = lv >= a.goals.length;
+      const goal = a.goals[Math.min(lv, a.goals.length - 1)], f = a.fmt || fmt;
+      const can = reach > lv, kr = FR.ACH_KRONEN[Math.min(lv, FR.ACH_KRONEN.length - 1)];
+      const stars = a.goals.map((_, i) => `<i class="${i < lv ? 'on' : i < reach ? 'can' : ''}"></i>`).join('');
+      return `<div class="qrow ach"><div><b>${esc(a.name)}</b> <span class="astars">${stars}</span><div class="small">${done ? 'Alle Stufen geschafft' : f(goal) + ' ' + esc(a.unit)}</div>
+        <div class="bar" style="margin-top:6px"><i style="width:${done ? 100 : Math.min(100, (v / goal) * 100)}%"></i></div><span class="small muted">${f(Math.min(v, done ? v : goal))}${done ? '' : ' / ' + f(goal)}</span></div>
+        <div class="col">${can ? `<button class="btn main" data-act="achclaim" data-id="${a.id}">${kron(kr)}</button>` : `<button class="btn" disabled>${done ? 'Fertig' : kron(kr)}</button>`}
+        ${lv ? `<button class="btn ghost small" data-act="share" data-k="ach" data-id="${a.id}">Teilen</button>` : ''}</div></div>`;
+    }).join('');
+    sheet(`<h2>Erfolge</h2><p class="small muted" style="margin:4px 0 10px">Dauerhafte Ziele in mehreren Stufen. Jede Stufe bringt einmal Kronen, die höheren mehr.</p><div class="gap">${rows}</div>`, { ach: true });
   }
 
   // ---------- Begleiter verschmelzen ----------
@@ -456,7 +516,9 @@
       <h2>${esc(def.name)}</h2><p style="color:${tierColor(p.tier)}"><b>${tierName(p.tier)}</b> · ${FR.NATIONS[p.species].name} · ${FR.ROLES[def.role].name}</p>
       <p style="margin-top:8px">Kämpft mit <b>${Math.round(FR.PET_SHARE[ti] * 100)} %</b> der Werte deines Champions.</p>
       <p>Bonus für den Champion: <b>${bonusTxt(FR.petBonus(p, h.nation))}</b>${p.species === h.nation ? ' (gleiches Reich: ×1,5)' : ''}</p>
+      <p class="petab">Fähigkeit: <b>${esc(FR.ABILITIES['pet_' + p.species].name)}</b> – ${esc(FR.abilityText('pet_' + p.species, p.tier))}${ti < 6 ? `<br><small class="muted">Nächste Seltenheit: ${esc(FR.abilityText('pet_' + p.species, FR.TIERS[ti + 1].id))}</small>` : ''}</p>
       <div class="row" style="justify-content:center;margin-top:14px;gap:10px">${on ? '<b style="color:var(--gold)">Aktiver Begleiter</b>' : `<button class="btn go" data-act="setpet" data-id="${id}">Als Begleiter</button><button class="btn" data-act="releasepet" data-id="${id}">Freilassen ${gold(rel)}</button>`}</div>
+      ${ti >= 4 ? `<button class="btn ghost" style="margin-top:10px" data-act="share" data-k="pet" data-s="${p.species}" data-t="${p.tier}">Teilen</button>` : ''}
       ${fuseBox(p)}</div>`);
   }
   // Kurzes Aufleuchten am Champion, wenn ein Teil angelegt wird
@@ -513,7 +575,7 @@
     const filters = [['alle', 'Alle']].concat(FR.NATION_IDS.map((n) => [n, FR.NATIONS[n].name])).map(([k, l]) => `<button data-act="filter" data-f="${k}" aria-pressed="${rosterFilter === k}">${k === 'alle' ? '' : FR.nationBadge(k, 'sm')}${l}</button>`).join('');
     return `
     <section class="card sec champcard" style="--tc:${tierColor(h.tier)};--nc:${nat.color}">
-      <div class="cc-top"><div class="cc-art g${look}"><span class="aura"></span><img src="art/heroes/${FR.lookId(id, look)}.webp" alt=""></div>
+      <div class="cc-top"><div class="cc-art g${FR.lookFx(look)}"><span class="aura"></span><img src="art/heroes/${FR.lookId(id, look)}.webp" alt=""></div>
         <div class="cc-info"><small>Dein Champion</small><h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)}</p>
           <p style="margin-top:4px">${FR.nationBadge(h.nation, 'sm')} <b style="color:${nat.color}">${nat.name}</b> · ${FR.ROLES[h.role].name}</p>
           <p class="small"><span class="tagpill" style="background:${tierColor(h.tier)}">${tierName(h.tier)}</span> Lv ${o.lvl} · ${FR.icon('stern').repeat(o.stars)}</p>
@@ -928,6 +990,7 @@
       <p class="muted" style="margin:6px 0 14px">Prototyp von „Fünf Reiche“. Der Spielstand wird in diesem Browser gespeichert.</p>
       <div class="card"><h3>Testfunktionen</h3><p class="small muted" style="margin:4px 0 10px">Nur im Prototyp, um späte Spielphasen auszuprobieren.</p>
         <div class="row wrap"><button class="btn" data-act="skip" data-h="1">Zeit +1 Std</button><button class="btn" data-act="skip" data-h="8">+8 Std</button><button class="btn" data-act="skip" data-h="24">+1 Tag</button><button class="btn" data-act="testkronen">+99.999 Kronen</button><button class="btn" data-act="testgold">+9.999 Mrd Gold</button></div></div>
+      <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Sprache</h3><p class="small muted">Language</p></span><div class="speed" data-notr>${[['de', 'Deutsch'], ['en', 'English']].map(([l, n]) => `<button data-act="lang" data-l="${l}" aria-pressed="${FR.lang === l}">${n}</button>`).join('')}</div></div></div>
       <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Ton</h3><p class="small muted">Kampfklänge, Fanfare und Truhen</p></span><button class="btn" data-act="sound">${FR.icon(FR.sfx.muted ? 'stumm' : 'ton')} ${FR.sfx.muted ? 'Aus' : 'An'}</button></div></div>
       <div class="card" style="margin-top:12px"><h3>Spielstand</h3>
         ${confirmReset ? '<p style="margin:8px 0">Wirklich alles löschen und neu beginnen?</p><div class="row"><button class="btn red" data-act="reset2">Ja, löschen</button><button class="btn" data-act="settings">Abbrechen</button></div>'
@@ -954,6 +1017,8 @@
     else if (sheetCtx.anvil) anvilSheet();
     else if (sheetCtx.pass) passSheet();
     else if (sheetCtx.event) eventSheet();
+    else if (sheetCtx.daily) dailySheet();
+    else if (sheetCtx.ach) achSheet();
   }
 
   // ---------- Kampfansicht ----------
@@ -963,9 +1028,9 @@
     closeSheet();
     const el = document.createElement('div');
     el.id = 'battle';
-    const boss = kind === 'boss' ? FR.bossOf(S) : null;
+    const boss = kind === 'boss' ? FR.bossOf(S) : kind === 'daily' ? FR.dailyOf(now()).boss : null;
     const bgN = boss ? boss.nation : kind === 'arena' ? FR.NATION_IDS[S.arena.wins % 5] : BG_OF_CHAPTER(S.stage);
-    const sub = kind === 'stage' ? `Kapitel ${Math.floor((S.stage - 1) / 10) + 1} · ${FR.chapterName(S.stage)}` : kind === 'boss' ? 'Bündnis-Boss' : 'Arena';
+    const sub = kind === 'stage' ? `Kapitel ${Math.floor((S.stage - 1) / 10) + 1} · ${FR.chapterName(S.stage)}` : kind === 'boss' ? 'Bündnis-Boss' : kind === 'daily' ? 'Boss des Tages' : 'Arena';
     const title = kind === 'stage' ? `Stufe ${S.stage}${FR.isBossStage(S.stage) ? ' · Anführer' : ''}` : boss ? boss.name : 'Arena-Kampf';
     const mine = battle.sides[0];
     el.innerHTML = `
@@ -977,7 +1042,7 @@
       <div class="arena">
         <div class="world" style="background-image:url(art/bg/${bgN}.webp)"></div>
         <div class="units"></div><div class="fx"></div>
-        ${kind === 'boss' ? '<div class="bossdmg"><small>Schaden</small><b id="bdmg">0</b></div>' : ''}
+        ${kind === 'boss' || kind === 'daily' ? '<div class="bossdmg"><small>Schaden</small><b id="bdmg">0</b></div>' : ''}
       </div>
       <div class="bfoot">
         <div class="pts">${mine.map((u) => `<div class="pt" data-k="${u.key}" style="--tc:${tierColor(u.tier)}"><span class="face">${faceOf(u)}</span><i class="hp"><b></b></i><i class="en"><b></b></i></div>`).join('')}</div>
@@ -1142,9 +1207,9 @@
 
   function doShare(kind, d) {
     const text = FR.share(S, kind, d);
-    try { navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* ohne Zwischenablage geht es auch */ }
+    try { navigator.clipboard && navigator.clipboard.writeText(FR.tr ? FR.tr(text) : text).catch(() => {}); } catch (e) { /* ohne Zwischenablage geht es auch */ }
     save();
-    toast('Geteilt: „' + text + '“');
+    toast('Geteilt: „<span>' + esc(text) + '</span>“');
   }
 
   // ---------- Aktionen ----------
@@ -1185,6 +1250,12 @@
     passclaim: (d) => { const r = FR.passClaim(S, d.t, +d.l); if (r) { showReward(r, 'Saison-Pass'); passSheet(); } },
     passall: () => { const rs = FR.passClaimAll(S); if (!rs.length) return; toast(rs.length + ' Belohnungen abgeholt'); passSheet(); const h = rs.find((r) => r.heroRes); if (h) showReward(h, 'Saison-Pass'); },
     event: () => eventSheet(),
+    lang: (d) => { if (d.l !== FR.lang) { save(); FR.setLang(d.l); } },
+    daily: () => dailySheet(),
+    dailyfight: fightDaily,
+    dailyclaim: () => { const p = FR.claimDaily(S); if (p) { toast('Boss des Tages, Platz ' + p.rank + ': ' + FR.rewardText(p.reward)); dailySheet(); } },
+    ach: () => achSheet(),
+    achclaim: (d) => { const r = FR.claimAch(S, d.id); if (r) { toast('Erfolg „' + FR.ACHIEVEMENTS.find((a) => a.id === d.id).name + '“ Stufe ' + r.level + ': +' + r.kronen + ' Kronen'); achSheet(); } },
     evclaim: (d) => { const r = FR.eventClaim(S, d.t); if (r) { showReward(r, 'Wochen-Ereignis'); eventSheet(); } },
     evbonus: () => { const r = FR.eventClaimBonus(S); if (r) { showReward(r, 'Wochen-Ereignis'); eventSheet(); } },
     setpet: (d) => { S.pet = +d.id; closeSheet(); toast('Neuer Begleiter: ' + FR.PETS[FR.activePet(S).species].name); },
@@ -1259,7 +1330,7 @@
     if (FR.sfx && !['open', 'sound'].includes(b.dataset.act)) FR.sfx.play('click');
     fn(b.dataset);
     save();
-    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight', 'sets', 'pass', 'passclaim', 'passall', 'event', 'evclaim', 'evbonus'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
+    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight', 'sets', 'pass', 'passclaim', 'passall', 'event', 'evclaim', 'evbonus', 'daily', 'dailyclaim', 'ach', 'achclaim'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
   });
 
   // ---------- Uhr ----------

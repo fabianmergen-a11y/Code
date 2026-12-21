@@ -189,8 +189,15 @@
 
   // Gemalte Splash-Art (art/heroes/<id>.webp) über der SVG-Figur. Fehlt das Bild, bleibt die SVG sichtbar.
   // Ausrüstungs-Looks: gemalte Varianten eines Helden (art/heroes/<id>_g<n>.webp), sonst das Grundbild
-  FR.LOOKS = { wendel: 3 };
-  FR.lookId = (id, look) => (look && FR.LOOKS[id] ? id + '_g' + Math.min(look, FR.LOOKS[id]) : id);
+  // Vorhandene Looks je Held (1 = B … 6 = Elite). Fehlt ein Look, gilt der nächstniedrigere vorhandene.
+  FR.LOOKS = {};
+  ['wendel', 'hedda', 'konrad', 'mathilda', 'tarek', 'samira', 'ifrit', 'lior', 'morwen', 'sylvara', 'grim', 'ylva', 'ragnar', 'brack', 'tamsin', 'corva'].forEach((id) => (FR.LOOKS[id] = [1, 2, 3, 4, 5, 6]));
+  FR.lookId = (id, look) => {
+    const have = look && FR.LOOKS[id];
+    if (!have) return id;
+    const k = Math.max(0, ...have.filter((x) => x <= look));
+    return k ? id + '_g' + k : id;
+  };
   FR.itemImg = (it, cls) => `<span class="item t${FR.tierIdx(it.tier)}${cls ? ' ' + cls : ''}" style="--tc:${FR.tier(it.tier).color}"><img src="art/items/${it.slot}_${FR.tierIdx(it.tier)}.webp" alt="" draggable="false"></span>`;
   // Begleiter: eigenes Bild je Seltenheit (pet_<art>_<stufe>.webp), sonst das Grundbild
   FR.petSrc = (species, tier) => `art/sprites/pet_${species}${tier && FR.tierIdx(tier) >= 0 ? '_' + FR.tierIdx(tier) : ''}.webp`;

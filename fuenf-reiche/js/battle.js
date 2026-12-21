@@ -151,6 +151,13 @@
         case 'sylvara': for (let i = 0; i < 7; i++) this.hit(u, this.randomFoe(u), 0.9); break;
         case 'ragnar': { const d = this.hit(u, this.target(u), 2.8); this.heal(u, u, d * 0.5); break; }
         case 'corva': for (let r = 0; r < 2; r++) foes().forEach((f) => this.hit(u, f, 1.2)); break;
+        // Begleiter-Fähigkeiten, Stärke nach Seltenheit t = 0 (C) … 6 (Elite)
+        case 'pet_eisen': { const t = Math.max(0, FR.tierIdx(u.tier)), mates = allies().filter((a) => a !== u), c = mates[0] || u;
+          c.shield += c.maxHp * (0.10 + 0.04 * t); this.events.push({ type: 'shield', target: c.key }); break; }
+        case 'pet_glut': { const t = Math.max(0, FR.tierIdx(u.tier)); foes().forEach((f) => this.hit(u, f, 0.8 + 0.15 * t)); break; }
+        case 'pet_nebel': { const t = Math.max(0, FR.tierIdx(u.tier)); allies().forEach((a) => this.heal(u, a, a.maxHp * (0.05 + 0.02 * t))); break; }
+        case 'pet_frost': { const t = Math.max(0, FR.tierIdx(u.tier)), tg = this.target(u); this.hit(u, tg, 1.5 + 0.25 * t); if (tg && tg.alive) tg.cd += 0.5 + 0.1 * t; break; }
+        case 'pet_sturm': { const t = Math.max(0, FR.tierIdx(u.tier)); for (let i = 0; i < 2 + Math.floor(t / 2); i++) this.hit(u, this.randomFoe(u), 0.7); break; }
         default: this.hit(u, this.target(u), 1.5);
       }
     }

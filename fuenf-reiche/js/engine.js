@@ -112,13 +112,15 @@
     }
     return t;
   };
-  // Aussehen des Champions: Durchschnitt der Seltenheit aller 8 Plätze (leer = -1) -> 0..3
+  // Aussehen des Champions: Durchschnitt der Seltenheit aller 8 Plätze (leer = -1) -> Look 0..6 (0 = Grundbild, 1 = B … 6 = Elite)
   FR.gearLook = function (gear) {
     let sum = 0;
     for (const sl of FR.SLOTS) sum += gear[sl.id] ? FR.tierIdx(gear[sl.id].tier) : -1;
     const avg = sum / FR.SLOTS.length;
-    return avg >= 5.5 ? 3 : avg >= 3.5 ? 2 : avg >= 2 ? 1 : 0;
+    return avg < 0.75 ? 0 : Math.min(6, Math.floor(avg + 0.25));
   };
+  // Stärke der Leucht-Effekte (Aura, Funken) zum Look: 0..3
+  FR.lookFx = (look) => (look >= 6 ? 3 : look >= 4 ? 2 : look >= 2 ? 1 : 0);
 
   // Champion-Werte: (Grundwerte × Seltenheit C..Elite + Ausrüstung) × Heldenstufe × Sterne × Sammlung, dann Reich- und Begleiter-Bonus
   FR.heroStats = function (S, id, gear) {

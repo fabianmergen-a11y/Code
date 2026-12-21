@@ -31,8 +31,13 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 - **Ausrüstungs-Sets (`js/season.js`):** Jedes geschmiedete Teil gehört zu einem Reich (farbiger Punkt am Platz, Schild auf der Karte). Mehrere Teile desselben Reichs geben einen Bonus, es gilt die höchste Schwelle (2/4/6/8 Teile, `FR.SET_BONUS`), zum Beispiel Glutwüste +5/+10/+16/+24 % Angriff. Zwei Sets gleichzeitig sind möglich. Der Set-Bonus zählt im Kampfkraft-Vergleich und beim Auto-Schmieden mit. Ältere Teile bekommen beim ersten Laden einmalig ein zufälliges Reich.
 - **Begleiter verschmelzen:** Gleiche Tierart in gleicher Seltenheit: 3 werden zu einem Tier eine Stufe höher (C bis SS), Elite nur aus 5 SS+. Ist der aktive Begleiter dabei, wird das neue Tier Begleiter. Neue Seltenheiten zählen im Begleiter-Buch.
 - **Wochen-Ereignis (ab Stufe 10):** Jede Woche ein Reich der Woche (Champions daraus +15 % Leben und Angriff, 30 % der geschmiedeten Teile gehören zu seinem Set) und eine Besonderheit im Wechsel: Tierwoche (doppelte Chance auf wilde Eier), Goldrausch (+50 % Kampagnen-Gold), Schmiedewoche (Umschmieden halbe Hämmer), Ruhmeswoche (+50 % Saison-Punkte). Dazu vier Ereignis-Aufgaben (40 Siege, 20 Siege mit Champion aus dem Reich der Woche, 300 Teile schmieden, 10 Truhen) und ein Seltenes Ei plus 50 Kronen für alle vier.
-- **Saison-Pass (ab Stufe 5):** 30 Tage, 30 Stufen à 300 Punkte. Punkte: Sieg 15, Truhe 15, Arena 15, Ausbau 20, Bündnis-Boss 25, Champion verbessern 5, je 2 geschmiedete Teile 1; höchstens 450 pro Tag (Ruhmeswoche 675), also frühestens nach 20 Tagen durch. Gratis-Spur: Hämmer, Kronen, Kampf-Eier, Kampftruhen. Königs-Spur (500 Reddit-Gold, simuliert, rückwirkend abholbar): mehr Kronen und Hämmer, zwei Legenden-Eier, SS-Champion auf Stufe 15, SS+-Champion auf Stufe 30. Nicht abgeholte Belohnungen verfallen mit der Saison.
+- **Saison-Pass (ab Stufe 5):** 30 Tage, 30 Stufen à 300 Punkte. Punkte: Sieg 15, Truhe 15, Arena 15, Ausbau 20, Bündnis-Boss 25, Boss des Tages 20, Champion verbessern 5, je 2 geschmiedete Teile 1; höchstens 450 pro Tag (Ruhmeswoche 675), also frühestens nach 20 Tagen durch. Gratis-Spur: Hämmer, Kronen, Kampf-Eier, Kampftruhen. Königs-Spur (500 Reddit-Gold, simuliert, rückwirkend abholbar): mehr Kronen und Hämmer, zwei Legenden-Eier, SS-Champion auf Stufe 15, SS+-Champion auf Stufe 30. Nicht abgeholte Belohnungen verfallen mit der Saison.
 - **Begleiter-Eier wie Helden-Truhen (`js/nests.js`):** Im Truhen-Tab gibt es ab dem Stall fünf Ei-Truhen mit offenen Chancen und Garantie: Kampf-Ei (gratis, aus Anführer-Stufen und als wildes Ei nach 10 % der Siege; ein besserer Stall verbessert die Chancen), Goldnest (Gold, wächst mit der Kampagne), Seltenes Ei (150 Kronen, ab B), Legenden-Ei (1.200 Kronen, ab S, Elite 3 %), Elite-Ei (6.000 Kronen, SS bis Elite, Elite 15 %, jedes 8. Elite). Jede Tierart ist gleich wahrscheinlich. Das Ei kommt in den Stall: ausbrüten oder für Gold verkaufen (auch alle C- und B-Eier auf einmal).
+- **Begleiter-Fähigkeiten:** Jede Tierart hat eine eigene Fähigkeit, die mit der Seltenheit (t = 0 für C bis 6 für Elite) wächst: Eisenkeiler „Eisenwall“ (Schild für den Champion, 10 % + 4 % × t seines Lebens), Glutsalamander „Glutatem“ (80 % + 15 % × t Schaden an allen Gegnern), Moosfuchs „Moosheilung“ (heilt alle Verbündeten um 5 % + 2 % × t), Schneewolf „Frostbiss“ (150 % + 25 % × t Schaden am vordersten Gegner, verlangsamt um 0,5 + 0,1 × t Sekunden), Sturmgreif „Sturmböe“ (2 + t/2 Windstöße mit je 70 % auf zufällige Gegner). Im Tier-Dialog steht die Fähigkeit mit dem Wert der nächsten Seltenheit.
+- **Boss des Tages (ab Stufe 15, `js/daily.js`):** Jeden Tag ein Boss für das ganze Subreddit (wechselt täglich) und eine Schwäche des Tages: Champion und Begleiter aus diesem Reich machen +30 % Schaden. 3 Versuche à 30 Sekunden, es zählt der beste. Rangliste mit 40 simulierten Spielern, deren Schaden sich an der eigenen Stärke (ohne Schwäche-Bonus) ausrichtet. Am nächsten Tag gibt es die Belohnung für den Platz: Platz 1 80 Kronen und 2 Kampftruhen, Top 3 50 Kronen und 1 Truhe, Top 10 30 Kronen und 1 Truhe, obere 25 % 20 Kronen, obere Hälfte 12, sonst 6. Für Reddit: ein täglicher Post, Schaden pro Spieler in der sortierten Menge `lb:daily:{Tag}`.
+- **Erfolge:** 12 dauerhafte Ziele mit 4 bis 6 Stufen (Stufen geschafft, Siege, geschmiedete Teile, Truhen, Helden im Besitz, Rüstungs-Look, Begleiter-Buch, Verschmelzen, Amboss-Stufe, Arena-Siege, Boss-Angriffe, Login-Serie). Jede Stufe gibt einmal Kronen (10, 20, 40, 70, 120, 200). Zähler in `S.stats`; Erfolge für gesperrte Bereiche sind ausgeblendet.
+- **Teilen:** Neben Heldenzügen, Stufen und Ranglistenplätzen lassen sich jetzt auch das Ergebnis beim Boss des Tages, erreichte Erfolge und Begleiter ab SS teilen. In der Reddit-Version wird daraus ein Kommentar unter dem Spiel-Post.
+- **Sprache:** In den Einstellungen umschaltbar zwischen Deutsch und Englisch (`js/i18n.js`, Wörterbuch `js/lang_en.js`). Das Spiel schreibt seine Texte auf Deutsch; im englischen Modus übersetzt eine Schicht jeden Text beim Erscheinen, erst als ganzen Satz, dann als Vorlage mit Platzhaltern für Zahlen und Eigennamen (Reiche, Tiere, Gegenstände …). Zahlen werden englisch geschrieben (1,234.5). Standard ist Deutsch; für Reddit kann die Browsersprache entscheiden.
 - **Begleiter-Buch:** jede Tierart in jeder Seltenheit (5 × 7 = 35 Einträge). Jeder neue Eintrag gibt dauerhaft +0,2 % × (Seltenheit + 1) auf Leben und Angriff, auch wenn das Tier später freigelassen wird. Zählt zur Sammlung.
 - **Gemeinschaft (Tab, ab Stufe 10, Logik in `js/community.js`):**
   - *Ziel:* Wochenziel für das ganze Subreddit (z. B. „Der Weltenfresser“, 2 Mio. Punkte). Jeder sammelt Punkte durch normales Spielen (Sieg 10, Bündnis-Boss 10, Arena 10, Truhe 5, Bauen 5, Hammerschlag 1, Heldenstufe 1). Bei 25/50/75/100 % bekommen alle Belohnungen, die mindestens 60 Punkte beigetragen haben.
@@ -52,6 +57,7 @@ Am Anfang gibt es nur **Kampf (mit Amboss), Held und Truhen**. Weitere Bereiche 
 | Saison-Pass | Stufe 5 |
 | Wochen-Ereignis | Stufe 10 |
 | Gemeinschaft | Stufe 10 (Ziel, Freunde, Neues; Bündnisse darin ab Stufe 80) |
+| Boss des Tages | Stufe 15 |
 | Festung | Stufe 20 (wenige Minuten; früher geht nicht, weil die Kaserne die Level-Grenze anhebt) |
 | Stall (Begleiter) | Stufe 30 (etwa 10 Minuten) |
 | Arena | Stufe 50 (gratis etwa Tag 2, Zahler mit 1000 Gold/Woche etwa Tag 1) |
@@ -89,10 +95,10 @@ Bei 2× und 4× wird die Partikelmenge reduziert, bei 4× entfallen Einblendung 
 Angelegte Ausrüstung verändert das Aussehen des Champions, ohne neue Bilder pro Held zu brauchen:
 
 - Die 8 Plätze liegen als Figurenansicht links und rechts um den Champion. Jeder Platz trägt Rahmen und Leuchten seiner Seltenheit; ab S leuchtet er, ab SS pulsiert er, Elite hat einen umlaufenden Lichtkranz.
-- Der Durchschnitt aller 8 Plätze ergibt eine Ausrüstungs-Stufe 0 bis 3 (`FR.gearLook`). Ab Stufe 1 bekommt der Champion eine Aura (violett, orange, gold), im Kampf leuchtet seine Figur in dieser Farbe, und Funken steigen auf.
+- Der Durchschnitt der Seltenheit aller 8 Plätze (leer zählt −1) ergibt den Look 0 bis 6 (`FR.gearLook`: 0 = Grundbild, 1 = B … 6 = Elite, gerundet ab ,75). Daraus folgt die Stärke der Leucht-Effekte 0 bis 3 (`FR.lookFx`: ab Look 2, 4 und 6): Aura (violett, orange, gold), leuchtende Figur im Kampf und aufsteigende Funken.
 - Die Waffe färbt im Kampf die Hiebe und Treffer in ihrer Seltenheitsfarbe, ab S mit Leuchtball und Ring.
 - Beim Anlegen blitzt der Champion in der Farbe des neuen Teils auf.
-- Wendel hat zusätzlich drei gemalte Rüstungsstufen (`art/heroes/wendel_g1..3`, `art/sprites/wendel_g1..3`): einfache Eisenrüstung, Rubin-Gold-Rüstung, strahlende Kristallrüstung. Die übrigen Helden nutzen nur die Effekte oben. Weitere Helden lassen sich in `FR.LOOKS` (`js/art.js`) eintragen, sobald es Bilder gibt.
+- 16 Helden haben sechs gemalte Rüstungs-Looks, einen je Seltenheit (`art/heroes/<held>_g1..6`, `art/sprites/<held>_g1..6`): Wendel und alle SS-, SS+- und Elite-Helden. Look 1 dunkles Eisen (grün), 2 poliertes Stahl (blau), 3 Silber-Filigran (violette Runen), 4 Gold und Bernstein, 5 Drachenschuppen (dunkelrot), 6 Weißgold und Kristall mit Heiligenschein. Gesicht, Pose und Waffe bleiben gleich. Welche Looks es gibt, steht in `FR.LOOKS` (`js/art.js`); fehlt ein Look, gilt der nächstniedrigere. Die übrigen Helden nutzen nur die Effekte oben.
 
 Alle 56 Gegenstandsbilder (`art/items/<platz>_<0..6>.webp`) werden mit der Seltenheit prächtiger: von rostig über Eisen, Stahl, filigran und Runen bis zu Drachen- und Kristall-Teilen.
 
@@ -124,22 +130,21 @@ Jede Heldenkarte trägt das Wappen ihres Reichs (Eisenmark Schild, Glutwüste Fl
 
 `node sim/balance.js` spielt einen Gratis-Spieler und einen Zahler über 90 Tage (Einsammeln, Truhen, besten Champion wählen, alle Hämmer verschmieden, Amboss und Gebäude ausbauen, Eier ausbrüten, Champion leveln, Kämpfen). `node sim/multi.js [n]` wertet jedes Profil mit n Zufallsstartwerten aus und zeigt den Median. Profile: **gratis**, **klein** (nur Starterpaket, 250 Gold), **mittel** (+1000 Gold pro Woche), **groß** (+5000 Gold pro Woche). Alle setzen Kronen zuerst für Amboss und Kaserne ein; Zahler kaufen außerdem Goldkisten, Truhen und Hämmer.
 
-Median aus 7 Durchläufen, Zeit bis Kampagnenstufe:
+Median aus 5 Durchläufen (`node sim/multi.js 5`, Stand mit Saison-Pass, Ereignis und Begleiter-Fähigkeiten), Zeit bis Kampagnenstufe:
 
 | Stufe | Gratis | Klein | Mittel | Groß | Gratis ÷ Mittel |
 |---|---|---|---|---|---|
-| 30 | 8 min | 8 min | 6 min | 4 min | |
-| 40 | 8 h | 26 h | 12 min | 12 min | |
-| 50 | 2,1 T | 2,3 T | 29 h | 2,2 T | 1,7× |
-| 60 | 4,2 T | 3,6 T | 2,5 T | 3,6 T | 1,7× |
-| 70 | 7,5 T | 7,1 T | 6,1 T | 6,2 T | 1,2× |
-| 80 | 12,5 T | 16,1 T | 8,2 T | 7,2 T | 1,5× |
-| 90 | 30,5 T | 33,1 T | 15,6 T | 14,1 T | 2,0× |
-| 100 | 58 T | 53 T | 28 T | 16 T | 2,1× |
-| 110 | 82 T | 87 T | 46 T | 22 T | 1,8× |
-| 120 | – | – | 64 T | 36 T | |
+| 50 | 16 min | 10 min | 10 min | 10 min | |
+| 60 | 26 h | 14 h | 8 h | 26 h | 3,3× |
+| 70 | 2,2 T | 35 h | 38 h | 32 h | 1,4× |
+| 80 | 6,2 T | 4,5 T | 4,6 T | 7,1 T | 1,4× |
+| 90 | 16,3 T | 11,2 T | 8,5 T | 8,1 T | 1,9× |
+| 100 | 28,6 T | 23,2 T | 15,5 T | 14,2 T | 1,8× |
+| 110 | 48 T | 39 T | 27 T | 21 T | 1,8× |
+| 120 | 66 T | 58 T | 38 T | 26 T | 1,8× |
+| 130 | – | – | 53 T | 31 T | |
 
-Mittlere Zahler sind ab Stufe 50 etwa 1,2- bis 2,1-mal so schnell, im Schnitt knapp 2×. Das Starterpaket allein bringt keinen dauerhaften Vorsprung (in 11 Durchläufen gleichauf mit Gratis). Die Werte bei 40 streuen stark: Der Anführer auf Stufe 40 ist die erste echte Hürde. Nach 90 Tagen steht ein Gratis-Spieler etwa bei Stufe 112 und kommt weiter voran (Amboss bis 40, Kaserne, Gegenstandsstufen).
+Mittlere Zahler sind ab Stufe 70 etwa 1,4- bis 1,9-mal so schnell. Die Begleiter-Fähigkeiten haben den Fortschritt nur leicht beschleunigt (gleicher Lauf ohne sie: Gratis Stufe 100 nach 30,2 T, Stufe 120 nach 82 T). Bei Stufe 60 streuen die Werte stark, weil der Anführer dort eine Hürde ist. Die Simulation nutzt Boss des Tages und Erfolge nicht; deren Kronen kommen im echten Spiel dazu.
 
 ### Truhen (`FR.CHESTS`, `js/data.js`)
 
@@ -161,7 +166,8 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 - `js/data.js` – Nationen, Helden, Gebäude, Truhen, Shop, Aufgaben
 - `js/battle.js` – Kampfsystem (reine Logik, läuft auch in Node)
 - `js/engine.js` – Wirtschaft, Fortschritt, Bündnis, Arena, Speichern
-- `js/community.js`, `js/nests.js`, `js/reroll.js`, `js/season.js` – Gemeinschaft, Ei-Truhen, Umschmieden, Saison-Pass/Ereignis/Sets/Verschmelzen
+- `js/community.js`, `js/nests.js`, `js/reroll.js`, `js/season.js`, `js/daily.js` – Gemeinschaft, Ei-Truhen, Umschmieden, Saison-Pass/Ereignis/Sets/Verschmelzen, Boss des Tages und Erfolge
+- `js/i18n.js`, `js/lang_en.js` – Sprachumschalter und englisches Wörterbuch
 - `js/art.js` – Symbole, Bild-Einbindung und gezeichnete Ersatzgrafiken
 - `js/stage.js` – animierte Kampfbühne
 - `js/ui.js`, `style.css`, `index.html` – Oberfläche
