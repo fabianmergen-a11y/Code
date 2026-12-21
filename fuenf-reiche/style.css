@@ -596,3 +596,24 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .ft.g3 .body img{filter:drop-shadow(0 0 10px var(--gc)) drop-shadow(0 0 3px #fff)}
 .ft.g2 .shadow,.ft.g3 .shadow{box-shadow:0 0 18px 6px color-mix(in srgb,var(--gc) 60%,transparent)}
 .pt .face .petimg,.db .face .petimg{background:none}
+
+/* ===== Auto-Kampf und Auto-Schmieden ===== */
+.fightrow{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:8px;margin-bottom:6px}
+.fightrow .fight{margin-bottom:0}
+.autofight{display:grid;place-items:center;align-content:center;gap:0;border-radius:14px;background:linear-gradient(#3d2d40,#211724);border:1px solid var(--rim);color:var(--soft);box-shadow:0 3px 0 #08050a}
+.autofight .ai{display:grid;place-items:center;width:26px;height:26px}
+.autofight b{font-family:"Cinzel",serif;font-size:15px;color:var(--gold-hi)}
+.autofight small{font-size:11px;font-weight:900}
+.autofight.on{background:linear-gradient(#a6f0ae,#48b05a 55%,#2a7d3a);color:#05260b;border-color:#1d5a29;box-shadow:0 0 14px rgba(87,194,107,.6),0 3px 0 #0d3315}
+.autofight.on b{color:#05260b}
+.autofight.on .ai{animation:spin 1.6s linear infinite}
+.autobtn.on{background:linear-gradient(#a6f0ae,#48b05a 55%,#2a7d3a);border-color:#1d5a29;box-shadow:0 0 14px rgba(87,194,107,.55)}
+.autobtn.on b,.autobtn.on small{color:#05260b}
+.bauto{min-height:40px;padding:4px 12px}
+.bauto.on{background:linear-gradient(#a6f0ae,#48b05a 55%,#2a7d3a);color:#05260b;border-color:#1d5a29}
+.autonext{margin-top:12px;text-align:center;font-weight:800;color:var(--soft);display:flex;align-items:center;justify-content:center;gap:10px}
+.autonext .btn{min-height:36px;padding:4px 12px}
+.autostop{margin-top:12px;padding:10px;border-radius:12px;background:rgba(0,0,0,.25);text-align:left}
+.autostop .row{gap:6px;margin:8px 0}
+.chip{min-height:36px;padding:4px 12px;border-radius:10px;border:1px solid var(--tc,var(--rim));background:rgba(10,6,12,.6);font-weight:900;color:var(--tc,var(--ink))}
+.chip.on{background:var(--tc,var(--gold));color:#120a0a;box-shadow:0 0 10px color-mix(in srgb,var(--tc,var(--gold)) 60%,transparent)}

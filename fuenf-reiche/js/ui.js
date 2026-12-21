@@ -8,6 +8,9 @@
   let rosterFilter = 'alle';
   let lastLoss = false;
   let battleOpen = false;
+  let autoFight = false;   // Auto-Kampf: nach jedem Sieg direkt die nächste Stufe
+  let battleSpeed = 1;     // gewählte Kampfgeschwindigkeit bleibt erhalten
+  let autoForge = null, af = null; // Auto-Schmieden: Takt und Zähler
 
   // ---------- Hilfen ----------
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -151,6 +154,52 @@
     return `<button class="gslot${it ? ' has t' + FR.tierIdx(it.tier) : ''}" data-act="slot" data-s="${sl.id}" aria-label="${esc(sl.name)}" style="${it ? '--tc:' + tierColor(it.tier) : ''}">
       ${it ? FR.itemImg(it) + `<span class="glv">Lv ${it.lvl}</span>` : `<span class="gempty">${esc(sl.name)}</span>`}</button>`;
   }
+  const STOP_OPTS = [['A', 'A'], ['S', 'S'], ['SS', 'SS'], ['SS+', 'SS+'], ['E', 'Elite'], ['nie', 'Nie']];
+  const stopLabel = () => (STOP_OPTS.find((o) => o[0] === (S.autoStop || 'SS')) || STOP_OPTS[2])[1];
+
+  // ---------- Auto-Schmieden ----------
+  function stopAutoForge(why) {
+    if (!autoForge) return;
+    clearInterval(autoForge);
+    autoForge = null;
+    if (af && af.n) toast(`Auto-Schmieden: ${af.n}× geschmiedet, ${af.eq} angelegt${af.gold ? ', +' + fmt(af.gold) + ' Gold' : ''}${why ? ' · ' + why : ''}`);
+    af = null;
+    if (!battleOpen) { renderTop(); if (tab === 'kampf' && !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
+  }
+  function startAutoForge() {
+    if (S.pending) { forgeSheet(false); return; }
+    if (S.hammers <= 0) { toast('Keine Hämmer mehr.'); return; }
+    af = { n: 0, eq: 0, gold: 0 };
+    autoForge = setInterval(autoForgeStep, 380);
+    autoForgeStep();
+  }
+  function autoForgeStep() {
+    if (!autoForge || battleOpen || $('#sheet') || S.pending) return; // pausiert, solange etwas anderes offen ist
+    if (S.hammers <= 0) { stopAutoForge('Hämmer aufgebraucht'); return; }
+    const it = FR.forge(S);
+    if (!it) { stopAutoForge(); return; }
+    af.n++;
+    const ti = FR.tierIdx(it.tier), stop = S.autoStop === 'nie' ? 99 : FR.tierIdx(S.autoStop || 'SS');
+    if (ti >= stop) {
+      stopAutoForge(tierName(it.tier) + ' gefunden!');
+      save();
+      FR.sfx && FR.sfx.play('reveal', Math.max(0, ti - 2));
+      forgeSheet(true);
+      return;
+    }
+    if (FR.itemDelta(S, it) > 0) { FR.equipPending(S); af.eq++; gearFlash(it); }
+    else af.gold += FR.sellPending(S);
+    save();
+    renderTop();
+    if (tab === 'kampf') {
+      main.innerHTML = VIEWS[tab]();
+      updateTimers();
+      const b = $('.forgebtn');
+      if (b) { b.style.setProperty('--tc', tierColor(it.tier)); b.classList.add('strike'); }
+    }
+    FR.sfx && FR.sfx.play('hit', 0);
+  }
+
   function forgePanel() {
     const look = champLook(), h = FR.HERO[S.champ];
     const left = FR.SLOTS.slice(0, 4).map(slotBtn).join(''), right = FR.SLOTS.slice(4).map(slotBtn).join('');
@@ -167,7 +216,7 @@
       <div class="anvilrow">
         <button class="anvilinfo" data-act="anvil"><b>Amboss</b><span>Stufe ${S.anvil.lvl}</span>${up ? '<small data-until="' + S.anvil.until + '"></small>' : FR.canUpgradeAnvil(S) ? '<small class="up">Verbessern!</small>' : '<small>Chancen</small>'}</button>
         <button class="forgebtn" data-act="forge" ${S.hammers > 0 ? '' : 'disabled'}><img src="art/ui/amboss.webp" alt=""><span class="hc">${FR.icon('hammer')}${fmt(S.hammers)}</span><b>Schmieden</b></button>
-        <button class="autobtn" data-act="forgeauto" ${S.hammers > 0 ? '' : 'disabled'}><b>Auto</b><small>bis 10×</small></button>
+        <button class="autobtn${autoForge ? ' on' : ''}" data-act="forgeauto" ${S.hammers > 0 || autoForge ? '' : 'disabled'}><b>${autoForge ? 'Stopp' : 'Auto'}</b><small>${autoForge ? af.n + '× geschmiedet' : 'Halt ab ' + stopLabel()}</small></button>
       </div>
       <p class="small muted center">${nextH ? 'Nächster Hammer in <b data-until="' + nextH + '"></b> · ' : ''}Hämmer gibt es für jeden Sieg (Anführer: ${FR.BAL.hammerBoss}).</p>
     </section>`;
@@ -198,7 +247,8 @@
       <div class="vsbar"><div><small>Dein Champion</small><b class="${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</b></div><span class="vs">VS</span><div class="r"><small>Gegner</small><b>${fmt(enP)}</b></div></div>
     </section>
     ${enemy.trait ? `<div class="trait sec"><b>Anführer: ${esc(enemy.trait.name)}</b><p class="small">${esc(enemy.trait.text)}</p><p class="small"><b>Konter:</b> ${esc(enemy.trait.counter)}</p></div>` : ''}
-    <button class="btn main big fight" data-act="fight">${FR.icon('schwert')}Kämpfen</button>
+    <div class="fightrow"><button class="btn main big fight" data-act="fight">${FR.icon('schwert')}Kämpfen</button>
+      <button class="autofight${autoFight ? ' on' : ''}" data-act="autofight" aria-pressed="${autoFight}"><span class="ai">${FR.icon('schwert')}</span><b>Auto</b><small>${autoFight ? 'an' : 'aus'}</small></button></div>
     <p class="reward">Belohnung ${gold(r.gold)}<span class="price">${FR.icon('hammer')}+${r.hammers}</span>${r.kronen ? kron(r.kronen) : ''}${r.chests ? `<span class="price">${FR.icon('truhe')}+${r.chests}</span>` : ''}${r.eggs ? `<span class="price">${FR.icon('ei')}+${r.eggs}</span>` : ''}</p>
     ${forgePanel()}
     <div class="hint sec">${FR.icon('stern')}<span>${esc(nextHint())}</span></div>
@@ -262,6 +312,8 @@
       ${max ? '<p class="muted">Höchste Stufe erreicht.</p>' : up
         ? `<div class="bar" style="margin:10px 0 6px"><i data-prog="anvil" style="width:0"></i></div><p class="small">Fertig in <b data-until="${S.anvil.until}"></b></p><button class="btn main" data-act="anvilspeed"><span data-speed="anvil"></span></button>`
         : `<p class="small muted" style="margin:8px 0">${FR.icon('uhr')} ${fmtTime(FR.anvilTime(L))}</p><button class="btn go big" data-act="anvilup" ${FR.canUpgradeAnvil(S) ? '' : 'disabled'}>Verbessern ${gold(FR.anvilCost(L))}</button>`}
+      <div class="autostop"><b>Auto-Schmieden hält an ab</b><div class="row wrap">${STOP_OPTS.map(([t, l]) => `<button class="chip${(S.autoStop || 'SS') === t ? ' on' : ''}" data-act="autostop" data-t="${t}" style="${t !== 'nie' ? '--tc:' + tierColor(t) : ''}">${l}</button>`).join('')}</div>
+        <p class="small muted">Bessere Teile legt Auto-Schmieden selbst an, schwächere verkauft es. Ab dieser Seltenheit hält es an, damit du den Fund siehst.</p></div>
       <p class="note" style="margin-top:10px">Jeder Hammerschlag schmiedet einen zufälligen Gegenstand. Die Stufe des Ambosses bestimmt, wie selten er ist. Die Gegenstandsstufe hängt von deiner Kampagne ab.</p></div>`, { anvil: true });
   }
 
@@ -663,16 +715,21 @@
       </div>
       <div class="bfoot">
         <div class="pts">${mine.map((u) => `<div class="pt" data-k="${u.key}" style="--tc:${tierColor(u.tier)}"><span class="face">${faceOf(u)}</span><i class="hp"><b></b></i><i class="en"><b></b></i></div>`).join('')}</div>
-        <div class="bctl"><div class="speed">${[1, 2, 4].map((x) => `<button data-sp="${x}" aria-pressed="${x === 1}">${x}×</button>`).join('')}</div>
+        <div class="bctl"><div class="speed">${[1, 2, 4].map((x) => `<button data-sp="${x}" aria-pressed="${x === battleSpeed}">${x}×</button>`).join('')}</div>
+        ${kind === 'stage' ? `<button class="btn ghost bauto${autoFight ? ' on' : ''}" id="bauto" aria-pressed="${autoFight}">Auto ${autoFight ? 'an' : 'aus'}</button>` : ''}
         <button class="btn ghost" id="bskip">Überspringen</button></div>
       </div>`;
     app.appendChild(el);
     const view = FR.battleStage($('.arena', el), battle);
     const pts = {};
     mine.forEach((u) => (pts[u.key] = el.querySelector(`.pt[data-k="${u.key}"]`)));
-    let speed = 1, last = 0, acc = 0, finished = false, raf = 0, started = false;
+    let speed = battleSpeed, last = 0, acc = 0, finished = false, raf = 0, started = false;
+    if (speed !== 1) view.setSpeed(speed);
+    const ab = $('#bauto', el);
+    if (ab) ab.addEventListener('click', () => { autoFight = !autoFight; ab.classList.toggle('on', autoFight); ab.setAttribute('aria-pressed', autoFight); ab.textContent = 'Auto ' + (autoFight ? 'an' : 'aus'); });
     el.querySelectorAll('[data-sp]').forEach((b) => b.addEventListener('click', () => {
       speed = +b.dataset.sp;
+      battleSpeed = speed;
       view.setSpeed(speed);
       el.querySelectorAll('[data-sp]').forEach((x) => x.setAttribute('aria-pressed', x === b));
     }));
@@ -735,7 +792,26 @@
       const close = () => { el.remove(); battleOpen = false; render(); };
       $('#bclose', box).addEventListener('click', close);
       const nx = $('#bnext', box);
-      if (nx) nx.addEventListener('click', () => { el.remove(); battleOpen = false; res.onNext(); });
+      if (nx) nx.addEventListener('click', () => { clearTimeout(autoT); el.remove(); battleOpen = false; res.onNext(); });
+      // Auto-Kampf: nach einem Sieg kurz das Ergebnis zeigen, dann die nächste Stufe
+      let autoT = 0;
+      if (kind === 'stage' && autoFight) {
+        if (win && res.auto) {
+          const p = document.createElement('p');
+          p.className = 'autonext';
+          p.innerHTML = 'Auto-Kampf: nächste Stufe gleich … <button class="btn ghost" id="bstop">Stopp</button>';
+          $('.rbox', box).appendChild(p);
+          $('#bstop', p).addEventListener('click', () => { autoFight = false; clearTimeout(autoT); p.textContent = 'Auto-Kampf gestoppt.'; });
+          autoT = setTimeout(() => { if (!autoFight || !el.isConnected) return; el.remove(); battleOpen = false; render(); fightStage(); }, 1700);
+        } else {
+          autoFight = false;
+          const p = document.createElement('p');
+          p.className = 'autonext';
+          p.textContent = win ? 'Auto-Kampf angehalten: Neues freigeschaltet.' : 'Auto-Kampf angehalten.';
+          $('.rbox', box).appendChild(p);
+        }
+      }
+      $('#bclose', box).addEventListener('click', () => clearTimeout(autoT));
     }
     draw();
     view.intro(() => { if (!finished) { started = true; raf = requestAnimationFrame(frame); } });
@@ -759,7 +835,7 @@
       if (r.win) {
         const rw = r.reward;
         const nu = FR.UNLOCKS.find((u) => !before.includes(u.id) && FR.isUnlocked(S, u.id));
-        return { win: true, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
+        return { win: true, auto: !nu, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
           body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}<span class="price">${FR.icon('hammer')}+${rw.hammers}</span>${rw.kronen ? kron(rw.kronen) : ''}${rw.eggs ? '<span class="price">' + FR.icon('ei') + '+' + rw.eggs + '</span>' : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}</div>${ub}` };
       }
       const tips = FR.advice(S).map((t) => `<li>${esc(t)}</li>`).join('');
@@ -796,14 +872,10 @@
     lvlmax: (d) => { let n = 0; while (FR.levelUp(S, d.id)) n++; if (n) toast(FR.HERO[d.id].name + ' +' + n + ' Stufen'); refreshSheet(); },
     star: (d) => { if (FR.starUp(S, d.id)) { toast('Neuer Stern für ' + FR.HERO[d.id].name + '!'); refreshSheet(); } },
     champ: (d) => { if (FR.setChamp(S, d.id)) { toast(FR.HERO[d.id].name + ' ist jetzt dein Champion!'); const o = $('#summon'); if (o) o.remove(); closeSheet(); } },
-    forge: () => doForge(),
-    forgeauto: () => {
-      if (S.pending) { forgeSheet(false); return; }
-      const r = FR.forgeAuto(S, 10);
-      if (!r.n) { toast('Keine Hämmer mehr.'); return; }
-      if (r.found) { toast(r.n + '× geschmiedet' + (r.gold ? ', ' + fmt(r.gold) + ' Gold durch Verkauf' : '')); doForge(); }
-      else toast(r.n + '× geschmiedet, nichts Besseres dabei. +' + fmt(r.gold) + ' Gold');
-    },
+    forge: () => { stopAutoForge(); doForge(); },
+    forgeauto: () => { if (autoForge) stopAutoForge(); else startAutoForge(); },
+    autostop: (d) => { S.autoStop = d.t; refreshSheet(); },
+    autofight: () => { autoFight = !autoFight; toast(autoFight ? 'Auto-Kampf an: Nach jedem Sieg geht es weiter, bis du verlierst.' : 'Auto-Kampf aus'); if (autoFight) setTimeout(fightStage, 250); },
     equip: () => { const it = S.pending; const r = FR.equipPending(S); if (r) { closeSheet(); toast(esc(FR.itemName(it)) + ' angelegt' + (r.gold ? ' · +' + fmt(r.gold) + ' Gold' : '')); gearFlash(it); } },
     sell: () => { const g = FR.sellPending(S); closeSheet(); if (g) toast('+' + fmt(g) + ' Gold'); },
     slot: (d) => slotSheet(d.s),
@@ -848,7 +920,7 @@
     skip: (d) => { S.timeOffset = (S.timeOffset || 0) + d.h * 3600e3; tickNow(); toast('Zeit vorgespult: +' + d.h + ' Std'); },
     testkronen: () => { S.kronen += 20000; toast("+20.000 Kronen (Test)"); },
     reset: () => settingsSheet(true),
-    reset2: () => { S = FR.newState(); FR.tick(S); lastLoss = false; tab = 'kampf'; closeSheet(); toast('Neues Spiel gestartet'); },
+    reset2: () => { stopAutoForge(); autoFight = false; S = FR.newState(); FR.tick(S); lastLoss = false; tab = 'kampf'; closeSheet(); toast('Neues Spiel gestartet'); },
     close: closeSheet,
     lockinfo: (d) => { const u = FR.UNLOCKS.find((x) => x.id === d.u); toast(`${u.name} wird nach Stufe ${u.stage} freigeschaltet.`); },
   };
@@ -861,7 +933,7 @@
     if (FR.sfx && !['open', 'sound'].includes(b.dataset.act)) FR.sfx.play('click');
     fn(b.dataset);
     save();
-    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'anvil', 'anvilup', 'anvilspeed', 'pet'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
+    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
   });
 
   // ---------- Uhr ----------

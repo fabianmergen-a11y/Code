@@ -45,7 +45,7 @@
       gear: {},          // Platz -> Gegenstand {slot, tier, lvl, subs:{}}
       pending: null,     // frisch geschmiedeter Gegenstand, der auf eine Entscheidung wartet
       anvil: { lvl: 1, until: 0, start: 0 },
-      autoSell: true,
+      autoSell: true, autoStop: 'SS',
       eggs: [], hatch: null, pets: [], pet: null, petSeq: 0,
       stage: 1,
       buildings: { mine: { lvl: 1, until: 0, start: 0 }, kaserne: { lvl: 1, until: 0, start: 0 }, stall: { lvl: 1, until: 0, start: 0 }, schatz: { lvl: 1, until: 0, start: 0 } },
@@ -815,7 +815,7 @@
     const ids = Object.keys(S.heroes);
     S.champ = ids.sort((a, b) => FR.tierIdx(FR.HERO[b].tier) - FR.tierIdx(FR.HERO[a].tier) || S.heroes[b].lvl - S.heroes[a].lvl)[0];
     delete S.team;
-    S.gear = {}; S.pending = null; S.autoSell = true;
+    S.gear = {}; S.pending = null; S.autoSell = true; S.autoStop = 'SS';
     S.hammers = 60 + 3 * S.stage; S.hammerAt = t;
     const old = S.buildings.schmiede;
     S.anvil = { lvl: Math.min(10, old ? old.lvl : 1), until: 0, start: 0 };
