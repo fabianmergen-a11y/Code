@@ -144,7 +144,7 @@ Median aus 5 Durchläufen (`node sim/multi.js 5`, Stand mit Saison-Pass, Ereigni
 | 120 | 66 T | 58 T | 38 T | 26 T | 1,8× |
 | 130 | – | – | 53 T | 31 T | |
 
-Mittlere Zahler sind ab Stufe 70 etwa 1,4- bis 1,9-mal so schnell. Die Begleiter-Fähigkeiten haben den Fortschritt nur leicht beschleunigt (gleicher Lauf ohne sie: Gratis Stufe 100 nach 30,2 T, Stufe 120 nach 82 T). Bei Stufe 60 streuen die Werte stark, weil der Anführer dort eine Hürde ist. Die Simulation nutzt Boss des Tages und Erfolge nicht; deren Kronen kommen im echten Spiel dazu.
+Mittlere Zahler sind ab Stufe 70 etwa 1,4- bis 1,9-mal so schnell. Die Begleiter-Fähigkeiten haben den Fortschritt nur leicht beschleunigt (gleicher Lauf ohne sie: Gratis Stufe 100 nach 30,2 T, Stufe 120 nach 82 T). Bei Stufe 60 streuen die Werte stark, weil der Anführer dort eine Hürde ist. Die Simulation nutzt Boss des Tages und Erfolge nicht; deren Kronen kommen im echten Spiel dazu. Die halbierten Preise für Mythen- und Elite-Truhe ändern die Tabelle nicht: Die simulierten Zahler stecken überschüssige Kronen in Goldkisten (Gold ist der Engpass) und kaufen diese Truhen kaum.
 
 ### Truhen (`FR.CHESTS`, `js/data.js`)
 
@@ -154,8 +154,8 @@ Mittlere Zahler sind ab Stufe 70 etwa 1,4- bis 1,9-mal so schnell. Die Begleiter
 | Goldtruhe | 6 Kampagnensiege an Gold | 52 | 29 | 12,4 | 4,5 | 1 | 0,6 | 0,5 | SS bei 40 |
 | Heldentruhe | 600 Kronen | – | 24 | 34 | 26 | 11 | 3,5 | 1,5 | SS bei 20 |
 | Legendentruhe | 2500 Kronen | – | – | 18 | 34 | 30 | 12 | 6 | SS+ bei 10 |
-| Mythentruhe | 7000 Kronen | – | – | – | 20 | 36 | 32 | 12 | Elite bei 12 |
-| Elite-Truhe | 14000 Kronen | – | – | – | – | 35 | 40 | 25 | Elite bei 6 |
+| Mythentruhe | 3500 Kronen | – | – | – | 20 | 36 | 32 | 12 | Elite bei 12 |
+| Elite-Truhe | 7000 Kronen | – | – | – | – | 35 | 40 | 25 | Elite bei 6 |
 
 Angaben in Prozent. 1500 Kronen ≈ 1000 Reddit-Gold. Im Shop gibt es Spielgold für Kronen: Goldsack (60 Kronen, eine Goldtruhe) und Goldkiste (500 Kronen, 25 Goldtruhen). Der Goldpreis wächst mit der Kampagnenstufe.
 

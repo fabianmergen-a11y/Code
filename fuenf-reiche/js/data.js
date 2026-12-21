@@ -147,9 +147,9 @@
              text: 'Keine C-Helden, deutlich mehr S und SS.' },
     gSS:   { name: 'Legendentruhe', cur: 'kronen', price: 2500, odds: { A: 18, S: 34, SS: 30, 'SS+': 12, E: 6 }, pity: { n: 10, min: 'SS+' }, color: '#f0a020',
              text: 'Ab Stufe A, fast jede dritte ist SS.' },
-    gSSp:  { name: 'Mythentruhe', cur: 'kronen', price: 7000, odds: { S: 20, SS: 36, 'SS+': 32, E: 12 }, pity: { n: 12, min: 'E' }, color: '#e8453c',
+    gSSp:  { name: 'Mythentruhe', cur: 'kronen', price: 3500, odds: { S: 20, SS: 36, 'SS+': 32, E: 12 }, pity: { n: 12, min: 'E' }, color: '#e8453c',
              text: 'Ab Stufe S, jede dritte ist SS+.' },
-    elite: { name: 'Elite-Truhe', cur: 'kronen', price: 14000, odds: { SS: 35, 'SS+': 40, E: 25 }, pity: { n: 6, min: 'E' }, color: '#ffd23f',
+    elite: { name: 'Elite-Truhe', cur: 'kronen', price: 7000, odds: { SS: 35, 'SS+': 40, E: 25 }, pity: { n: 6, min: 'E' }, color: '#ffd23f',
              text: 'Nur SS, SS+ und Elite. Jede vierte ist Elite.' },
   };
   FR.DUPE_SHARDS = 10; // Doppelter Held wird zu Splittern für Sterne
