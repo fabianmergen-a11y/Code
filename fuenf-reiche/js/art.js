@@ -178,6 +178,9 @@
     plus: '<path d="M12 5 V19 M5 12 H19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
     schliessen: '<path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   };
+  I.hammer = '<path d="M4 7.5 9.5 2l3 3-1.6 1.6 1.4 1.4-1.4 1.4-1.4-1.4L7.9 9.6z" fill="#c9ced6"/><path d="M10.2 9.4 20.6 19.8a1.6 1.6 0 0 1-2.3 2.3L7.9 11.7z" fill="#b07a42"/>';
+  I.ei = '<path d="M12 2.5c3.9 0 6.7 5.6 6.7 10.2 0 4.4-3 7.8-6.7 7.8s-6.7-3.4-6.7-7.8C5.3 8.1 8.1 2.5 12 2.5z" fill="#f3e2c0" stroke="#b08a52" stroke-width="1.2"/><circle cx="9.6" cy="10" r="1.2" fill="#c9a26a"/><circle cx="14" cy="14.4" r="1.5" fill="#c9a26a"/>';
+  I.held = '<circle cx="12" cy="7.3" r="4.2" fill="currentColor"/><path d="M3.8 21.5Q4.3 13 12 13t8.2 8.5Z" fill="currentColor"/><path d="M17.5 2.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" fill="#ffd23f"/>';
   FR.icon = (name, cls) => `<svg viewBox="0 0 24 24" class="ic ${cls || ''}" aria-hidden="true">${I[name] || ''}</svg>`;
 
   // Gemalte Truhen und Gebäude (mit gezeichneter Ersatzgrafik, falls ein Bild fehlt)
@@ -185,12 +188,18 @@
   FR.buildingImg = (b) => `<img class="bld" src="art/buildings/${b}.webp" alt="" onerror="this.outerHTML=FR.buildingSvg('${b}')">`;
 
   // Gemalte Splash-Art (art/heroes/<id>.webp) über der SVG-Figur. Fehlt das Bild, bleibt die SVG sichtbar.
+  // Ausrüstungs-Looks: gemalte Varianten eines Helden (art/heroes/<id>_g<n>.webp), sonst das Grundbild
+  FR.LOOKS = { wendel: 3 };
+  FR.lookId = (id, look) => (look && FR.LOOKS[id] ? id + '_g' + Math.min(look, FR.LOOKS[id]) : id);
+  FR.itemImg = (it, cls) => `<span class="item t${FR.tierIdx(it.tier)}${cls ? ' ' + cls : ''}" style="--tc:${FR.tier(it.tier).color}"><img src="art/items/${it.slot}_${FR.tierIdx(it.tier)}.webp" alt="" draggable="false"></span>`;
+  FR.petImg = (species, tier, cls) => `<span class="petimg${cls ? ' ' + cls : ''}" style="--tc:${FR.tier(tier).color};--nc:${FR.NATIONS[species].color}"><img src="art/sprites/pet_${species}.webp" alt="" draggable="false"></span>`;
   const svgFigure = FR.heroSvg;
   FR.heroSvg = function (heroId, opts = {}) {
+    if (String(heroId).startsWith('pet_')) return `<span class="sprite art pet"><img src="art/sprites/${heroId}.webp" alt="" loading="lazy"></span>`;
     const h = FR.HERO[heroId];
     if (!h) return svgFigure(heroId, opts);
     const cls = 'sprite art' + (opts.enemy ? ' foe' : '') + (opts.mono ? ' mono' : '') + (h.tier === 'E' ? ' elite' : '');
-    return `<span class="${cls}" style="--nc:${FR.NATIONS[h.nation].color}">${svgFigure(heroId, opts)}<img src="art/heroes/${heroId}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
+    return `<span class="${cls}" style="--nc:${FR.NATIONS[h.nation].color}">${svgFigure(heroId, opts)}<img src="art/heroes/${FR.lookId(heroId, opts.look)}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
   };
 
   // Reichs-Abzeichen: Wappenschild in der Reichsfarbe mit Element-Symbol

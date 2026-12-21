@@ -9,11 +9,11 @@
     lvlCostBase: 25,
     starStat: 0.07,      // +7 % pro Stern
     collect: 0.005,      // Sammlung: +0,5 % Leben und Angriff je Held × (Stufe + 1)
-    itemAtk: 5, itemHp: 50, itemGrow: 1.05, // Ausrüstung: Grundwerte und Wachstum je Gegenstandsstufe
-    hammerWin: 5, hammerBoss: 20, hammerRegenMin: 4, hammerCap: 60, // Hämmer
-    anvilCost: 150, anvilCostGrow: 1.85, anvilTime: 60, anvilTimeGrow: 2.0, anvilMax: 30,
+    itemAtk: 5, itemHp: 50, itemGrow: 1.02, // Ausrüstung: Grundwerte und Wachstum je Gegenstandsstufe
+    hammerWin: 3, hammerBoss: 15, hammerRegenMin: 5, hammerCap: 50, // Hämmer
+    anvilCost: 150, anvilCostGrow: 2.5, anvilTime: 60, anvilTimeGrow: 1.6, anvilTimeMax: 24 * 3600, anvilMax: 40,
     capBase: 10, capPer: 5,
-    enemyBase: 0.5, enemyGrowEarly: 1.06, earlyStages: 20, enemyGrow: 1.05, enemyGrowLate: 1.0002, // Gegnerstärke pro Kampagnenstufe
+    enemyBase: 0.5, enemyGrowEarly: 1.08, earlyStages: 20, enemyGrow: 1.09, enemyGrowLate: 1.0002, // Gegnerstärke pro Kampagnenstufe
     stageGoldBase: 70, stageGoldGrow: 1.12,
     mineBase: 120, mineGrow: 1.27, mineStage: 0.05,
     buildTimeBase: 5, buildTimeGrow: 1.95, buildTimeMax: 48 * 3600,
@@ -120,14 +120,15 @@
     return avg >= 5.5 ? 3 : avg >= 3.5 ? 2 : avg >= 2 ? 1 : 0;
   };
 
-  // Champion-Werte: (Grundwerte + Ausrüstung) × Heldenstufe(C..Elite) × Boni
+  // Champion-Werte: (Grundwerte × Seltenheit C..Elite + Ausrüstung) × Heldenstufe × Sterne × Sammlung, dann Reich- und Begleiter-Bonus
   FR.heroStats = function (S, id, gear) {
     const o = S.heroes[id] || { lvl: 1, stars: 1 };
-    const b = FR.baseStats(id, o.lvl, o.stars);
+    const b = FR.baseStats(id, 1, 1);
     const g = FR.gearTotals(gear === undefined ? (id === S.champ ? S.gear : {}) : gear);
     const tm = FR.tier(FR.HERO[id].tier).mult;
-    const col = 1 + FR.collectionBonus(S);
-    let st = { maxHp: (b.maxHp + g.hp) * tm * col, atk: (b.atk + g.atk) * tm * col, spd: b.spd * (1 + g.spd), crit: b.crit + g.crit, dodge: b.dodge + g.dodge, ls: g.ls, dr: b.dr + g.dr };
+    // Heldenstufe und Sterne verstärken Grundwerte UND Ausrüstung, die Seltenheit des Helden nur seine Grundwerte
+    const m = Math.pow(FR.BAL.lvlStat, o.lvl - 1) * (1 + FR.BAL.starStat * (o.stars - 1)) * (1 + FR.collectionBonus(S));
+    let st = { maxHp: (b.maxHp * tm + g.hp) * m, atk: (b.atk * tm + g.atk) * m, spd: b.spd * (1 + g.spd), crit: b.crit + g.crit, dodge: b.dodge + g.dodge, ls: g.ls, dr: b.dr + g.dr };
     const syn = FR.synergy(S, id), n = FR.HERO[id].nation;
     if (syn.active[n]) st = FR.applyBonus(st, FR.NATIONS[n].tiers[syn.active[n]]);
     const pet = FR.activePet(S);
@@ -179,7 +180,7 @@
   FR.UNLOCKS = [
     { id: 'festung', stage: 20, name: 'Festung', text: 'Baue Goldmine, Kaserne und Schatzkammer aus. Die Kaserne hebt die Heldenstufen-Grenze an.' },
     { id: 'stall', stage: 30, name: 'Stall', icon: 'ei', text: 'Brüte Eier aus und wähle ein Tier als Begleiter. Es kämpft an deiner Seite.' },
-    { id: 'arena', stage: 50, name: 'Arena', text: 'Kämpfe täglich gegen Teams anderer Spieler und steige in der Rangliste auf.' },
+    { id: 'arena', stage: 50, name: 'Arena', text: 'Kämpfe täglich gegen Champions anderer Spieler und steige in der Rangliste auf.' },
     { id: 'buendnis', stage: 80, name: 'Bündnis', text: 'Schließe dich einem Bündnis an: Wochenboss, Bauhilfe und +10 % Gold.' },
   ];
   FR.activeQuests = (S) => FR.QUESTS.filter((q) => !q.needs || FR.isUnlocked(S, q.needs));
@@ -479,7 +480,7 @@
     const res = { heroId: pick.id, chest: chestId, isNew: !S.heroes[pick.id], pity: pityHit };
     if (res.isNew) S.heroes[pick.id] = { lvl: 1, stars: 1, shards: 0 };
     else { S.heroes[pick.id].shards += FR.DUPE_SHARDS; res.shards = FR.DUPE_SHARDS; }
-    // Neuer Held kommt automatisch ins Team, wenn ein Platz frei ist
+    // Hinweis, wenn der neue Held als Champion stärker wäre
     if (res.isNew && FR.teamPower(S, pick.id) > FR.teamPower(S)) res.stronger = true;
     FR.quest(S, 'chest');
     return res;
@@ -510,7 +511,7 @@
   // Spielgold im Shop: Menge richtet sich nach dem Preis der Goldtruhe
   FR.GOLD_OFFERS = [
     { id: 'sack', name: 'Goldsack', kronen: 60, chests: 1 },
-    { id: 'kiste', name: 'Goldkiste', kronen: 500, chests: 10 },
+    { id: 'kiste', name: 'Goldkiste', kronen: 500, chests: 25 },
   ];
   FR.GOLDSACK = FR.GOLD_OFFERS[0];
   FR.goldOfferAmount = (S, id) => FR.chestPrice(S, 'gold') * (FR.GOLD_OFFERS.find((o) => o.id === id) || FR.GOLDSACK).chests;
@@ -539,6 +540,147 @@
     S.kronen -= FR.BUILDER_PRICE;
     S.builders = 2;
     return true;
+  };
+
+  // ---------- Amboss: Schmieden ----------
+  // Chancen je Amboss-Stufe: der Schwerpunkt wandert mit jeder Stufe Richtung Elite.
+  FR.anvilOdds = function (lvl) {
+    const c = (lvl - 1) * 0.165, w = [];
+    for (let t = 0; t < 7; t++) { const d = t - c; w.push(Math.exp(d > 0 ? -1.9 * d * (1 + 0.12 * d) : 0.75 * d)); }
+    const sum = w.reduce((a, b) => a + b, 0);
+    const o = {};
+    FR.TIERS.forEach((t, i) => (o[t.id] = (w[i] / sum) * 100));
+    return o; // Prozent
+  };
+  FR.rollTier = function (odds, rand) {
+    let x = rand() * 100;
+    for (const t of FR.TIERS) { if ((x -= odds[t.id]) <= 0) return t.id; }
+    return 'C';
+  };
+  // Gegenstandsstufe folgt der Kampagne, mit etwas Streuung
+  FR.itemLevelRange = (S) => [Math.max(1, Math.floor(S.stage * 0.8)), Math.max(1, Math.ceil(S.stage * 1.05))];
+  FR.makeItem = function (S, rand, slot, tier) {
+    rand = rand || Math.random;
+    slot = slot || FR.SLOTS[Math.floor(rand() * FR.SLOTS.length)].id;
+    tier = tier || FR.rollTier(FR.anvilOdds(S.anvil.lvl), rand);
+    const [lo, hi] = FR.itemLevelRange(S);
+    const lvl = lo + Math.floor(rand() * (hi - lo + 1));
+    const subs = {}, keys = Object.keys(FR.SUBSTATS), ti = FR.tierIdx(tier);
+    for (let i = 0; i < FR.ITEM_SUBS[ti]; i++) {
+      const k = keys[Math.floor(rand() * keys.length)];
+      subs[k] = +((subs[k] || 0) + FR.SUBSTATS[k].per * (ti + 1) * (0.8 + rand() * 0.4)).toFixed(4);
+    }
+    return { slot, tier, lvl, subs };
+  };
+  // Wert eines Gegenstands für den Champion: Kampfkraft mit ihm minus Kampfkraft mit dem aktuellen
+  FR.itemDelta = function (S, it) {
+    const g = { ...S.gear, [it.slot]: it };
+    return FR.teamPower(S, S.champ, g) - FR.teamPower(S);
+  };
+  FR.sellValue = (it) => Math.max(1, Math.round(FR.BAL.stageGoldBase * Math.pow(FR.BAL.stageGoldGrow, it.lvl - 1) * 0.05 * Math.sqrt(FR.ITEM_MULT[FR.tierIdx(it.tier)])));
+  FR.forge = function (S, rand) {
+    if (S.hammers <= 0 || S.pending) return null;
+    S.hammers--;
+    FR.quest(S, 'forge');
+    const it = FR.makeItem(S, rand);
+    S.pending = it;
+    return it;
+  };
+  FR.equipPending = function (S) {
+    const it = S.pending;
+    if (!it) return null;
+    const old = S.gear[it.slot];
+    S.gear[it.slot] = it;
+    S.pending = null;
+    const g = old ? FR.sellValue(old) : 0;
+    S.gold += g;
+    return { old, gold: g };
+  };
+  FR.sellPending = function (S) {
+    const it = S.pending;
+    if (!it) return 0;
+    const g = FR.sellValue(it);
+    S.gold += g;
+    S.pending = null;
+    return g;
+  };
+  // Mehrfach schmieden: schwächere Teile werden verkauft, bei einem besseren wird angehalten
+  FR.forgeAuto = function (S, max, rand) {
+    let n = 0, gold = 0;
+    while (n < max && S.hammers > 0 && !S.pending) {
+      const it = FR.forge(S, rand);
+      n++;
+      if (FR.itemDelta(S, it) > 0) break;
+      gold += FR.sellPending(S);
+    }
+    return { n, gold, found: S.pending };
+  };
+
+  // Amboss verbessern: Gold und Wartezeit, kein Baumeister nötig
+  FR.anvilCost = (lvl) => Math.round(FR.BAL.anvilCost * Math.pow(FR.BAL.anvilCostGrow, lvl - 1));
+  FR.anvilTime = (lvl) => Math.min(FR.BAL.anvilTimeMax, Math.round(FR.BAL.anvilTime * Math.pow(FR.BAL.anvilTimeGrow, lvl - 1)));
+  FR.canUpgradeAnvil = (S) => S.anvil.lvl < FR.BAL.anvilMax && !(S.anvil.until > FR.now(S)) && S.gold >= FR.anvilCost(S.anvil.lvl);
+  FR.upgradeAnvil = function (S) {
+    if (!FR.canUpgradeAnvil(S)) return false;
+    S.gold -= FR.anvilCost(S.anvil.lvl);
+    S.anvil.start = FR.now(S);
+    S.anvil.until = S.anvil.start + FR.anvilTime(S.anvil.lvl) * 1000;
+    return true;
+  };
+  FR.anvilRemaining = (S) => Math.max(0, (S.anvil.until - FR.now(S)) / 1000);
+  FR.speedupAnvil = function (S) {
+    const rem = FR.anvilRemaining(S);
+    if (rem <= 0) return false;
+    const c = FR.speedupCost(rem);
+    if (S.kronen < c) return false;
+    S.kronen -= c;
+    S.anvil.until = FR.now(S);
+    FR.tick(S);
+    return true;
+  };
+
+  // ---------- Stall: Eier und Begleiter ----------
+  FR.eggOdds = (S, bonus) => FR.anvilOdds(1 + Math.round((S.buildings.stall.lvl - 1) * 1.6) + (bonus || 0) * 3);
+  FR.addEgg = function (S, bonus) {
+    const tier = FR.rollTier(FR.eggOdds(S, bonus), Math.random);
+    S.eggs.push({ tier, species: FR.NATION_IDS[Math.floor(Math.random() * 5)] });
+    return S.eggs[S.eggs.length - 1];
+  };
+  FR.hatchTime = (S, tier) => Math.round(FR.HATCH_MIN[FR.tierIdx(tier)] * 60 / (1 + 0.08 * (S.buildings.stall.lvl - 1)));
+  FR.startHatch = function (S, i) {
+    if (S.hatch || !S.eggs[i] || !FR.isUnlocked(S, 'stall')) return false;
+    const e = S.eggs.splice(i, 1)[0];
+    const t = FR.now(S);
+    S.hatch = { ...e, start: t, until: t + FR.hatchTime(S, e.tier) * 1000 };
+    return true;
+  };
+  FR.hatchRemaining = (S) => (S.hatch ? Math.max(0, (S.hatch.until - FR.now(S)) / 1000) : 0);
+  FR.hatchDone = function (S) {
+    const h = S.hatch;
+    S.hatch = null;
+    const p = { id: ++S.petSeq, species: h.species, tier: h.tier };
+    S.pets.push(p);
+    const cur = FR.activePet(S);
+    if (!cur || FR.tierIdx(p.tier) > FR.tierIdx(cur.tier)) S.pet = p.id;
+    return p;
+  };
+  FR.speedupHatch = function (S) {
+    const rem = FR.hatchRemaining(S);
+    if (rem <= 0) return false;
+    const c = FR.speedupCost(rem);
+    if (S.kronen < c) return false;
+    S.kronen -= c;
+    S.hatch.until = FR.now(S);
+    FR.tick(S);
+    return true;
+  };
+  FR.releasePet = function (S, id) {
+    const i = S.pets.findIndex((p) => p.id === id);
+    if (i < 0 || S.pet === id) return 0;
+    const p = S.pets.splice(i, 1)[0];
+    const g = Math.round(FR.stageReward(S.stage).gold * 0.5 * (FR.tierIdx(p.tier) + 1));
+    S.gold += g;
+    return g;
   };
 
   // ---------- Bündnis (im Prototyp mit Computer-Mitgliedern) ----------

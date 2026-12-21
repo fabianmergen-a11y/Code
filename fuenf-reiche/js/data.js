@@ -24,13 +24,13 @@
     heiler:   { name: 'Heiler',   front: false, hp: 150, atk: 13, spd: 0.85, crit: 0.04, dodge: 0.04, dr: 0.02 },
   };
 
-  // Nationsbonus: gilt die höchste erreichte Schwelle (2/3/4/5 Helden derselben Nation im Team)
+  // Reich-Bonus: gilt die höchste erreichte Schwelle (2/3/4/5 gesammelte Helden aus dem Reich des Champions)
   FR.NATIONS = {
     eisen: {
       name: 'Eisenmark', style: 'Ritter und Schildträger', color: '#8fa3b8', dark: '#3c4a5a', light: '#dfe8f0',
       bonusText: 'Leben und Schadensreduktion',
       tiers: { 2: { hp: 0.12 }, 3: { hp: 0.22, dr: 0.06 }, 4: { hp: 0.32, dr: 0.10 }, 5: { hp: 0.45, dr: 0.15 } },
-      special: 'Bollwerk: Fällt ein Held unter 30 % Leben, heilt das ganze Team einmalig 30 %.',
+      special: 'Bollwerk: Fällt ein Held unter 30 % Leben, heilt deine ganze Seite einmalig 30 %.',
     },
     glut: {
       name: 'Glutwüste', style: 'Feuermagier und Wüstenkrieger', color: '#ef7d32', dark: '#6b2a12', light: '#ffd9b0',
@@ -111,7 +111,7 @@
     schuetze: { name: 'Pfeilsalve',  text: '3 Schüsse mit je 80 % Schaden auf zufällige Gegner.' },
     magier:   { name: 'Feuersturm',  text: '100 % Schaden an allen Gegnern.' },
     heiler:   { name: 'Segen',       text: 'Heilt alle Verbündeten um 150 % Angriff.' },
-    mathilda: { name: 'Eiserne Krone',       text: 'Schild für das ganze Team: 25 % ihres Lebens.' },
+    mathilda: { name: 'Eiserne Krone',       text: 'Schild für sich und den Begleiter: 25 % ihres Lebens.' },
     ifrit:    { name: 'Sonnensturm',         text: '200 % Schaden an allen Gegnern.' },
     sylvara:  { name: 'Sternenregen',        text: '7 Pfeile mit je 90 % Schaden.' },
     ragnar:   { name: 'Blutsturm',           text: '280 % Schaden, heilt sich um die Hälfte davon.' },

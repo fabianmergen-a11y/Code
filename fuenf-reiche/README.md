@@ -1,14 +1,18 @@
 # Fünf Reiche – spielbarer Prototyp
 
-Auto-Kampf-Spiel für den Browser und später für Reddit (Devvit). Man stellt ein Team aus bis zu 5 Helden aus 5 Nationen zusammen, kämpft sich durch eine endlose Kampagne, baut eine Festung aus, öffnet Truhen und kämpft im Bündnis gegen einen Wochenboss.
+Auto-Kampf-Spiel für den Browser und später für Reddit (Devvit). Man kämpft mit **einem Champion**, schmiedet am Amboss Ausrüstung für ihn, sammelt Helden aus 5 Reichen, brütet Begleiter-Tiere aus, kämpft sich durch eine endlose Kampagne, baut eine Festung aus und kämpft im Bündnis gegen einen Wochenboss.
 
 Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordner und `http://localhost:8000` aufrufen.
 
 ## Spielprinzip
 
-- **Nationen:** Eisenmark, Glutwüste, Nebelwald, Frostklan, Sturmküste. Ab 2/3/4/5 Helden derselben Nation im Team gibt es einen steigenden Bonus. Mit 5 kommt ein Spezialeffekt dazu.
+- **Champion:** Man kämpft mit einem Helden. Jeder gesammelte Held kann Champion werden („Als Champion wählen“), die Ausrüstung bleibt beim Wechsel erhalten.
+- **Reich-Bonus:** Ab 2/3/4/5 gesammelten Helden aus dem Reich des Champions gibt es einen steigenden Bonus, mit 5 kommt ein Spezialeffekt dazu. Reiche: Eisenmark, Glutwüste, Nebelwald, Frostklan, Sturmküste.
+- **Sammlung:** Jeder gesammelte Held gibt dauerhaft +0,5 % × (Stufe + 1) Leben und Angriff (C +0,5 %, Elite +3,5 %).
+- **Amboss und Ausrüstung:** 8 Plätze (Waffe, Helm, Rüstung, Handschuhe, Stiefel, Gürtel, Amulett, Ring). Jeder Hammerschlag schmiedet einen zufälligen Gegenstand; man legt ihn an oder verkauft ihn für Gold. „Auto“ schmiedet bis zu 10-mal und hält beim ersten besseren Teil an. Hämmer gibt es für jeden Sieg (3, Anführer 15), alle 5 Minuten einen bis 50 und im Shop. Die Amboss-Stufe (1 bis 40, Gold und Wartezeit) bestimmt die Seltenheit, die Gegenstandsstufe folgt der Kampagne. Seltenere Teile haben mehr Hauptwert (×1 bis ×17) und bis zu 3 Zusatzwerte (Krit, Ausweichen, Lebensraub, Tempo, Rüstung).
+- **Begleiter:** Der Stall (ab Stufe 30) brütet Eier aus. Eier gibt es bei jedem Anführer und im Shop. Ein Tier kämpft mit 10 % (C) bis 55 % (Elite) der Werte des Champions und gibt einen Bonus; stammt es aus dem Reich des Champions, zählt der Bonus 1,5-fach.
 - **Stufen:** C → B → A → S → SS → SS+ → Elite SS+ (genau ein Elite-Held pro Reich, 35 Helden insgesamt).
-- **Rollen:** Tank, Krieger, Schütze, Magier, Heiler. Jede Rolle hat eine eigene Fähigkeit, Elite-Helden haben stärkere eigene.
+- **Rollen:** Tank, Krieger, Schütze, Magier, Heiler. Jede Rolle hat eine eigene Fähigkeit, Elite-Helden haben stärkere eigene. Die Rolle des Champions entscheidet, welche Anführer-Eigenschaft ihm liegt.
 - **Kampagne:** endlos. Jede 10. Stufe ist ein Anführer mit einer Eigenschaft und einem passenden Konter:
 
 | Eigenschaft | Wirkung | Konter |
@@ -18,31 +22,32 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 | Flink | +50 % Ausweichen | Schützen treffen trotzdem |
 | Dornen | Nahkämpfer erleiden 60 % Rückschaden | Fernkämpfer (Schützen, Magier) |
 
-  Nach einer Niederlage zeigt das Spiel bis zu 3 konkrete Tipps, zum Beispiel den passenden Konter, einen ungenutzten Nationsbonus oder die Kaserne als Engpass.
-- **Festung:** Goldmine, Kaserne (Heldenstufen-Grenze), Schmiede (+5 % Werte pro Stufe), Schatzkammer (Offline-Speicher). Die Bauzeiten steigen von Sekunden auf bis zu 48 Stunden und lassen sich mit Kronen verkürzen. Unter 30 Sekunden ist das gratis.
+  Nach einer Niederlage zeigt das Spiel bis zu 3 konkrete Tipps, zum Beispiel den passenden Konter, leere Ausrüstungsplätze, den Amboss oder die Kaserne als Engpass.
+- **Festung:** Goldmine, Kaserne (Heldenstufen-Grenze), Stall (Brutzeit und bessere Eier, ab Stufe 30), Schatzkammer (Offline-Speicher). Die Bauzeiten steigen von Sekunden auf bis zu 48 Stunden und lassen sich mit Kronen verkürzen. Unter 30 Sekunden ist das gratis.
 - **Truhen:** Jede Truhe ist zufällig, keine garantiert eine bestimmte Stufe. Kampftruhe (erspielt) und Goldtruhe (für Spielgold) haben dieselben Chancen von C bis Elite. Kronen-Truhen werden teurer und dafür besser. Jede Truhe hat eine sichtbare Garantie (Zähler). Alle Chancen und alle Helden stehen auf der Truhenkarte. Doppelte Helden werden zu Splittern für Sterne.
 - **Bündnis:** Wochenboss mit Meilenstein-Belohnungen, Bauhilfe, Spenden und Rangliste. Im Prototyp sind die Mitglieder Computer-Spieler.
-- **Arena:** 5 Kämpfe pro Tag gegen Computer-Teams, mit Wertung und Rang.
+- **Arena:** 5 Kämpfe pro Tag gegen Computer-Champions (mit Begleiter), mit Wertung und Rang.
 - **Täglich:** Login-Serie über 7 Tage, 6 Aufgaben, alle 12 Stunden eine Gratis-Kampftruhe.
-- **Shop (simuliert):** Kronen-Pakete in Reddit-Gold, ein Starterpaket, ein Goldsack und ein zweiter Baumeister.
+- **Shop (simuliert):** Kronen-Pakete in Reddit-Gold, ein Starterpaket (mit 200 Hämmern), Goldsack und Goldkiste, Hammerbündel (60 Kronen, 60 Hämmer) und Hammerkiste (500 Kronen, 600 Hämmer), ein Ei (150 Kronen, ab Stall) und ein zweiter Baumeister.
 
 ## Freischaltungen
 
-Am Anfang gibt es nur **Kampf, Team und Truhen**. Weitere Bereiche kommen mit dem Fortschritt dazu (Werte in `FR.UNLOCKS`, `js/engine.js`):
+Am Anfang gibt es nur **Kampf (mit Amboss), Held und Truhen**. Weitere Bereiche kommen mit dem Fortschritt dazu (Werte in `FR.UNLOCKS`, `js/engine.js`):
 
 | Bereich | Freigeschaltet nach |
 |---|---|
 | Festung | Stufe 20 (wenige Minuten; früher geht nicht, weil die Kaserne die Level-Grenze anhebt) |
-| Arena | Stufe 50 (gratis etwa Tag 2, Zahler ähnlich) |
-| Bündnis | Stufe 80 (gratis etwa 3 Wochen, Zahler mit 1000 Gold/Woche etwa 6 Tage) |
+| Stall (Begleiter) | Stufe 30 (etwa 10 Minuten) |
+| Arena | Stufe 50 (gratis etwa Tag 2, Zahler mit 1000 Gold/Woche etwa Tag 1) |
+| Bündnis | Stufe 80 (gratis etwa 12 Tage, Zahler mit 1000 Gold/Woche etwa 8 Tage) |
 
 Im Menü ist immer nur der nächste gesperrte Bereich mit Schloss zu sehen. Nach dem Sieg, der etwas freischaltet, zeigt das Ergebnis den neuen Bereich mit direktem Sprung dorthin. Aufgaben für gesperrte Bereiche sind ausgeblendet.
 
-Hinweise in der unteren Leiste erscheinen nur für Neues: Team bei neuen Helden oder einem neu möglichen Stern (neue Helden tragen ein „Neu“-Schild), Festung bei fertigem Ausbau, Truhen bei ungeöffneten Truhen, Arena und Bündnis einmal pro Tag bei neuen Tickets bzw. Angriffen und jeder Bereich direkt nach der Freischaltung. Was gesehen wurde, steht in `S.seen`.
+Hinweise in der unteren Leiste erscheinen nur für Neues: Held bei neuen Helden, einem neu möglichen Stern oder einem Ei, das ausgebrütet werden kann (neue Helden tragen ein „Neu“-Schild), Festung bei fertigem Ausbau, Truhen bei ungeöffneten Truhen, Arena und Bündnis einmal pro Tag bei neuen Tickets bzw. Angriffen und jeder Bereich direkt nach der Freischaltung. Was gesehen wurde, steht in `S.seen`.
 
 ## Kampfbühne
 
-`js/stage.js` zeigt jeden Kampf animiert: Beide Teams marschieren von links und rechts ein, Tanks und Krieger stürmen zum Gegner und schlagen zu, Schützen schießen Pfeile (Sturmküste: Kugeln), Magier und Heiler werfen Zauber in ihrer Reichsfarbe, Fähigkeiten zeigen ihren Namen und einen Lichtring, Schilde erscheinen als Blase, besiegte Helden fallen um. Die Kampflogik (`js/battle.js`) bleibt davon unberührt.
+`js/stage.js` zeigt jeden Kampf animiert: Beide Seiten marschieren von links und rechts ein, Tanks und Krieger stürmen zum Gegner und schlagen zu, Schützen schießen Pfeile (Sturmküste: Kugeln), Magier und Heiler werfen Zauber in ihrer Reichsfarbe, Fähigkeiten zeigen ihren Namen und einen Lichtring, Schilde erscheinen als Blase, besiegte Helden fallen um. Die Kampflogik (`js/battle.js`) bleibt davon unberührt.
 
 ### Effekte nach Stufe und Element (`js/vfx.js`)
 
@@ -63,37 +68,62 @@ Bei 2× und 4× wird die Partikelmenge reduziert, bei 4× entfallen Einblendung 
 
 `js/audio.js` erzeugt alle Klänge im Browser (Web Audio, keine Dateien): Hiebe, Pfeile, Zauber, Heilung, eine eigene Sieges-Fanfare und Truhen-Klänge. Ton lässt sich im Kampf und in den Einstellungen abschalten. Beim Start erscheint ein Titelbildschirm mit den fünf Kristallen; Truhen werden als Beschwörung mit Lichtsäule in der Farbe der gezogenen Stufe geöffnet. Nach dem Kampf zeigt der Siegerbildschirm den besten Kämpfer und den Schaden jedes Helden.
 
+## Ausrüstung am Helden sichtbar
+
+Angelegte Ausrüstung verändert das Aussehen des Champions, ohne neue Bilder pro Held zu brauchen:
+
+- Die 8 Plätze liegen als Figurenansicht links und rechts um den Champion. Jeder Platz trägt Rahmen und Leuchten seiner Seltenheit; ab S leuchtet er, ab SS pulsiert er, Elite hat einen umlaufenden Lichtkranz.
+- Der Durchschnitt aller 8 Plätze ergibt eine Ausrüstungs-Stufe 0 bis 3 (`FR.gearLook`). Ab Stufe 1 bekommt der Champion eine Aura (violett, orange, gold), im Kampf leuchtet seine Figur in dieser Farbe, und Funken steigen auf.
+- Die Waffe färbt im Kampf die Hiebe und Treffer in ihrer Seltenheitsfarbe, ab S mit Leuchtball und Ring.
+- Beim Anlegen blitzt der Champion in der Farbe des neuen Teils auf.
+- Wendel hat zusätzlich drei gemalte Rüstungsstufen (`art/heroes/wendel_g1..3`, `art/sprites/wendel_g1..3`): einfache Eisenrüstung, Rubin-Gold-Rüstung, strahlende Kristallrüstung. Die übrigen Helden nutzen nur die Effekte oben. Weitere Helden lassen sich in `FR.LOOKS` (`js/art.js`) eintragen, sobald es Bilder gibt.
+
+Alle 56 Gegenstandsbilder (`art/items/<platz>_<0..6>.webp`) werden mit der Seltenheit prächtiger: von rostig über Eisen, Stahl, filigran und Runen bis zu Drachen- und Kristall-Teilen.
+
+### Amboss-Chancen (`FR.anvilOdds`)
+
+| Amboss | C | B | A | S | SS | SS+ | Elite |
+|---|---|---|---|---|---|---|---|
+| 1 | 88,6 | 10,6 | 0,8 | < 0,1 | < 0,1 | < 0,1 | < 0,1 |
+| 10 | 23,2 | 49,2 | 25,0 | 2,4 | 0,1 | < 0,1 | < 0,1 |
+| 20 | 5,3 | 11,2 | 23,7 | 50,1 | 9,0 | 0,7 | < 0,1 |
+| 30 | 1,6 | 3,3 | 7,1 | 14,9 | 31,6 | 37,5 | 4,0 |
+| 40 | 0,6 | 1,2 | 2,6 | 5,6 | 11,8 | 25,1 | 53,0 |
+
+Angaben in Prozent. Ein Amboss-Ausbau kostet 150 Gold × 2,5 je Stufe und dauert 1 Minute × 1,6 je Stufe, höchstens 24 Stunden.
+
 ## Heldenstufen
 
-Der Stufenfaktor multipliziert Leben und Angriff eines Helden (vor Level, Sternen und Schmiede):
+Der Stufenfaktor multipliziert Leben und Angriff eines Helden. Er gilt für die Grundwerte des Helden, nicht für die Ausrüstung. Heldenlevel, Sterne und Sammlung wirken auf Grundwerte und Ausrüstung zusammen:
 
 | C | B | A | S | SS | SS+ | Elite SS+ |
 |---|---|---|---|---|---|---|
 | 1,0 | 1,45 | 2,1 | 3,4 | 6,8 (2× S) | 17 (5× S) | 34 (10× S) |
 
-Die Stufe ist der große Hebel, Level, Sterne und Schmiede sind feiner abgestuft: Gegner werden ab Stufe 20 nur noch 5 % pro Kampagnenstufe stärker, ein Heldenlevel bringt +3,1 %, ein Stern +7 %, eine Schmiede-Stufe +1,7 %. Gemessen (`sim`-Kampftest, sonst gleiches Team aus C/B/A-Helden): ein Elite-Held statt eines C-Helden bringt +34 bis +41 Kampagnenstufen, SS+ etwa +24, SS etwa +11. Anführer-Stufen (jede 10.) bremsen zusätzlich, bis das Team zur Eigenschaft passt.
+Warum die Seltenheit nicht auch die Ausrüstung vervielfacht: Mit nur einem Champion würde ein einziger Elite-Zug (×34 auf alles) das ganze Spiel entscheiden; in der Simulation lag der Unterschied zwischen Glück und Pech dann bei über 50 Kampagnenstufen. So bleibt ein Elite-Held ein großer Sprung, aber Amboss, Ausrüstung und Heldenlevel bleiben wichtig. Gegner werden ab Stufe 20 um 9 % pro Kampagnenstufe stärker, ein Heldenlevel bringt +3,1 % auf alles, ein Stern +7 %, eine Gegenstandsstufe +2 %. Anführer-Stufen (jede 10.) bremsen zusätzlich, bis der Champion zur Eigenschaft passt.
 
 Jede Heldenkarte trägt das Wappen ihres Reichs (Eisenmark Schild, Glutwüste Flamme, Nebelwald Blatt, Frostklan Schneeflocke, Sturmküste Blitz).
 
 ## Fortschritt (Balance-Simulation)
 
-`node sim/balance.js` spielt einen Gratis-Spieler und einen Zahler über 90 Tage (Einsammeln, Leveln, Ausbauen, Kämpfen, Team umstellen an Anführer-Stufen). Weil Truhen-Glück stark streut, wertet `node sim/multi.js [n]` jedes Profil mit n Zufallsstartwerten aus und zeigt den Median. Profile: **gratis**, **klein** (nur Starterpaket, 250 Gold), **mittel** (+1000 Gold pro Woche), **groß** (+5000 Gold pro Woche). Zahler sparen auf die beste Truhe, die zu ihrem Wochenbudget passt.
+`node sim/balance.js` spielt einen Gratis-Spieler und einen Zahler über 90 Tage (Einsammeln, Truhen, besten Champion wählen, alle Hämmer verschmieden, Amboss und Gebäude ausbauen, Eier ausbrüten, Champion leveln, Kämpfen). `node sim/multi.js [n]` wertet jedes Profil mit n Zufallsstartwerten aus und zeigt den Median. Profile: **gratis**, **klein** (nur Starterpaket, 250 Gold), **mittel** (+1000 Gold pro Woche), **groß** (+5000 Gold pro Woche). Alle setzen Kronen zuerst für Amboss und Kaserne ein; Zahler kaufen außerdem Goldkisten, Truhen und Hämmer.
 
-Median aus 9 Durchläufen, Zeit bis Kampagnenstufe:
+Median aus 7 Durchläufen, Zeit bis Kampagnenstufe:
 
 | Stufe | Gratis | Klein | Mittel | Groß | Gratis ÷ Mittel |
 |---|---|---|---|---|---|
-| 40 | 32 min | 16 min | 18 min | 18 min | 1,8× |
-| 50 | 3,3 T | 2,5 T | 2,6 T | 2,6 T | 1,3× |
-| 60 | 7,6 T | 4,5 T | 3,1 T | 5,3 T | 2,5× |
-| 70 | 10,6 T | 5,1 T | 3,6 T | 6,1 T | 3,0× |
-| 80 | 10,6 T | 5,3 T | 6,1 T | 6,2 T | 1,7× |
-| 90 | 12,3 T | 10,5 T | 9,1 T | 11,2 T | 1,4× |
-| 100 | 34 T | 20 T | 10 T | 21 T | 3,4× |
-| 120 | – | 27 T | 21 T | 28 T | |
-| 130 | – | 85 T | – | 55 T | |
+| 30 | 8 min | 8 min | 6 min | 4 min | |
+| 40 | 8 h | 26 h | 12 min | 12 min | |
+| 50 | 2,1 T | 2,3 T | 29 h | 2,2 T | 1,7× |
+| 60 | 4,2 T | 3,6 T | 2,5 T | 3,6 T | 1,7× |
+| 70 | 7,5 T | 7,1 T | 6,1 T | 6,2 T | 1,2× |
+| 80 | 12,5 T | 16,1 T | 8,2 T | 7,2 T | 1,5× |
+| 90 | 30,5 T | 33,1 T | 15,6 T | 14,1 T | 2,0× |
+| 100 | 58 T | 53 T | 28 T | 16 T | 2,1× |
+| 110 | 82 T | 87 T | 46 T | 22 T | 1,8× |
+| 120 | – | – | 64 T | 36 T | |
 
-Mittlere Zahler sind etwa 1,3- bis 3,4-mal so schnell. Weil jeder SS+- oder Elite-Treffer riesig ist, streut das Ergebnis stark: Ein Gratis-Spieler mit Glück kann einen Zahler überholen. Ab Stufe 100 wachsen die Gegner schneller (`enemyGrowLate`), dann reicht auch viel Geld nur noch für kleine Schritte.
+Mittlere Zahler sind ab Stufe 50 etwa 1,2- bis 2,1-mal so schnell, im Schnitt knapp 2×. Das Starterpaket allein bringt keinen dauerhaften Vorsprung (in 11 Durchläufen gleichauf mit Gratis). Die Werte bei 40 streuen stark: Der Anführer auf Stufe 40 ist die erste echte Hürde. Nach 90 Tagen steht ein Gratis-Spieler etwa bei Stufe 112 und kommt weiter voran (Amboss bis 40, Kaserne, Gegenstandsstufen).
 
 ### Truhen (`FR.CHESTS`, `js/data.js`)
 
@@ -106,7 +136,7 @@ Mittlere Zahler sind etwa 1,3- bis 3,4-mal so schnell. Weil jeder SS+- oder Elit
 | Mythentruhe | 7000 Kronen | – | – | – | 20 | 36 | 32 | 12 | Elite bei 12 |
 | Elite-Truhe | 14000 Kronen | – | – | – | – | 35 | 40 | 25 | Elite bei 6 |
 
-Angaben in Prozent. 1500 Kronen ≈ 1000 Reddit-Gold. Im Shop gibt es Spielgold für Kronen: Goldsack (60 Kronen, eine Goldtruhe) und Goldkiste (500 Kronen, zehn Goldtruhen). Der Goldpreis wächst mit der Kampagnenstufe.
+Angaben in Prozent. 1500 Kronen ≈ 1000 Reddit-Gold. Im Shop gibt es Spielgold für Kronen: Goldsack (60 Kronen, eine Goldtruhe) und Goldkiste (500 Kronen, 25 Goldtruhen). Der Goldpreis wächst mit der Kampagnenstufe.
 
 Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstung +35 %, Ausweichen +30 %, Dornen 35 %, Regeneration 5 %/s). Alle Stellschrauben stehen in `FR.BAL` (`js/engine.js`) und `FR.CHESTS` (`js/data.js`).
 
@@ -120,6 +150,7 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 - `js/ui.js`, `style.css`, `index.html` – Oberfläche
 - `art/heroes/` – Heldenbilder (Ganzkörper), `art/sprites/` – freigestellte Helden für den Kampf
 - `art/bg/` – Kampfschauplätze je Kapitel und Titelbild, `art/bosses/`, `art/chests/`, `art/buildings/`
+- `art/items/` – 56 Gegenstandsbilder (8 Plätze × 7 Seltenheiten), `art/ui/` – Amboss und Ei, `art/sprites/pet_*` – Begleiter-Tiere
 - `sim/balance.js` – Balance-Simulation
 
 ## Nächste Schritte für Reddit

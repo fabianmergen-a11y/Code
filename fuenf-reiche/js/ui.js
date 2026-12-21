@@ -46,11 +46,12 @@
   function heroCard(id, opts = {}) {
     const h = FR.HERO[id], o = S.heroes[id];
     const owned = !!o;
-    const inTeam = S.team.includes(id);
+    const inTeam = S.champ === id;
     const canLv = owned && FR.canLevel(S, id);
     const stars = owned ? o.stars : 0;
     return `<button class="hcard${owned ? '' : ' locked'}${inTeam && !opts.noTeam ? ' in' : ''}${FR.tierIdx(h.tier) >= 3 ? ' glow' : ''}" style="--tc:${tierColor(h.tier)}" data-act="hero" data-id="${id}" aria-label="${esc(h.name)}">
-      ${FR.heroSvg(id)}
+      ${FR.heroSvg(id, { look: opts.look || (S.champ === id ? FR.gearLook(S.gear) : 0) })}
+      ${inTeam && !opts.noTeam ? '<span class="ctag">Champion</span>' : ''}
       <span class="tag">${tierName(h.tier)}</span>
       ${owned ? `<span class="lv">Lv ${o.lvl}</span>` : ''}
       ${canLv && !opts.noUp ? '<span class="up">+</span>' : ''}
@@ -61,6 +62,7 @@
     </button>`;
   }
   const mini = (id, enemy) => `<span class="mini" style="border-color:${FR.HERO[id] ? tierColor(FR.HERO[id].tier) : '#888'}">${FR.heroSvg(id, { enemy })}</span>`;
+  const faceOf = (u) => (u.isPet ? FR.petImg(u.nation, u.tier, 'face') : FR.heroSvg(u.heroId, { look: u.look }));
   const sidePower = (side) => side.units.reduce((a, u) => a + FR.unitPower(u), 0);
 
   // ---------- Kopfzeile & Navigation ----------
@@ -78,18 +80,18 @@
       <button class="iconbtn" data-act="quests" aria-label="Aufgaben">${FR.icon('aufgaben')}${questBadge() ? `<span class="badge">${questBadge()}</span>` : ''}</button>
       <button class="iconbtn" data-act="settings" aria-label="Einstellungen">${FR.icon('zahnrad')}</button>`;
   }
-  const TABS = [['kampf', 'Kampf', 'kampf'], ['team', 'Team', 'team'], ['festung', 'Festung', 'festung'], ['truhen', 'Truhen', 'truhe'], ['buendnis', 'Bündnis', 'buendnis'], ['arena', 'Arena', 'arena']];
+  const TABS = [['kampf', 'Kampf', 'kampf'], ['held', 'Held', 'held'], ['festung', 'Festung', 'festung'], ['truhen', 'Truhen', 'truhe'], ['buendnis', 'Bündnis', 'buendnis'], ['arena', 'Arena', 'arena']];
   // Gesehen-Liste: Hinweise in der Leiste nur für wirklich Neues
   const buildSum = () => Object.values(S.buildings).reduce((a, b) => a + b.lvl, 0);
   const starReady = () => Object.keys(S.heroes).filter((id) => S.heroes[id].stars < 5 && S.heroes[id].shards >= FR.starCost(S, id));
   let freshHeroes = new Set(); // im Team-Bereich als „Neu“ markiert, bis man ihn verlässt
   function seenInit() {
     if (S.seen) return;
-    S.seen = { heroes: Object.keys(S.heroes), stars: starReady(), built: buildSum(), tabs: ['kampf', 'team', 'truhen'].concat(FR.UNLOCKS.filter((u) => FR.isUnlocked(S, u.id)).map((u) => u.id)), day: {} };
+    S.seen = { heroes: Object.keys(S.heroes), stars: starReady(), built: buildSum(), tabs: ['kampf', 'held', 'truhen'].concat(FR.UNLOCKS.filter((u) => FR.isUnlocked(S, u.id)).map((u) => u.id)), day: {} };
   }
   function markSeen(t) {
     const sn = S.seen;
-    if (t === 'team') {
+    if (t === 'held') {
       Object.keys(S.heroes).filter((id) => !sn.heroes.includes(id)).forEach((id) => freshHeroes.add(id));
       sn.heroes = Object.keys(S.heroes);
       sn.stars = starReady();
@@ -101,8 +103,9 @@
   function navBadge(t) {
     const sn = S.seen;
     if (!sn.tabs.includes(t)) return '!';
-    if (t === 'team') return Object.keys(S.heroes).some((id) => !sn.heroes.includes(id)) || starReady().some((id) => !sn.stars.includes(id)) ? '!' : '';
+    if (t === 'held') return Object.keys(S.heroes).some((id) => !sn.heroes.includes(id)) || starReady().some((id) => !sn.stars.includes(id)) ? '!' : '';
     if (t === 'festung') return buildSum() > sn.built ? '!' : '';
+    if (t === 'held' && FR.isUnlocked(S, 'stall') && !S.hatch && S.eggs.length) return '!';
     if (t === 'truhen') return S.chests.kampf + (FR.freeChestReady(S) ? 1 : 0) || '';
     if (sn.day[t] === S.day) return '';
     if (t === 'buendnis') return S.alliance ? (S.alliance.attempts || '') : '';
@@ -131,16 +134,43 @@
     updateTimers();
   }
 
-  // ---------- Kampf (Kampagne) ----------
+  // ---------- Kampf (Kampagne) mit Ausrüstung und Amboss ----------
   function nextHint() {
-    if (!S.team.some(Boolean)) return 'Stelle im Team-Bereich bis zu 5 Helden auf.';
     if (lastLoss) return FR.advice(S)[0];
-    if (S.chests.kampf > 0) return `Du hast ${S.chests.kampf} Kampftruhe${S.chests.kampf > 1 ? 'n' : ''}. Öffne sie unter Truhen für neue Helden.`;
-    if (S.team.filter(Boolean).some((id) => FR.canLevel(S, id))) return 'Du hast genug Gold, um Helden zu verbessern.';
-    if (FR.busyBuilders(S) < S.builders && Object.keys(S.buildings).some((b) => FR.canUpgrade(S, b))) return 'Ein Baumeister ist frei. Baue deine Festung aus.';
-    const syn = FR.synergy(S.team);
-    if (!Object.values(syn.active).some((x) => x >= 3)) return 'Tipp: 3 oder mehr Helden derselben Nation geben einen starken Nationsbonus.';
+    const empty = FR.SLOTS.filter((sl) => !S.gear[sl.id]).length;
+    if (empty && S.hammers > 0) return `Noch ${empty} Ausrüstungsplätze frei. Tippe auf den Amboss und schmiede Ausrüstung.`;
+    if (S.chests.kampf > 0) return `Du hast ${S.chests.kampf} Kampftruhe${S.chests.kampf > 1 ? 'n' : ''}. Neue Helden stärken deine Sammlung und können Champion werden.`;
+    if (FR.canUpgradeAnvil(S)) return 'Verbessere den Amboss: Er schmiedet dann seltenere Gegenstände.';
+    if (FR.canLevel(S, S.champ)) return 'Du hast genug Gold, um deinen Champion zu verbessern.';
     return 'Weiter so! Jede 10. Stufe wartet ein Anführer mit Extra-Belohnung.';
+  }
+  const champLook = () => FR.gearLook(S.gear);
+  const fig = (id, foe, i, len, look) => `<img src="art/sprites/${FR.lookId(id, look)}.webp" alt="" style="--i:${i};--n:${len}" class="${foe ? 'foe' : ''}${String(id).startsWith('pet_') ? ' petfig' : ''}" onerror="this.remove()">`;
+  function slotBtn(sl) {
+    const it = S.gear[sl.id];
+    return `<button class="gslot${it ? ' has t' + FR.tierIdx(it.tier) : ''}" data-act="slot" data-s="${sl.id}" aria-label="${esc(sl.name)}" style="${it ? '--tc:' + tierColor(it.tier) : ''}">
+      ${it ? FR.itemImg(it) + `<span class="glv">Lv ${it.lvl}</span>` : `<span class="gempty">${esc(sl.name)}</span>`}</button>`;
+  }
+  function forgePanel() {
+    const look = champLook(), h = FR.HERO[S.champ];
+    const left = FR.SLOTS.slice(0, 4).map(slotBtn).join(''), right = FR.SLOTS.slice(4).map(slotBtn).join('');
+    const up = S.anvil.until > now();
+    const nextH = S.hammers < FR.BAL.hammerCap ? S.hammerAt + FR.BAL.hammerRegenMin * 60000 : 0;
+    return `<section class="forge sec">
+      <div class="doll">
+        <div class="gcol">${left}</div>
+        <button class="champ g${look}" data-act="hero" data-id="${S.champ}" style="--tc:${tierColor(h.tier)}" aria-label="Champion ${esc(h.name)}">
+          <span class="aura"></span><img src="art/sprites/${FR.lookId(S.champ, look)}.webp" alt="">
+          <span class="cname">${esc(h.name)} <small>${tierName(h.tier)} · Lv ${S.heroes[S.champ].lvl}</small></span></button>
+        <div class="gcol">${right}</div>
+      </div>
+      <div class="anvilrow">
+        <button class="anvilinfo" data-act="anvil"><b>Amboss</b><span>Stufe ${S.anvil.lvl}</span>${up ? '<small data-until="' + S.anvil.until + '"></small>' : FR.canUpgradeAnvil(S) ? '<small class="up">Verbessern!</small>' : '<small>Chancen</small>'}</button>
+        <button class="forgebtn" data-act="forge" ${S.hammers > 0 ? '' : 'disabled'}><img src="art/ui/amboss.webp" alt=""><span class="hc">${FR.icon('hammer')}${fmt(S.hammers)}</span><b>Schmieden</b></button>
+        <button class="autobtn" data-act="forgeauto" ${S.hammers > 0 ? '' : 'disabled'}><b>Auto</b><small>bis 10×</small></button>
+      </div>
+      <p class="small muted center">${nextH ? 'Nächster Hammer in <b data-until="' + nextH + '"></b> · ' : ''}Hämmer gibt es für jeden Sieg (Anführer: ${FR.BAL.hammerBoss}).</p>
+    </section>`;
   }
 
   function viewKampf() {
@@ -155,8 +185,7 @@
     const mineG = Math.floor(S.mineStored), cap = FR.mineCap(S);
     const qs = FR.activeQuests(S), done = qs.filter((q) => S.questClaimed[q.id]).length;
     const nu = FR.UNLOCKS.find((u) => !FR.isUnlocked(S, u.id));
-    const fig = (id, foe, i, len) => `<img src="art/sprites/${id}.webp" alt="" style="--i:${i};--n:${len}" class="${foe ? 'foe' : ''}" onerror="this.remove()">`;
-    const mine = S.team.filter(Boolean);
+    const me = FR.buildSide(S).units;
     return `
     <section class="scene sec" style="background-image:url(art/bg/${BG_OF_CHAPTER(n)}.webp)">
       <div class="scene-top">
@@ -165,12 +194,13 @@
         ${FR.isBossStage(n) ? '<span class="bosstag">Anführer</span>' : ''}
       </div>
       <div class="path">${dots}</div>
-      <div class="lineup"><div class="side me">${mine.map((id, i) => fig(id, false, i, mine.length)).join('')}</div><div class="side foe">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div></div>
-      <div class="vsbar"><div><small>Dein Team</small><b class="${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</b></div><span class="vs">VS</span><div class="r"><small>Gegner</small><b>${fmt(enP)}</b></div></div>
+      <div class="lineup"><div class="side me">${me.map((u, i) => fig(u.heroId, false, i, me.length, u.look)).join('')}</div><div class="side foe">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div></div>
+      <div class="vsbar"><div><small>Dein Champion</small><b class="${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</b></div><span class="vs">VS</span><div class="r"><small>Gegner</small><b>${fmt(enP)}</b></div></div>
     </section>
     ${enemy.trait ? `<div class="trait sec"><b>Anführer: ${esc(enemy.trait.name)}</b><p class="small">${esc(enemy.trait.text)}</p><p class="small"><b>Konter:</b> ${esc(enemy.trait.counter)}</p></div>` : ''}
-    <button class="btn main big fight" data-act="fight" ${S.team.some(Boolean) ? '' : 'disabled'}>${FR.icon('schwert')}Kämpfen</button>
-    <p class="reward">Belohnung ${gold(r.gold)}${r.kronen ? kron(r.kronen) : ''}${r.chests ? `<span class="price">${FR.icon('truhe')}+${r.chests}</span>` : ''}</p>
+    <button class="btn main big fight" data-act="fight">${FR.icon('schwert')}Kämpfen</button>
+    <p class="reward">Belohnung ${gold(r.gold)}<span class="price">${FR.icon('hammer')}+${r.hammers}</span>${r.kronen ? kron(r.kronen) : ''}${r.chests ? `<span class="price">${FR.icon('truhe')}+${r.chests}</span>` : ''}${r.eggs ? `<span class="price">${FR.icon('ei')}+${r.eggs}</span>` : ''}</p>
+    ${forgePanel()}
     <div class="hint sec">${FR.icon('stern')}<span>${esc(nextHint())}</span></div>
     <div class="quick sec">
       <button class="tile" data-act="tab" data-tab="truhen">${FR.chestImg('kampf')}<b>Truhen</b><small>${S.chests.kampf ? S.chests.kampf + ' bereit' : FR.freeChestReady(S) ? 'Gratis bereit' : 'Gratis in <span data-until="' + S.freeChestAt + '"></span>'}</small>${S.chests.kampf || FR.freeChestReady(S) ? '<span class="badge">!</span>' : ''}</button>
@@ -181,33 +211,138 @@
     </div>`;
   }
 
-  // ---------- Team ----------
-  function viewTeam() {
-    const syn = FR.synergy(S.team);
-    const slots = S.team.map((id, i) => `<div class="slot">${id ? heroCard(id, { noTeam: true, noUp: true }) : `<span>Platz ${i + 1}<br>frei</span>`}</div>`).join('');
-    const synRows = FR.NATION_IDS.map((n) => {
-      const nat = FR.NATIONS[n], c = syn.counts[n] || 0, act = syn.active[n];
-      const pips = [2, 3, 4, 5].map((x) => `<span class="${act && x <= act ? 'on' : ''}">${x}</span>`).join('');
-      const b = act ? nat.tiers[act] : null;
-      const btxt = b ? Object.entries(b).map(([k, v]) => '+' + Math.round(v * 100) + ' % ' + ({ hp: 'Leben', atk: 'Angriff', spd: 'Tempo', crit: 'Krit', dodge: 'Ausweichen', ls: 'Lebensraub', dr: 'Rüstung' }[k])).join(', ') : nat.bonusText;
-      return `<div class="synrow${act ? '' : ' off'}" style="--nc:${nat.color}">${FR.nationBadge(n, 'sm')}<b>${c}×</b><div><b>${nat.name}</b> <span class="small muted">${esc(btxt)}</span><div class="pips">${pips}</div>${act === 5 ? `<p class="small" style="margin-top:4px">${esc(nat.special)}</p>` : ''}</div></div>`;
-    }).join('');
-    const owned = Object.keys(S.heroes);
-    let list = FR.HEROES.map((h) => h.id);
-    if (rosterFilter !== 'alle') list = list.filter((id) => FR.HERO[id].nation === rosterFilter);
+  // ---------- Gegenstände: Anzeige, Schmieden, Vergleich ----------
+  const subText = (it) => Object.entries(it.subs || {}).map(([k, v]) => `+${(v * 100).toFixed(1).replace('.', ',')} % ${FR.SUBSTATS[k].name}`);
+  const mainText = (it) => (FR.SLOT[it.slot].main === 'atk' ? '+' + fmt(FR.itemMain(it)) + ' Angriff' : '+' + fmt(FR.itemMain(it)) + ' Leben');
+  function itemCard(it, label) {
+    return `<div class="icard t${FR.tierIdx(it.tier)}" style="--tc:${tierColor(it.tier)}">
+      ${label ? `<small class="ilab">${label}</small>` : ''}${FR.itemImg(it, 'big')}
+      <b class="iname">${esc(FR.itemName(it))}</b><span class="itier">${tierName(it.tier)} · ${esc(FR.SLOT[it.slot].name)} · Lv ${it.lvl}</span>
+      <ul><li>${mainText(it)}</li>${subText(it).map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
+  }
+  function forgeSheet(fresh) {
+    const it = S.pending;
+    if (!it) return;
+    const cur = S.gear[it.slot], d = FR.itemDelta(S, it);
+    const ti = FR.tierIdx(it.tier);
+    sheet(`<div class="forgeres lv${ti}${fresh ? ' fresh' : ''}" style="--tc:${tierColor(it.tier)}">${ti >= 3 ? '<div class="rays"></div>' : ''}
+      <h2 style="color:${tierColor(it.tier)}">${tierName(it.tier)}</h2>
+      <div class="cmp">${itemCard(it, 'Neu')}${cur ? itemCard(cur, 'Angelegt') : `<div class="icard empty"><small class="ilab">Angelegt</small><p class="muted">Platz frei</p></div>`}</div>
+      <p class="delta ${d >= 0 ? 'hi' : 'lo'}">Kampfkraft ${d >= 0 ? '+' : ''}${fmt(Math.abs(d)) === '0' ? '0' : (d < 0 ? '−' : '') + fmt(Math.abs(d))}</p>
+      <div class="row" style="justify-content:center;gap:10px">
+        <button class="btn ${d >= 0 ? 'go' : ''}" data-act="equip">Anlegen</button>
+        <button class="btn ${d < 0 ? 'main' : ''}" data-act="sell">Verkaufen ${gold(FR.sellValue(it))}</button></div>
+      ${cur ? `<p class="small muted center" style="margin-top:6px">Beim Anlegen wird das alte Teil für ${fmt(FR.sellValue(cur))} Gold verkauft.</p>` : ''}
+      ${S.hammers > 0 ? '<p class="small muted center" style="margin-top:8px">Nach der Entscheidung kannst du weiterschmieden.</p>' : ''}</div>`, { forge: true });
+  }
+  function doForge() {
+    if (S.pending) { forgeSheet(false); return; }
+    const it = FR.forge(S);
+    if (!it) { toast('Keine Hämmer mehr. Gewinne Kämpfe oder warte kurz.'); return; }
+    save();
+    const ti = FR.tierIdx(it.tier);
+    FR.sfx && FR.sfx.play(ti >= 3 ? 'reveal' : 'hit', Math.max(0, ti - 2));
+    const b = $('.forgebtn');
+    if (b) { b.classList.remove('strike'); void b.offsetWidth; b.classList.add('strike'); b.style.setProperty('--tc', tierColor(it.tier)); }
+    setTimeout(() => { forgeSheet(true); renderTop(); }, ti >= 4 ? 520 : 260);
+  }
+  function slotSheet(sid) {
+    const it = S.gear[sid], sl = FR.SLOT[sid];
+    sheet(`<h2>${esc(sl.name)}</h2>${it ? `<div class="cmp one">${itemCard(it)}</div>` : '<p class="muted" style="margin:10px 0">Noch nichts angelegt. Schmiede am Amboss.</p>'}
+      <p class="small muted" style="margin-top:10px">${sl.main === 'atk' ? 'Hauptwert: Angriff' : 'Hauptwert: Leben'}. Seltenere Gegenstände haben mehr Zusatzwerte und sehen prächtiger aus. Die Gegenstandsstufe folgt deiner Kampagnenstufe.</p>`);
+  }
+  function anvilSheet() {
+    const L = S.anvil.lvl, o = FR.anvilOdds(L), max = L >= FR.BAL.anvilMax, on = max ? null : FR.anvilOdds(L + 1);
+    const up = S.anvil.until > now();
+    const pct = (x) => (x >= 10 ? x.toFixed(1) : x >= 1 ? x.toFixed(2) : x.toFixed(2)).replace('.', ',') + ' %';
+    const rows = FR.TIERS.map((t) => `<tr style="--tc:${t.color}"><td><span class="dot"></span>${t.name}</td><td>${pct(o[t.id])}</td>${on ? `<td class="${on[t.id] > o[t.id] + 0.004 ? 'hi' : on[t.id] < o[t.id] - 0.004 ? 'lo' : ''}">${pct(on[t.id])}</td>` : ''}</tr>`).join('');
+    sheet(`<div class="anvilsheet"><img src="art/ui/amboss.webp" alt="" class="anv">
+      <h2>Amboss Stufe ${L}${up ? ' → ' + (L + 1) : ''}</h2>
+      <table class="odds"><tr><th>Seltenheit</th><th>Jetzt</th>${on ? `<th>Stufe ${L + 1}</th>` : ''}</tr>${rows}</table>
+      ${max ? '<p class="muted">Höchste Stufe erreicht.</p>' : up
+        ? `<div class="bar" style="margin:10px 0 6px"><i data-prog="anvil" style="width:0"></i></div><p class="small">Fertig in <b data-until="${S.anvil.until}"></b></p><button class="btn main" data-act="anvilspeed"><span data-speed="anvil"></span></button>`
+        : `<p class="small muted" style="margin:8px 0">${FR.icon('uhr')} ${fmtTime(FR.anvilTime(L))}</p><button class="btn go big" data-act="anvilup" ${FR.canUpgradeAnvil(S) ? '' : 'disabled'}>Verbessern ${gold(FR.anvilCost(L))}</button>`}
+      <p class="note" style="margin-top:10px">Jeder Hammerschlag schmiedet einen zufälligen Gegenstand. Die Stufe des Ambosses bestimmt, wie selten er ist. Die Gegenstandsstufe hängt von deiner Kampagne ab.</p></div>`, { anvil: true });
+  }
+
+  function petSheet(id) {
+    const p = S.pets.find((x) => x.id === id);
+    if (!p) return;
+    const def = FR.PETS[p.species], h = FR.HERO[S.champ], on = S.pet === id, ti = FR.tierIdx(p.tier);
+    const rel = Math.round(FR.stageReward(S.stage).gold * 0.5 * (ti + 1));
+    sheet(`<div class="center" style="--tc:${tierColor(p.tier)}">${FR.petImg(p.species, p.tier, 'huge')}
+      <h2>${esc(def.name)}</h2><p style="color:${tierColor(p.tier)}"><b>${tierName(p.tier)}</b> · ${FR.NATIONS[p.species].name} · ${FR.ROLES[def.role].name}</p>
+      <p style="margin-top:8px">Kämpft mit <b>${Math.round(FR.PET_SHARE[ti] * 100)} %</b> der Werte deines Champions.</p>
+      <p>Bonus für den Champion: <b>${bonusTxt(FR.petBonus(p, h.nation))}</b>${p.species === h.nation ? ' (gleiches Reich: ×1,5)' : ''}</p>
+      <div class="row" style="justify-content:center;margin-top:14px;gap:10px">${on ? '<b style="color:var(--gold)">Aktiver Begleiter</b>' : `<button class="btn go" data-act="setpet" data-id="${id}">Als Begleiter</button><button class="btn" data-act="releasepet" data-id="${id}">Freilassen ${gold(rel)}</button>`}</div></div>`);
+  }
+  // Kurzes Aufleuchten am Champion, wenn ein Teil angelegt wird
+  function gearFlash(it) {
+    setTimeout(() => {
+      const c = $('.champ');
+      if (!c) return;
+      c.style.setProperty('--fc', tierColor(it.tier));
+      c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+      const s = $(`.gslot[data-s="${it.slot}"]`);
+      if (s) s.classList.add('pop');
+      FR.sfx && FR.sfx.play(FR.tierIdx(it.tier) >= 3 ? 'reveal' : 'click', Math.max(0, FR.tierIdx(it.tier) - 2));
+    }, 30);
+  }
+
+  // ---------- Held: Champion, Reich, Sammlung, Begleiter ----------
+  const STAT_NAME = { hp: 'Leben', atk: 'Angriff', spd: 'Tempo', crit: 'Krit', dodge: 'Ausweichen', ls: 'Lebensraub', dr: 'Rüstung' };
+  const bonusTxt = (b) => Object.entries(b).map(([k, v]) => '+' + (v * 100).toFixed(v < 0.1 ? 1 : 0).replace('.', ',') + ' % ' + STAT_NAME[k]).join(', ');
+  function petSection() {
+    if (!FR.isUnlocked(S, 'stall')) {
+      const u = FR.UNLOCKS.find((x) => x.id === 'stall');
+      return `<section class="card sec teaser"><div class="row"><img src="art/ui/ei.webp" alt="" style="width:54px"><div class="grow"><h3>Begleiter</h3><p class="small muted">Der Stall öffnet nach Stufe ${u.stage}. Dann brütest du Eier aus und wählst ein Tier, das an deiner Seite kämpft.</p></div></div></section>`;
+    }
+    const act = FR.activePet(S), h = FR.HERO[S.champ];
+    const eggs = S.eggs.map((e, i) => `<button class="egg" data-act="hatch" data-i="${i}" style="--tc:${tierColor(e.tier)}" ${S.hatch ? 'disabled' : ''}><img src="art/ui/ei.webp" alt=""><small>${tierName(e.tier)}</small></button>`).join('');
+    const pets = S.pets.slice().sort((a, b) => FR.tierIdx(b.tier) - FR.tierIdx(a.tier)).map((p) => `<button class="petbtn${p.id === S.pet ? ' on' : ''}" data-act="pet" data-id="${p.id}" style="--tc:${tierColor(p.tier)}">${FR.petImg(p.species, p.tier)}<b>${esc(FR.PETS[p.species].name)}</b><small>${tierName(p.tier)}</small></button>`).join('');
+    return `<section class="card sec">
+      <div class="h-row"><h2>Begleiter</h2><span class="small muted">Stall Stufe ${S.buildings.stall.lvl}</span></div>
+      ${act ? `<div class="petact" style="--tc:${tierColor(act.tier)}">${FR.petImg(act.species, act.tier, 'big')}<div><b>${esc(FR.PETS[act.species].name)}</b> <span class="small" style="color:${tierColor(act.tier)}">${tierName(act.tier)}</span>
+        <p class="small">Kämpft mit ${Math.round(FR.PET_SHARE[FR.tierIdx(act.tier)] * 100)} % deiner Werte · Bonus ${bonusTxt(FR.petBonus(act, h.nation))}${act.species === h.nation ? ' (Reich passt: ×1,5)' : ''}</p></div></div>` : '<p class="small muted">Noch kein Begleiter. Brüte ein Ei aus.</p>'}
+      ${S.hatch ? `<div class="hatch" style="--tc:${tierColor(S.hatch.tier)}"><img src="art/ui/ei.webp" alt="" class="wob"><div class="grow"><b>Brütet: ${tierName(S.hatch.tier)}-Ei</b><div class="bar" style="margin:6px 0"><i data-prog="hatch" style="width:0"></i></div><span class="small">Schlüpft in <b data-until="${S.hatch.until}"></b></span></div><button class="btn main" data-act="hatchspeed"><span data-speed="hatch"></span></button></div>` : ''}
+      ${S.eggs.length ? `<p class="small muted" style="margin:10px 0 6px">Eier (${S.eggs.length}) – tippe zum Ausbrüten${S.hatch ? ', sobald das Nest frei ist' : ''}:</p><div class="eggs">${eggs}</div>` : '<p class="small muted" style="margin-top:8px">Eier gibt es bei jedem Anführer (jede 10. Stufe) und im Shop.</p>'}
+      ${S.pets.length ? `<p class="small muted" style="margin:10px 0 6px">Deine Tiere – tippe, um den Begleiter zu wechseln:</p><div class="petlist">${pets}</div>` : ''}
+    </section>`;
+  }
+  function viewHeld() {
+    const id = S.champ, h = FR.HERO[id], o = S.heroes[id], nat = FR.NATIONS[h.nation];
+    const st = FR.heroStats(S, id), syn = FR.synergy(S, id), c = syn.counts[h.nation], actT = syn.active[h.nation];
+    const pips = [2, 3, 4, 5].map((x) => `<span class="${actT && x <= actT ? 'on' : ''}">${x}</span>`).join('');
+    const look = champLook();
+    let list = FR.HEROES.map((x) => x.id);
+    if (rosterFilter !== 'alle') list = list.filter((x) => FR.HERO[x].nation === rosterFilter);
     list.sort((a, b) => (!!S.heroes[b] - !!S.heroes[a]) || FR.tierIdx(FR.HERO[b].tier) - FR.tierIdx(FR.HERO[a].tier) || ((S.heroes[b] || {}).lvl || 0) - ((S.heroes[a] || {}).lvl || 0));
     const filters = [['alle', 'Alle']].concat(FR.NATION_IDS.map((n) => [n, FR.NATIONS[n].name])).map(([k, l]) => `<button data-act="filter" data-f="${k}" aria-pressed="${rosterFilter === k}">${k === 'alle' ? '' : FR.nationBadge(k, 'sm')}${l}</button>`).join('');
     return `
-    <section class="card sec">
-      <div class="h-row"><h2>Dein Team</h2><span class="pw">${fmt(FR.teamPower(S))}</span></div>
-      <div class="slots">${slots}</div>
-      <p class="small muted" style="margin-top:8px">Tanks und Krieger kämpfen vorne, die anderen dahinter. Tippe auf einen Helden, um ihn zu verbessern oder zu tauschen.</p>
-      <div class="syn">${synRows}</div>
+    <section class="card sec champcard" style="--tc:${tierColor(h.tier)};--nc:${nat.color}">
+      <div class="cc-top"><div class="cc-art g${look}"><span class="aura"></span><img src="art/heroes/${FR.lookId(id, look)}.webp" alt=""></div>
+        <div class="cc-info"><small>Dein Champion</small><h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)}</p>
+          <p style="margin-top:4px">${FR.nationBadge(h.nation, 'sm')} <b style="color:${nat.color}">${nat.name}</b> · ${FR.ROLES[h.role].name}</p>
+          <p class="small"><span class="tagpill" style="background:${tierColor(h.tier)}">${tierName(h.tier)}</span> Lv ${o.lvl} · ${FR.icon('stern').repeat(o.stars)}</p>
+          <p class="pw" style="margin-top:6px">${fmt(FR.teamPower(S))}</p></div></div>
+      <div class="stats">
+        <div><span>Leben</span><b>${fmt(st.maxHp)}</b></div><div><span>Angriff</span><b>${fmt(st.atk)}</b></div>
+        <div><span>Tempo</span><b>${st.spd.toFixed(2).replace('.', ',')}/s</b></div><div><span>Krit</span><b>${Math.round(st.crit * 100)} %</b></div>
+        <div><span>Ausweichen</span><b>${Math.round(st.dodge * 100)} %</b></div><div><span>Rüstung</span><b>${Math.round(st.dr * 100)} %</b></div>
+      </div>
+      <div class="row wrap" style="margin-top:10px"><button class="btn main grow" data-act="lvl" data-id="${id}" ${FR.canLevel(S, id) ? '' : 'disabled'}>Verbessern ${gold(FR.levelCost(S, id))}</button><button class="btn" data-act="lvlmax" data-id="${id}" ${FR.canLevel(S, id) ? '' : 'disabled'}>Max</button><button class="btn" data-act="hero" data-id="${id}">Details</button></div>
+      <p class="small muted" style="margin-top:6px">Heldenstufe bis ${FR.levelCap(S)}${FR.isUnlocked(S, 'festung') ? ' (Kaserne)' : ''}. Ausrüstung wirkt auf jeden Champion, du kannst jederzeit wechseln.</p>
     </section>
+    <section class="card sec">
+      <div class="synrow${actT ? '' : ' off'}" style="--nc:${nat.color}">${FR.nationBadge(h.nation, 'sm')}<b>${c}×</b><div><b>Reich-Bonus ${nat.name}</b> <span class="small muted">${actT ? esc(bonusTxt(nat.tiers[actT])) : 'ab 2 Helden aus ' + nat.name}</span><div class="pips">${pips}</div>
+        <p class="small muted" style="margin-top:4px">Zählt alle gesammelten Helden aus dem Reich deines Champions.${actT === 5 ? ' ' + esc(nat.special) : ''}</p></div></div>
+      <p class="small" style="margin-top:8px"><b>Sammlung:</b> +${(FR.collectionBonus(S) * 100).toFixed(1).replace('.', ',')} % Leben und Angriff aus ${Object.keys(S.heroes).length} Helden (seltene zählen mehr).</p>
+    </section>
+    ${petSection()}
     <section class="sec">
-      <div class="h-row"><h2>Helden</h2><span class="muted">${owned.length} / ${FR.HEROES.length}</span></div>
+      <div class="h-row"><h2>Helden</h2><span class="muted">${Object.keys(S.heroes).length} / ${FR.HEROES.length}</span></div>
       <div class="filters">${filters}</div>
-      <div class="hgrid">${list.map((id) => heroCard(id)).join('')}</div>
+      <div class="hgrid">${list.map((x) => heroCard(x)).join('')}</div>
     </section>`;
   }
 
@@ -221,46 +356,34 @@
         <p>Noch nicht gefunden. Erhältlich in:</p><ul>${where}</ul>
         <p class="small muted">Fähigkeit: <b>${esc(ab.name)}</b> – ${esc(ab.text)}</p>`);
     }
-    const st = FR.heroStats(S, id, S.team.includes(id) ? S.team : null);
-    const cap = FR.levelCap(S), cost = FR.levelCost(S, id), inTeam = S.team.includes(id);
+    const isC = S.champ === id;
+    const st = FR.heroStats(S, id, S.gear), pw = FR.teamPower(S, id), cur = FR.teamPower(S);
+    const cap = FR.levelCap(S), cost = FR.levelCost(S, id);
     const starNeed = FR.starCost(S, id);
     sheet(`
-      <div class="hero-top">${heroCard(id, { noTeam: true, noUp: true })}
-        <div><h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)}</p><p style="margin-top:6px"><b style="color:${nat.color}">${nat.name}</b> · ${role.name}</p><p class="small muted">Stufe ${tierName(h.tier)} · Kampfkraft ${fmt(FR.unitPower(st))}</p></div></div>
+      <div class="hero-top">${heroCard(id, { noTeam: true, noUp: true, look: isC ? champLook() : 0 })}
+        <div><h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)}</p><p style="margin-top:6px"><b style="color:${nat.color}">${nat.name}</b> · ${role.name}</p><p class="small muted">Stufe ${tierName(h.tier)} · Kampfkraft als Champion ${fmt(pw)}${isC ? '' : ` <b class="${pw >= cur ? 'hi' : 'lo'}">(${pw >= cur ? '+' : '−'}${fmt(Math.abs(pw - cur))})</b>`}</p></div></div>
       <div class="stats">
         <div><span>Leben</span><b>${fmt(st.maxHp)}</b></div><div><span>Angriff</span><b>${fmt(st.atk)}</b></div>
         <div><span>Tempo</span><b>${st.spd.toFixed(2).replace('.', ',')}/s</b></div><div><span>Krit</span><b>${Math.round(st.crit * 100)} %</b></div>
         <div><span>Ausweichen</span><b>${Math.round(st.dodge * 100)} %</b></div><div><span>Rüstung</span><b>${Math.round(st.dr * 100)} %</b></div>
       </div>
+      <p class="small muted">Werte mit deiner Ausrüstung${S.pet != null ? ' und deinem Begleiter' : ''}.</p>
       <p><b>${esc(ab.name)}:</b> ${esc(ab.text)}</p>
+      <div style="margin-top:12px">${isC ? '<p class="center"><b style="color:var(--gold)">Das ist dein Champion</b></p>' : `<button class="btn go big" data-act="champ" data-id="${id}">Als Champion wählen</button>`}</div>
       <div class="card" style="margin-top:12px">
         <div class="h-row"><b>Heldenstufe ${o.lvl} / ${cap}</b><span class="small muted">${FR.isUnlocked(S, 'festung') ? 'Grenze: Kaserne' : 'Grenze steigt mit der Festung'}</span></div>
         <div class="row wrap">
           <button class="btn main grow" data-act="lvl" data-id="${id}" ${FR.canLevel(S, id) ? '' : 'disabled'}>Verbessern ${gold(cost)}</button>
           <button class="btn" data-act="lvlmax" data-id="${id}" ${FR.canLevel(S, id) ? '' : 'disabled'}>Max</button>
         </div>
-        ${o.lvl >= cap ? `<p class="small muted" style="margin-top:6px">${FR.isUnlocked(S, 'festung') ? 'Stufengrenze erreicht. Baue die Kaserne aus.' : 'Stufengrenze erreicht. Nach Stufe ' + FR.UNLOCKS[0].stage + ' wird die Festung freigeschaltet.'}</p>` : ''}
       </div>
       <div class="card" style="margin-top:10px">
         <div class="h-row"><b>Sterne ${o.stars} / 5</b><span class="small muted">${FR.icon('splitter')} ${o.shards}${o.stars < 5 ? ' / ' + starNeed : ''} Splitter</span></div>
         <button class="btn blue" data-act="star" data-id="${id}" ${o.stars < 5 && o.shards >= starNeed ? '' : 'disabled'}>Stern aufwerten (+7 % Werte)</button>
         <p class="small muted" style="margin-top:6px">Splitter gibt es, wenn du einen Helden doppelt aus einer Truhe bekommst.</p>
       </div>
-      <div style="margin-top:12px">${inTeam ? `<button class="btn red big" data-act="team-out" data-id="${id}">Aus dem Team</button>` : `<button class="btn go big" data-act="team-in" data-id="${id}">Ins Team</button>`}</div>
     `, { hero: id });
-  }
-
-  function teamIn(id) {
-    const i = S.team.indexOf(null);
-    if (i >= 0) { S.team[i] = id; afterTeamChange(); return; }
-    sheet(`<h2>Wen ersetzen?</h2><p class="muted">Dein Team ist voll (5 Helden).</p>
-      <div class="slots" style="margin-top:12px">${S.team.map((t, k) => `<div class="slot"><button class="hcard" style="--tc:${tierColor(FR.HERO[t].tier)}" data-act="replace" data-id="${id}" data-slot="${k}">${FR.heroSvg(t)}<span class="nm">${esc(FR.HERO[t].name)}</span></button></div>`).join('')}</div>`);
-  }
-  function afterTeamChange() {
-    // Frontrollen zuerst, damit die Aufstellung übersichtlich bleibt
-    const ids = S.team.filter(Boolean).sort((a, b) => (FR.ROLES[FR.HERO[b].role].front ? 1 : 0) - (FR.ROLES[FR.HERO[a].role].front ? 1 : 0));
-    S.team = ids.concat([null, null, null, null, null]).slice(0, 5);
-    closeSheet(); save(); render();
   }
 
   // ---------- Festung ----------
@@ -268,12 +391,12 @@
     const fake = { ...S, buildings: { ...S.buildings, [b]: { ...S.buildings[b], lvl } } };
     if (b === 'mine') return fmt(FR.mineRate(fake)) + ' Gold/Std';
     if (b === 'kaserne') return 'Heldenstufe bis ' + FR.levelCap(fake);
-    if (b === 'schmiede') return '+' + (FR.BAL.forgeStat * (lvl - 1) * 100).toFixed(1).replace('.', ',') + ' % Werte';
+    if (b === 'stall') return 'Brutzeit −' + Math.round((1 - 1 / (1 + 0.08 * (lvl - 1))) * 100) + ' % · bessere Eier';
     if (b === 'schatz') return FR.mineCapHours(fake) + ' Std Speicher';
   }
   function viewFestung() {
     const free = S.builders - FR.busyBuilders(S);
-    const cards = Object.keys(FR.BUILDINGS).map((b) => {
+    const cards = Object.keys(FR.BUILDINGS).filter((b) => S.buildings[b] && (!FR.BUILDINGS[b].needs || FR.isUnlocked(S, FR.BUILDINGS[b].needs))).map((b) => {
       const def = FR.BUILDINGS[b], x = S.buildings[b], busy = x.until > now(), max = x.lvl >= def.max;
       const cost = FR.upgradeCost(b, x.lvl), time = FR.upgradeTime(b, x.lvl);
       let act;
@@ -339,6 +462,10 @@
         <button class="btn main" data-act="buy" data-p="${p.id}">${p.gold} Reddit-Gold</button></div>`).join('')}
         ${FR.GOLD_OFFERS.map((o) => `<div class="pack"><span class="amt">${FR.icon('gold')}${fmt(FR.goldOfferAmount(S, o.id))}</span><span class="small muted">${esc(o.name)} · reicht für ${o.chests} Goldtruhe${o.chests > 1 ? 'n' : ''}</span>
         <button class="btn" data-act="goldsack" data-o="${o.id}" ${S.kronen >= o.kronen ? '' : 'disabled'}>${kron(o.kronen)}</button></div>`).join('')}
+        ${FR.HAMMER_OFFERS.map((o) => `<div class="pack"><span class="amt">${FR.icon('hammer')}${fmt(o.hammers)}</span><span class="small muted">${esc(o.name)} · Hämmer für den Amboss</span>
+        <button class="btn" data-act="buyhammer" data-o="${o.id}" ${S.kronen >= o.kronen ? '' : 'disabled'}>${kron(o.kronen)}</button></div>`).join('')}
+        ${FR.isUnlocked(S, 'stall') ? `<div class="pack"><span class="amt"><img src="art/ui/ei.webp" alt="" style="width:30px"> Ei</span><span class="small muted">Seltenes Ei · bessere Chancen als Kampf-Eier</span>
+        <button class="btn" data-act="buyegg" ${S.kronen >= FR.EGG_PRICE ? '' : 'disabled'}>${kron(FR.EGG_PRICE)}</button></div>` : ''}
       </div>
       <p class="note" style="margin-top:12px">Prototyp: Käufe sind simuliert, es wird kein echtes Geld abgebucht. In der Reddit-Version läuft die Zahlung über Reddit-Gold. Du hast bisher simuliert ${S.spentReal} Reddit-Gold ausgegeben.</p>
     </section>`;
@@ -395,8 +522,8 @@
         <h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)} · ${FR.NATIONS[h.nation].name} · ${FR.ROLES[h.role].name}</p>
         <p class="sm-new">${res.isNew ? 'Neuer Held!' : 'Doppelt: +' + res.shards + ' Splitter'}</p>
         ${res.pity ? '<p class="small" style="color:var(--gold)">Garantie eingelöst</p>' : ''}
-        ${res.autoTeam ? '<p class="small muted">Automatisch ins Team gesetzt.</p>' : ''}
-        <div class="row" style="margin-top:14px;justify-content:center">${again ? `<button class="btn main" data-act="open" data-c="${cid}">Noch eine</button>` : ''}<button class="btn" data-act="closesummon">Weiter</button></div></div>`;
+        ${res.stronger ? '<p class="small" style="color:var(--gold)">Stärker als dein Champion!</p>' : ''}
+        <div class="row" style="margin-top:14px;justify-content:center">${res.stronger ? `<button class="btn go" data-act="champ" data-id="${res.heroId}">Als Champion</button>` : ''}${again ? `<button class="btn main" data-act="open" data-c="${cid}">Noch eine</button>` : ''}<button class="btn" data-act="closesummon">Weiter</button></div></div>`;
     }
     ov.addEventListener('click', () => { if (!ov.classList.contains('burst')) { clearTimeout(t1); burst(); } });
   }
@@ -404,7 +531,7 @@
   // ---------- Bündnis ----------
   function chatLines() {
     const rand = FR.rng(FR.weekId(now()) * 13 + (S.alliance ? S.alliance.myDmg % 97 : 0));
-    const t = ['Boss ist bei {p} %, weiter so!', 'Danke für die Hilfe beim Bauen!', 'Hat jemand Tipps für Stufe {s}?', 'Nebelwald-Team mit 5 Helden ist echt stark.', 'Bin heute Abend wieder dabei.', 'Wer hat schon einen Elite-Helden?', 'Nicht vergessen: 3 Angriffe pro Tag!', 'Frostklan + Heiler hält ewig durch.'];
+    const t = ['Boss ist bei {p} %, weiter so!', 'Danke für die Hilfe beim Bauen!', 'Hat jemand Tipps für Stufe {s}?', 'Nebelwald-Champion mit Moosfuchs ist echt stark.', 'Bin heute Abend wieder dabei.', 'Wer hat schon einen Elite-Helden?', 'Nicht vergessen: 3 Angriffe pro Tag!', 'Frostklan + Heiler hält ewig durch.'];
     const pct = S.alliance ? Math.floor((FR.bossTotal(S) / S.alliance.bossHp) * 100) : 0;
     return Array.from({ length: 4 }, () => `<p><b>${esc(FR.NPC_NAMES[Math.floor(rand() * FR.NPC_NAMES.length)])}:</b> ${esc(t[Math.floor(rand() * t.length)].replace('{p}', pct).replace('{s}', S.stage + 2))}</p>`).join('');
   }
@@ -431,7 +558,7 @@
       <div class="h-row" style="margin:8px 0 4px"><b>${fmt(total)} / ${fmt(a.bossHp)}</b><b>${pct.toFixed(1).replace('.', ',')} %</b></div>
       <div class="bar hp"><i style="width:${pct}%"></i></div>
       <p class="small muted" style="margin-top:6px">Dein Schaden diese Woche: <b>${fmt(a.myDmg)}</b> · Angriffe heute: <b>${a.attempts} / ${FR.BAL.bossAttempts}</b></p>
-      <button class="btn red big" style="margin-top:10px" data-act="boss" ${a.attempts > 0 && S.team.some(Boolean) ? '' : 'disabled'}>Boss angreifen</button>
+      <button class="btn red big" style="margin-top:10px" data-act="boss" ${a.attempts > 0 ? '' : 'disabled'}>Boss angreifen</button>
       <div class="miles">${miles}</div>
     </section>
     <section class="card sec"><div class="h-row"><h3>Spenden</h3><span class="small muted">${a.donated} / 3 heute</span></div>
@@ -455,13 +582,13 @@
     <section class="sec"><h2 style="margin-bottom:10px">Gegner</h2><div class="gap">
       ${arenaOpps.map((o, i) => `<div class="card opp"><div><div class="row"><b>${esc(o.name)}</b><span class="small muted">${o.rating}</span></div>
         <div class="minis" style="margin:6px 0">${o.ids.map((id) => mini(id, true)).join('')}</div><span class="small">Kampfkraft <b class="pw ${o.power <= FR.teamPower(S) ? 'hi' : 'lo'}" style="font-size:15px">${fmt(o.power)}</b></span></div>
-        <button class="btn red" data-act="arena" data-i="${i}" ${S.arena.tickets > 0 && S.team.some(Boolean) ? '' : 'disabled'}>Angreifen</button></div>`).join('')}
+        <button class="btn red" data-act="arena" data-i="${i}" ${S.arena.tickets > 0 ? '' : 'disabled'}>Angreifen</button></div>`).join('')}
     </div></section>
     <section class="card sec"><h3 style="margin-bottom:8px">Rangliste im Subreddit</h3><div class="list">${board.map((m, i) => `<div class="lrow${m.me ? ' me' : ''}"><b>${i + 1}</b><span class="n">${esc(m.name)}</span><span>${m.r}</span></div>`).join('')}</div>
-      <p class="small muted" style="margin-top:8px">Im Prototyp sind die Gegner Computer-Teams. In der Reddit-Version kämpfst du gegen gespeicherte Teams echter Spieler.</p></section>`;
+      <p class="small muted" style="margin-top:8px">Im Prototyp sind die Gegner Computer-Champions. In der Reddit-Version kämpfst du gegen gespeicherte Champions echter Spieler.</p></section>`;
   }
 
-  const VIEWS = { kampf: viewKampf, team: viewTeam, festung: viewFestung, truhen: viewTruhen, buendnis: viewBuendnis, arena: viewArena };
+  const VIEWS = { kampf: viewKampf, held: viewHeld, festung: viewFestung, truhen: viewTruhen, buendnis: viewBuendnis, arena: viewArena };
 
   // ---------- Aufgaben, Einstellungen ----------
   function questSheet() {
@@ -508,6 +635,7 @@
     if (!sheetCtx) return;
     if (sheetCtx.hero) heroSheet(sheetCtx.hero);
     else if (sheetCtx.quests) questSheet();
+    else if (sheetCtx.anvil) anvilSheet();
   }
 
   // ---------- Kampfansicht ----------
@@ -534,7 +662,7 @@
         ${kind === 'boss' ? '<div class="bossdmg"><small>Schaden</small><b id="bdmg">0</b></div>' : ''}
       </div>
       <div class="bfoot">
-        <div class="pts">${mine.map((u) => `<div class="pt" data-k="${u.key}" style="--tc:${tierColor(u.tier)}"><span class="face">${FR.heroSvg(u.heroId)}</span><i class="hp"><b></b></i><i class="en"><b></b></i></div>`).join('')}</div>
+        <div class="pts">${mine.map((u) => `<div class="pt" data-k="${u.key}" style="--tc:${tierColor(u.tier)}"><span class="face">${faceOf(u)}</span><i class="hp"><b></b></i><i class="en"><b></b></i></div>`).join('')}</div>
         <div class="bctl"><div class="speed">${[1, 2, 4].map((x) => `<button data-sp="${x}" aria-pressed="${x === 1}">${x}×</button>`).join('')}</div>
         <button class="btn ghost" id="bskip">Überspringen</button></div>
       </div>`;
@@ -593,11 +721,12 @@
       const top = Math.max(1, ...mine.map(score));
       const mvp = mine.slice().sort((a, b) => score(b) - score(a))[0];
       const mst = view.stats[mvp.key] || { dmg: 0, heal: 0 };
-      const mh = FR.HERO[mvp.heroId];
+      const mh = mvp.isPet ? { name: mvp.name, tier: mvp.tier } : FR.HERO[mvp.heroId];
+      const mimg = mvp.isPet ? `art/sprites/${mvp.heroId}.webp` : `art/heroes/${FR.lookId(mvp.heroId, mvp.look)}.webp`;
       box.innerHTML = `${win ? '<div class="rays"></div>' : ''}<div class="rbox">
         <div class="rtitle">${res.title}</div>
-        <div class="mvp" style="--tc:${tierColor(mh.tier)}"><img src="art/heroes/${mvp.heroId}.webp" alt=""><div><small>Bester Kämpfer</small><b>${esc(mh.name)}</b><span>${fmt(mst.dmg)} Schaden${mst.heal ? ' · ' + fmt(mst.heal) + ' Heilung' : ''}</span></div></div>
-        <div class="dbars">${mine.map((u, i) => `<div class="db${u.alive ? '' : ' down'}" style="--d:${0.25 + i * 0.08}s"><span class="face" style="border-color:${tierColor(u.tier)}">${FR.heroSvg(u.heroId)}</span><i><b style="--w:${((score(u) / top) * 100).toFixed(1)}%"></b></i><em>${fmt(score(u))}</em></div>`).join('')}</div>
+        <div class="mvp" style="--tc:${tierColor(mh.tier)}"><img src="${mimg}" alt=""><div><small>Bester Kämpfer</small><b>${esc(mh.name)}</b><span>${fmt(mst.dmg)} Schaden${mst.heal ? ' · ' + fmt(mst.heal) + ' Heilung' : ''}</span></div></div>
+        <div class="dbars">${mine.map((u, i) => `<div class="db${u.alive ? '' : ' down'}" style="--d:${0.25 + i * 0.08}s"><span class="face" style="border-color:${tierColor(u.tier)}">${faceOf(u)}</span><i><b style="--w:${((score(u) / top) * 100).toFixed(1)}%"></b></i><em>${fmt(score(u))}</em></div>`).join('')}</div>
         <div class="rbody">${res.body}</div>
         <div class="row" style="justify-content:center;margin-top:16px">${res.next ? `<button class="btn main" id="bnext">${res.next}</button>` : ''}<button class="btn" id="bclose">Zurück</button></div></div>`;
       el.appendChild(box);
@@ -615,12 +744,12 @@
   // Neu freigeschaltete Bereiche nach einem Sieg
   function unlockBox(before) {
     const fresh = FR.UNLOCKS.filter((u) => !before.includes(u.id) && FR.isUnlocked(S, u.id));
-    return fresh.map((u) => `<div class="unlock"><span class="ui">${FR.icon(TABS.find((t) => t[0] === u.id)[2])}</span><div><small>Neu freigeschaltet</small><b>${esc(u.name)}</b><p>${esc(u.text)}</p></div></div>`).join('');
+    return fresh.map((u) => `<div class="unlock"><span class="ui">${FR.icon(u.icon || (TABS.find((t) => t[0] === u.id) || [0, 0, 'stern'])[2])}</span><div><small>Neu freigeschaltet</small><b>${esc(u.name)}</b><p>${esc(u.text)}</p></div></div>`).join('');
   }
   const unlockedIds = () => FR.UNLOCKS.filter((u) => FR.isUnlocked(S, u.id)).map((u) => u.id);
 
   function fightStage() {
-    if (!S.team.some(Boolean) || battleOpen) return;
+    if (battleOpen) return;
     const b = FR.fightStage(S);
     const before = unlockedIds();
     runBattle(b, 'stage', (battle) => {
@@ -631,11 +760,11 @@
         const rw = r.reward;
         const nu = FR.UNLOCKS.find((u) => !before.includes(u.id) && FR.isUnlocked(S, u.id));
         return { win: true, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
-          body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}${rw.kronen ? kron(rw.kronen) : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}</div>${ub}` };
+          body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}<span class="price">${FR.icon('hammer')}+${rw.hammers}</span>${rw.kronen ? kron(rw.kronen) : ''}${rw.eggs ? '<span class="price">' + FR.icon('ei') + '+' + rw.eggs + '</span>' : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}</div>${ub}` };
       }
       const tips = FR.advice(S).map((t) => `<li>${esc(t)}</li>`).join('');
       return { win: false, title: 'Niederlage', body: `<p class="muted">Die Gegner waren zu stark. Das kannst du jetzt tun:</p><ul class="tips">${tips}</ul>`,
-        next: 'Zum Team', onNext: () => { tab = 'team'; render(); } };
+        next: 'Zum Helden', onNext: () => { tab = 'held'; render(); } };
     });
   }
   function fightBoss() {
@@ -649,7 +778,7 @@
   function fightArena(i) {
     if (S.arena.tickets <= 0 || battleOpen || !arenaOpps) return;
     const opp = arenaOpps[i];
-    const b = new FR.Battle(FR.buildSide(S, S.team), opp.side, { seed: now() });
+    const b = new FR.Battle(FR.buildSide(S), opp.side, { seed: now() });
     runBattle(b, 'arena', (battle) => {
       const win = battle.winner === 0;
       const r = FR.arenaResult(S, opp, win);
@@ -666,9 +795,28 @@
     lvl: (d) => { if (FR.levelUp(S, d.id)) refreshSheet(); },
     lvlmax: (d) => { let n = 0; while (FR.levelUp(S, d.id)) n++; if (n) toast(FR.HERO[d.id].name + ' +' + n + ' Stufen'); refreshSheet(); },
     star: (d) => { if (FR.starUp(S, d.id)) { toast('Neuer Stern für ' + FR.HERO[d.id].name + '!'); refreshSheet(); } },
-    'team-in': (d) => teamIn(d.id),
-    'team-out': (d) => { const i = S.team.indexOf(d.id); if (i >= 0) S.team[i] = null; afterTeamChange(); },
-    replace: (d) => { S.team[+d.slot] = d.id; afterTeamChange(); },
+    champ: (d) => { if (FR.setChamp(S, d.id)) { toast(FR.HERO[d.id].name + ' ist jetzt dein Champion!'); const o = $('#summon'); if (o) o.remove(); closeSheet(); } },
+    forge: () => doForge(),
+    forgeauto: () => {
+      if (S.pending) { forgeSheet(false); return; }
+      const r = FR.forgeAuto(S, 10);
+      if (!r.n) { toast('Keine Hämmer mehr.'); return; }
+      if (r.found) { toast(r.n + '× geschmiedet' + (r.gold ? ', ' + fmt(r.gold) + ' Gold durch Verkauf' : '')); doForge(); }
+      else toast(r.n + '× geschmiedet, nichts Besseres dabei. +' + fmt(r.gold) + ' Gold');
+    },
+    equip: () => { const it = S.pending; const r = FR.equipPending(S); if (r) { closeSheet(); toast(esc(FR.itemName(it)) + ' angelegt' + (r.gold ? ' · +' + fmt(r.gold) + ' Gold' : '')); gearFlash(it); } },
+    sell: () => { const g = FR.sellPending(S); closeSheet(); if (g) toast('+' + fmt(g) + ' Gold'); },
+    slot: (d) => slotSheet(d.s),
+    anvil: () => anvilSheet(),
+    anvilup: () => { if (FR.upgradeAnvil(S)) { toast('Amboss wird verbessert'); refreshSheet(); } },
+    anvilspeed: () => { const c = FR.speedupCost(FR.anvilRemaining(S)); if (FR.speedupAnvil(S)) { toast(c ? 'Beschleunigt für ' + c + ' Kronen' : 'Gratis fertiggestellt'); refreshSheet(); } else toast('Nicht genug Kronen.'); },
+    hatch: (d) => { if (FR.startHatch(S, +d.i)) toast('Das Ei wird ausgebrütet'); },
+    hatchspeed: () => { const c = FR.speedupCost(FR.hatchRemaining(S)); if (FR.speedupHatch(S)) toast(c ? 'Beschleunigt für ' + c + ' Kronen' : 'Gratis geschlüpft'); else toast('Nicht genug Kronen.'); },
+    pet: (d) => petSheet(+d.id),
+    setpet: (d) => { S.pet = +d.id; closeSheet(); toast('Neuer Begleiter: ' + FR.PETS[FR.activePet(S).species].name); },
+    releasepet: (d) => { const g = FR.releasePet(S, +d.id); if (g) { closeSheet(); toast('Freigelassen · +' + fmt(g) + ' Gold'); } },
+    buyhammer: (d) => { const n = FR.buyHammers(S, d.o); if (n) toast('+' + n + ' Hämmer'); else toast('Nicht genug Kronen.'); },
+    buyegg: () => { const e = FR.buyEgg(S); if (e) toast(tierName(e.tier) + '-Ei erhalten'); else toast('Nicht genug Kronen.'); },
     filter: (d) => { rosterFilter = d.f; },
     build: (d) => { if (FR.startUpgrade(S, d.b)) toast(FR.BUILDINGS[d.b].name + ': Ausbau gestartet'); },
     speed: (d) => { const c = FR.speedupCost(FR.remaining(S, d.b)); if (FR.speedup(S, d.b)) toast(c ? 'Beschleunigt für ' + c + ' Kronen' : 'Gratis fertiggestellt'); else toast('Nicht genug Kronen.'); },
@@ -713,18 +861,18 @@
     if (FR.sfx && !['open', 'sound'].includes(b.dataset.act)) FR.sfx.play('click');
     fn(b.dataset);
     save();
-    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'team-in'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
+    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'anvil', 'anvilup', 'anvilspeed', 'pet'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
   });
 
   // ---------- Uhr ----------
   function updateTimers() {
     document.querySelectorAll('[data-until]').forEach((n) => (n.textContent = fmtTime((+n.dataset.until - now()) / 1000)));
     document.querySelectorAll('[data-prog]').forEach((n) => {
-      const x = S.buildings[n.dataset.prog];
-      if (x.until) n.style.width = Math.min(100, ((now() - x.start) / (x.until - x.start)) * 100) + '%';
+      const k = n.dataset.prog, x = k === 'anvil' ? S.anvil : k === 'hatch' ? S.hatch : S.buildings[k];
+      if (x && x.until) n.style.width = Math.min(100, ((now() - x.start) / (x.until - x.start)) * 100) + '%';
     });
     document.querySelectorAll('[data-speed]').forEach((n) => {
-      const c = FR.speedupCost(FR.remaining(S, n.dataset.speed));
+      const k = n.dataset.speed, c = FR.speedupCost(k === 'anvil' ? FR.anvilRemaining(S) : k === 'hatch' ? FR.hatchRemaining(S) : FR.remaining(S, k));
       n.innerHTML = c ? 'Beschleunigen ' + kron(c) : 'Gratis fertigstellen';
     });
   }
@@ -733,6 +881,8 @@
     const ev = FR.tick(S);
     for (const e of ev) {
       if (e.type === 'built') toast(FR.BUILDINGS[e.b].name + ' ist jetzt Stufe ' + e.lvl + '!');
+      if (e.type === 'anvil') toast('Amboss ist jetzt Stufe ' + S.anvil.lvl + '!');
+      if (e.type === 'hatched') toast('Geschlüpft: ' + FR.PETS[e.pet.species].name + ' (' + tierName(e.pet.tier) + ')');
       if (e.type === 'help') toast(esc(e.who) + ' hilft beim Bau: ' + FR.BUILDINGS[e.b].name);
     }
     const dayChanged = lastDay !== S.day;
@@ -748,7 +898,7 @@
   // ---------- Start ----------
   function start(data) {
     const stored = FR.load();
-    S = data && data.v === 1 ? data : null;
+    S = data && data.v === 1 ? FR.migrate(data) : data && data.v === 2 ? data : null;
     if (stored && (!S || stored.lastTick > S.lastTick)) S = stored;
     if (!S) S = FR.newState();
     FR.tick(S);

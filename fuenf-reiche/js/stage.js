@@ -10,7 +10,8 @@
     if (u.isBoss) {
       return `<img src="art/bosses/${u.nation}.webp" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:FR.bossSvg({nation:'${u.nation}'})}))">`;
     }
-    return `<img src="art/sprites/${u.heroId}.webp" alt="" draggable="false" onerror="this.onerror=null;this.src='art/heroes/${u.heroId}.webp'">`;
+    const id = FR.lookId ? FR.lookId(u.heroId, u.look) : u.heroId;
+    return `<img src="art/sprites/${id}.webp" alt="" draggable="false" onerror="this.onerror=null;this.src='art/heroes/${id}.webp'">`;
   }
 
   // Aufstellung: Nahkämpfer vorne, Fernkämpfer hinten; Tiefe (y) bestimmt Größe und Reihenfolge
@@ -26,6 +27,8 @@
     return pos;
   }
 
+  // Farbe der Ausrüstungs-Aura (Durchschnitt der Gegenstände) und der Waffe
+  const GEAR_COLOR = ['transparent', '#b98cff', '#ff7a3a', '#ffe9a0'];
   FR.battleStage = function (arena, battle) {
     const units = arena.querySelector('.units'), fx = arena.querySelector('.fx'), world = arena.querySelector('.world');
     const node = {}, unitOf = {};
@@ -54,8 +57,8 @@
         const s = u.isBoss ? 1 : 0.74 + (y - 0.62) * 1.0;
         const nat = FR.NATIONS[u.nation] || {};
         const d = document.createElement('div');
-        d.className = 'ft s' + side + (u.isBoss ? ' boss' : '') + ' t' + (u.isBoss ? 6 : Math.max(0, FR.tierIdx(u.tier)));
-        d.style.cssText = `left:${x}%;top:${y * 100}%;--s:${s.toFixed(3)};z-index:${Math.round(y * 100)};--nc:${nat.color || '#fff'};--tc:${u.tier ? FR.tier(u.tier).color : '#e8453c'}`;
+        d.className = 'ft s' + side + (u.isBoss ? ' boss' : '') + (u.isPet ? ' pet' : '') + ' t' + (u.isBoss ? 6 : Math.max(0, FR.tierIdx(u.tier))) + (u.look ? ' g' + u.look : '');
+        d.style.cssText = `left:${x}%;top:${y * 100}%;--s:${(s * (u.isPet ? 0.62 : 1)).toFixed(3)};z-index:${Math.round(y * 100)};--nc:${nat.color || '#fff'};--tc:${u.tier ? FR.tier(u.tier).color : '#e8453c'};--gc:${GEAR_COLOR[u.look || 0]}`;
         d.innerHTML = `<div class="shadow"></div><div class="mv"><div class="body" style="animation-delay:-${(Math.random() * 2).toFixed(2)}s">${spriteHtml(u)}</div><div class="bubble"></div>
           ${u.isBoss ? '' : `<div class="hud"><span class="tg">${u.tier ? FR.tier(u.tier).name.replace('Elite SS+', 'E') : ''}</span><i class="hp"><b></b></i></div>`}</div>`;
         units.appendChild(d);
@@ -207,11 +210,20 @@
       if (p >= 4) vx.glowBall(c.x, c.y, E.c, 22 + p * 5, 0.25);
       if (p >= 5 && k === 'melee') vx.ring(f.x, f.y, E.c, 6, 34 + p * 4, 0.35, 2);
       if (crit && p >= 3) vx.strike(elOf(src), f.x, f.y, c.h, Math.max(0, p - 3));
+      // Waffe des Champions: je seltener, desto prächtiger der Treffer in der Waffenfarbe
+      if (src.weapon) {
+        const wi = FR.tierIdx(src.weapon), wc = FR.tier(src.weapon).color;
+        if (wi >= 1) vx.sparks(c.x, c.y, wc, wi * 2, 160 + wi * 40);
+        if (wi >= 3) vx.glowBall(c.x, c.y, wc, 14 + wi * 5, 0.22);
+        if (wi >= 5) vx.ring(f.x, f.y, wc, 6, 30 + wi * 5, 0.35, 2);
+        if (wi >= 6) vx.motes(c.x, c.y, '#fff6c8', 6, 26, 90);
+      }
     }
     // Dauerhafte Aura ab Stufe S: aufsteigende Lichtfunken in der Elementfarbe
     const aura = setInterval(() => {
       if (!arena.isConnected) { clearInterval(aura); return; }
       for (const u of battle.all()) {
+        if (u.look && u.alive && Math.random() < 0.18 + u.look * 0.18) { const r = at(u.key, 0.6); vx.motes(r.x, r.y, GEAR_COLOR[u.look], u.look, r.w * 0.3, 30 + u.look * 12, 1.2); }
         const p = pw(u);
         if (p < 3 || !u.alive || u.isBoss || Math.random() > (p - 2) * 0.22) continue;
         const r = at(u.key, 0.7);
@@ -224,8 +236,9 @@
       const t = now();
       if (t - lastCut < 1300 || speed >= 4) return false;
       lastCut = t;
+      if (u.isPet) return false;
       const h = FR.HERO[u.heroId];
-      const img = u.isBoss ? `art/bosses/${u.nation}.webp` : `art/heroes/${u.heroId}.webp`;
+      const img = u.isBoss ? `art/bosses/${u.nation}.webp` : `art/heroes/${FR.lookId ? FR.lookId(u.heroId, u.look) : u.heroId}.webp`;
       const nat = FR.NATIONS[u.nation] || {};
       const e = document.createElement('div');
       e.className = 'cutin' + (u.isBoss ? ' foe' : '');
@@ -307,7 +320,7 @@
               sfx(k === 'bullet' ? 'shot' : k);
             }
             setTimeout(() => {
-              if (k === 'melee') slash(tgt.key, src.side === 0 ? 1 : -1, src.isBoss ? '#ff5a4a' : color);
+              if (k === 'melee') slash(tgt.key, src.side === 0 ? 1 : -1, src.isBoss ? '#ff5a4a' : src.weapon && FR.tierIdx(src.weapon) >= 2 ? FR.tier(src.weapon).color : color);
               burst(tgt.key, k === 'melee' ? '#fff3d0' : color, big);
               impactFx(src, tgt, p, k, e.crit, sk);
               flash(tgt.key);
