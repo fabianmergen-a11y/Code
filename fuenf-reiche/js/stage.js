@@ -10,6 +10,7 @@
     if (u.isBoss) {
       return `<img src="art/bosses/${u.nation}.webp" alt="" draggable="false" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:FR.bossSvg({nation:'${u.nation}'})}))">`;
     }
+    if (u.isPet && FR.petSrc) return `<img src="${FR.petSrc(u.nation, u.tier)}" alt="" draggable="false" onerror="${FR.petFallback(u.nation)}">`;
     const id = FR.lookId ? FR.lookId(u.heroId, u.look) : u.heroId;
     return `<img src="art/sprites/${id}.webp" alt="" draggable="false" onerror="this.onerror=null;this.src='art/heroes/${id}.webp'">`;
   }

@@ -168,6 +168,8 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 - `art/heroes/` – Heldenbilder (Ganzkörper), `art/sprites/` – freigestellte Helden für den Kampf
 - `art/bg/` – Kampfschauplätze je Kapitel und Titelbild, `art/bosses/`, `art/chests/`, `art/buildings/`
 - `art/items/` – 56 Gegenstandsbilder (8 Plätze × 7 Seltenheiten), `art/ui/` – Amboss und Ei, `art/sprites/pet_*` – Begleiter-Tiere
+- `art/sprites/pet_<art>_<0..6>.webp` – je Tier ein eigenes Bild pro Seltenheit (C bis Elite: Rüstung, Aura, Heiligenschein); fehlt eins, gilt `pet_<art>.webp`
+- `art/ui/seal_<reich>.webp` – Set-Siegel, `art/ui/ev_<besonderheit>.webp` – Symbole der Wochen-Ereignisse, `art/bg/banner_pass.webp` und `art/bg/banner_<reich>.webp` – Banner für Saison-Pass und Reich der Woche
 - `sim/balance.js` – Balance-Simulation
 
 ## Nächste Schritte für Reddit

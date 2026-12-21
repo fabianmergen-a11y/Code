@@ -192,10 +192,15 @@
   FR.LOOKS = { wendel: 3 };
   FR.lookId = (id, look) => (look && FR.LOOKS[id] ? id + '_g' + Math.min(look, FR.LOOKS[id]) : id);
   FR.itemImg = (it, cls) => `<span class="item t${FR.tierIdx(it.tier)}${cls ? ' ' + cls : ''}" style="--tc:${FR.tier(it.tier).color}"><img src="art/items/${it.slot}_${FR.tierIdx(it.tier)}.webp" alt="" draggable="false"></span>`;
-  FR.petImg = (species, tier, cls) => `<span class="petimg${cls ? ' ' + cls : ''}" style="--tc:${FR.tier(tier).color};--nc:${FR.NATIONS[species].color}"><img src="art/sprites/pet_${species}.webp" alt="" draggable="false"></span>`;
+  // Begleiter: eigenes Bild je Seltenheit (pet_<art>_<stufe>.webp), sonst das Grundbild
+  FR.petSrc = (species, tier) => `art/sprites/pet_${species}${tier && FR.tierIdx(tier) >= 0 ? '_' + FR.tierIdx(tier) : ''}.webp`;
+  FR.petFallback = (species) => `this.onerror=null;this.src='art/sprites/pet_${species}.webp'`;
+  FR.petImg = (species, tier, cls) => `<span class="petimg${cls ? ' ' + cls : ''}" style="--tc:${FR.tier(tier).color};--nc:${FR.NATIONS[species].color}"><img src="${FR.petSrc(species, tier)}" onerror="${FR.petFallback(species)}" alt="" draggable="false"></span>`;
+  // Set-Siegel und Ereignis-Bilder
+  FR.sealImg = (n, cls) => `<img class="seal${cls ? ' ' + cls : ''}" src="art/ui/seal_${n}.webp" alt="" draggable="false">`;
   const svgFigure = FR.heroSvg;
   FR.heroSvg = function (heroId, opts = {}) {
-    if (String(heroId).startsWith('pet_')) return `<span class="sprite art pet"><img src="art/sprites/${heroId}.webp" alt="" loading="lazy"></span>`;
+    if (String(heroId).startsWith('pet_')) { const sp = String(heroId).slice(4); return `<span class="sprite art pet"><img src="${FR.petSrc(sp, opts.tier)}" onerror="${FR.petFallback(sp)}" alt="" loading="lazy"></span>`; }
     const h = FR.HERO[heroId];
     if (!h) return svgFigure(heroId, opts);
     const cls = 'sprite art' + (opts.enemy ? ' foe' : '') + (opts.mono ? ' mono' : '') + (h.tier === 'E' ? ' elite' : '');

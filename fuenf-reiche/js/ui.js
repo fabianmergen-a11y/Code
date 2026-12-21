@@ -150,11 +150,12 @@
     return 'Weiter so! Jede 10. Stufe wartet ein Anführer mit Extra-Belohnung.';
   }
   const champLook = () => FR.gearLook(S.gear);
-  const fig = (id, foe, i, len, look) => `<img src="art/sprites/${FR.lookId(id, look)}.webp" alt="" style="--i:${i};--n:${len}" class="${foe ? 'foe' : ''}${String(id).startsWith('pet_') ? ' petfig' : ''}" onerror="this.remove()">`;
+  const fig = (id, foe, i, len, look, tier) => { const pet = String(id).startsWith('pet_');
+    return `<img src="${pet ? FR.petSrc(id.slice(4), tier) : `art/sprites/${FR.lookId(id, look)}.webp`}" alt="" style="--i:${i};--n:${len}" class="${foe ? 'foe' : ''}${pet ? ' petfig' : ''}" onerror="${pet ? `if(this.dataset.f)this.remove();else{this.dataset.f=1;this.src='art/sprites/${id}.webp'}` : 'this.remove()'}">`; };
   function slotBtn(sl) {
     const it = S.gear[sl.id];
     return `<button class="gslot${it ? ' has t' + FR.tierIdx(it.tier) : ''}" data-act="slot" data-s="${sl.id}" aria-label="${esc(sl.name)}" style="${it ? '--tc:' + tierColor(it.tier) : ''}">
-      ${it ? FR.itemImg(it) + `<span class="glv">Lv ${it.lvl}</span>` + (it.set ? `<span class="gset" style="--nc:${FR.NATIONS[it.set].color}" title="${FR.NATIONS[it.set].name}"></span>` : '') : `<span class="gempty">${esc(sl.name)}</span>`}</button>`;
+      ${it ? FR.itemImg(it) + `<span class="glv">Lv ${it.lvl}</span>` + (it.set ? `<span class="gset" style="--nc:${FR.NATIONS[it.set].color}" title="${FR.NATIONS[it.set].name}">${FR.sealImg(it.set)}</span>` : '') : `<span class="gempty">${esc(sl.name)}</span>`}</button>`;
   }
   const STOP_OPTS = [['A', 'A'], ['S', 'S'], ['SS', 'SS'], ['SS+', 'SS+'], ['E', 'Elite'], ['nie', 'Nie']];
   const stopLabel = () => (STOP_OPTS.find((o) => o[0] === (S.autoStop || 'SS')) || STOP_OPTS[2])[1];
@@ -246,7 +247,7 @@
         ${FR.isBossStage(n) ? '<span class="bosstag">Anführer</span>' : ''}
       </div>
       <div class="path">${dots}</div>
-      <div class="lineup"><div class="side me">${me.map((u, i) => fig(u.heroId, false, i, me.length, u.look)).join('')}</div><div class="side foe">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div></div>
+      <div class="lineup"><div class="side me">${me.map((u, i) => fig(u.heroId, false, i, me.length, u.look, u.tier)).join('')}</div><div class="side foe">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div></div>
       <div class="vsbar"><div><small>Dein Champion</small><b class="${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</b></div><span class="vs">VS</span><div class="r"><small>Gegner</small><b>${fmt(enP)}</b></div></div>
     </section>
     ${enemy.trait ? `<div class="trait sec"><b>Anführer: ${esc(enemy.trait.name)}</b><p class="small">${esc(enemy.trait.text)}</p><p class="small"><b>Konter:</b> ${esc(enemy.trait.counter)}</p></div>` : ''}
@@ -273,7 +274,7 @@
     return `<div class="icard t${FR.tierIdx(it.tier)}" style="--tc:${tierColor(it.tier)}">
       ${label ? `<small class="ilab">${label}</small>` : ''}${FR.itemImg(it, 'big')}
       <b class="iname">${esc(FR.itemName(it))}</b><span class="itier">${tierName(it.tier)} · ${esc(FR.SLOT[it.slot].name)} · Lv ${it.lvl}</span>
-      <ul><li>${mainText(it)}</li>${subText(it).map((t) => `<li>${t}</li>`).join('')}</ul>${it.set ? `<span class="iset" style="--nc:${FR.NATIONS[it.set].color}">${FR.nationBadge(it.set, 'sm')}Set ${FR.NATIONS[it.set].name}</span>` : ''}</div>`;
+      <ul><li>${mainText(it)}</li>${subText(it).map((t) => `<li>${t}</li>`).join('')}</ul>${it.set ? `<span class="iset" style="--nc:${FR.NATIONS[it.set].color}">${FR.sealImg(it.set)}Set ${FR.NATIONS[it.set].name}</span>` : ''}</div>`;
   }
   function forgeSheet(fresh) {
     const it = S.pending;
@@ -338,18 +339,18 @@
   function setLine() {
     const c = FR.setCounts(S.gear), ids = Object.keys(c).sort((a, b) => c[b] - c[a]);
     const chips = ids.filter((n) => c[n] >= 1).slice(0, 3).map((n) => { const st = FR.setStep(c[n]);
-      return `<span class="setchip${st ? ' on' : ''}" style="--nc:${FR.NATIONS[n].color}">${FR.nationBadge(n, 'sm')}${c[n]}/${FR.SET_STEPS.find((x) => x > st) || 8}</span>`; }).join('');
+      return `<span class="setchip${st ? ' on' : ''}" style="--nc:${FR.NATIONS[n].color}">${FR.sealImg(n)}${c[n]}/${FR.SET_STEPS.find((x) => x > st) || 8}</span>`; }).join('');
     const b = FR.setBonus(S.gear);
     return `<button class="setline" data-act="sets"><b>Sets</b>${chips || '<span class="small muted">noch keine</span>'}<small>${b ? esc(bonusTxt(b)) : 'ab 2 Teilen eines Reichs'}</small></button>`;
   }
   function setSheet() {
     const c = FR.setCounts(S.gear);
     const rows = FR.NATION_IDS.map((n) => { const nat = FR.NATIONS[n], st = FR.setStep(c[n] || 0);
-      return `<div class="setrow" style="--nc:${nat.color}"><div class="h-row">${FR.nationBadge(n, 'sm')}<b class="grow">${nat.name}</b><span class="small">${c[n] || 0} ${(c[n] || 0) === 1 ? 'Teil' : 'Teile'}</span></div>
+      return `<div class="setrow" style="--nc:${nat.color}"><div class="h-row">${FR.sealImg(n, 'md')}<b class="grow">${nat.name}</b><span class="small">${c[n] || 0} ${(c[n] || 0) === 1 ? 'Teil' : 'Teile'}</span></div>
         <div class="setsteps">${FR.SET_STEPS.map((k) => `<span class="${st >= k ? 'on' : ''}${st === k ? ' cur' : ''}"><b>${k}</b> ${esc(bonusTxt(FR.SET_BONUS[n][k]))}</span>`).join('')}</div></div>`; }).join('');
     const ev = FR.eventOf(S);
     sheet(`<h2>Ausrüstungs-Sets</h2>
-      <p class="small" style="margin:6px 0 10px">Jedes geschmiedete Teil gehört zu einem der fünf Reiche (farbiger Punkt am Platz). Trägst du mehrere Teile desselben Reichs, bekommt dein Champion einen Bonus. Es gilt die höchste erreichte Stufe; zwei Sets gleichzeitig sind möglich, zum Beispiel 4 + 4.</p>
+      <p class="small" style="margin:6px 0 10px">Jedes geschmiedete Teil gehört zu einem der fünf Reiche (Siegel am Platz). Trägst du mehrere Teile desselben Reichs, bekommt dein Champion einen Bonus. Es gilt die höchste erreichte Stufe; zwei Sets gleichzeitig sind möglich, zum Beispiel 4 + 4.</p>
       ${rows}
       <p class="small muted" style="margin-top:10px">Das Reich eines Teils ist zufällig. ${FR.isUnlocked(S, 'ereignis') ? `Diese Woche gehören ${Math.round(FR.SET_EVENT_SHARE * 100)} % der geschmiedeten Teile zu ${FR.NATIONS[ev.realm].name} (Reich der Woche).` : 'Ab dem Wochen-Ereignis gibt es jede Woche ein Reich, das öfter vorkommt.'} Der Set-Bonus zählt beim Vergleich „Kampfkraft +/−“ schon mit.</p>`);
   }
@@ -385,7 +386,7 @@
     };
     const rows = Array.from({ length: FR.PASS_LEVELS }, (_, i) => i + 1).map((lv) => `<div class="prow${lv === l ? ' now' : ''}${lv <= l ? ' done' : ''}"><span class="plv">${lv}</span>${cell('free', lv)}${cell('prem', lv)}</div>`).join('');
     const n = FR.passClaimable(S), cap = FR.passCap(S);
-    sheet(`<h2>Saison-Pass</h2>
+    sheet(`<div class="banner" style="background-image:url(art/bg/banner_pass.webp)"><h2>Saison-Pass</h2></div>
       <p class="small muted">Saison endet in <b data-until="${FR.seasonEnd(FR.now(S))}"></b></p>
       <div class="card" style="margin:10px 0"><div class="h-row"><b>Stufe ${l} von ${FR.PASS_LEVELS}</b><span class="small">${max ? 'Alles erreicht' : fmt(Math.floor(p.xp % FR.PASS_XP)) + ' / ' + FR.PASS_XP + ' Punkte'}</span></div>
         <div class="bar" style="margin:6px 0"><i style="width:${max ? 100 : ((p.xp % FR.PASS_XP) / FR.PASS_XP) * 100}%"></i></div>
@@ -401,18 +402,18 @@
   // ---------- Wochen-Ereignis ----------
   function eventTile() {
     const ev = FR.eventOf(S), nat = FR.NATIONS[ev.realm];
-    return `<button class="tile evtile" data-act="event" style="--nc:${nat.color}"><span class="ti">${FR.nationBadge(ev.realm, 'sm')}</span><b>${esc(ev.mod.name)}</b><small>Reich der Woche: ${nat.name}</small>${FR.eventClaimable(S) ? '<span class="badge">!</span>' : ''}</button>`;
+    return `<button class="tile evtile" data-act="event" style="--nc:${nat.color}"><span class="ti"><img src="art/ui/ev_${ev.mod.id}.webp" alt=""></span><b>${esc(ev.mod.name)}</b><small>Reich der Woche: ${nat.name}</small>${FR.eventClaimable(S) ? '<span class="badge">!</span>' : ''}</button>`;
   }
   function eventSheet() {
     const ev = FR.eventOf(S), nat = FR.NATIONS[ev.realm], e = FR.event(S), my = FR.HERO[S.champ].nation === ev.realm;
     const rows = FR.EVENT_TASKS.map((t) => { const pr = Math.min(t.goal, e.p[t.id] || 0), done = pr >= t.goal, got = e.c[t.id];
       return `<div class="qrow"><div><b>${esc(FR.eventTaskText(S, t))}</b><div class="bar" style="margin-top:6px"><i style="width:${(pr / t.goal) * 100}%"></i></div><span class="small muted">${fmt(pr)} / ${fmt(t.goal)} · ${esc(FR.rewardText(t.reward))}</span></div>
         <button class="btn ${done && !got ? 'main' : ''}" data-act="evclaim" data-t="${t.id}" ${done && !got ? '' : 'disabled'}>${got ? 'Erledigt' : 'Abholen'}</button></div>`; }).join('');
-    sheet(`<h2>Wochen-Ereignis</h2><p class="small muted">Neues Ereignis in <b data-until="${ev.end}"></b></p>
-      <div class="evhead" style="--nc:${nat.color}">${FR.nationBadge(ev.realm)}<div><small>Reich der Woche</small><b>${nat.name}</b>
+    sheet(`<div class="banner" style="background-image:url(art/bg/banner_${ev.realm}.webp)"><h2>Wochen-Ereignis</h2></div><p class="small muted">Neues Ereignis in <b data-until="${ev.end}"></b></p>
+      <div class="evhead" style="--nc:${nat.color}">${FR.sealImg(ev.realm, 'lg')}<div><small>Reich der Woche</small><b>${nat.name}</b>
         <p class="small">Champions aus ${nat.name}: <b>${esc(bonusTxt(FR.EVENT_REALM_BONUS))}</b>. ${Math.round(FR.SET_EVENT_SHARE * 100)} % der geschmiedeten Teile gehören zum Set ${nat.name}.</p>
         <p class="small ${my ? 'hi' : 'muted'}">${my ? 'Dein Champion bekommt den Bonus.' : 'Dein Champion ist aus ' + FR.NATIONS[FR.HERO[S.champ].nation].name + ' und bekommt den Bonus nicht.'}</p></div></div>
-      <div class="card" style="margin:10px 0"><b>${esc(ev.mod.name)}</b><p class="small">${esc(ev.mod.text)}</p></div>
+      <div class="card evmod" style="margin:10px 0"><img src="art/ui/ev_${ev.mod.id}.webp" alt=""><div><b>${esc(ev.mod.name)}</b><p class="small">${esc(ev.mod.text)}</p></div></div>
       <div class="gap">${rows}</div>
       <div class="qrow" style="margin-top:12px;background:#ffd23f22"><div><b>Alle vier erledigt</b><p class="small muted">${esc(FR.rewardText(FR.EVENT_BONUS))}</p></div>
         <button class="btn main" data-act="evbonus" ${FR.eventBonusReady(S) ? '' : 'disabled'}>${e.bonus ? 'Erledigt' : 'Abholen'}</button></div>

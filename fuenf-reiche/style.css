@@ -673,7 +673,8 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .rrbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;line-height:1.1}.rrbtn .cost{display:inline-flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap}.rrbtn .cost .ic{width:16px;height:16px}
 
 /* Ausrüstungs-Sets */
-.gslot .gset{position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;background:var(--nc);border:2px solid #0b0810;box-shadow:0 0 6px var(--nc)}
+.gslot .gset{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;filter:drop-shadow(0 0 4px var(--nc)) drop-shadow(0 1px 2px #000)}
+.gslot .gset .seal{width:100%;height:100%}
 .icard .iset{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:11px;font-weight:900;color:var(--nc);border:1px solid var(--nc);border-radius:999px;padding:1px 8px 1px 3px}
 .icard .iset .nbadge,.setchip .nbadge{width:16px;height:16px}
 .setline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;margin-top:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--rim);background:rgba(0,0,0,.35);text-align:left}
@@ -724,3 +725,13 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .pcell .ok,.pcell .lk{position:absolute;top:2px;right:4px;font-style:normal;font-size:11px;color:var(--green)}
 .pcell .lk{color:var(--soft)}
 .pcell .lk .ic{width:12px;height:12px}
+
+/* Bilder: Set-Siegel, Banner, Ereignis-Symbole */
+.seal{width:18px;height:18px;object-fit:contain;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.seal.md{width:28px;height:28px}
+.seal.lg{width:56px;height:56px}
+.banner{position:relative;height:120px;margin:-4px -4px 8px;border-radius:14px;background:center/cover no-repeat;display:flex;align-items:flex-end;padding:10px 14px;overflow:hidden;box-shadow:inset 0 -60px 50px -20px rgba(10,6,12,.92)}
+.banner h2{margin:0;text-shadow:0 2px 6px #000}
+.evtile .ti img,.tile .ti img{width:30px;height:30px;object-fit:contain}
+.evmod{display:flex;gap:10px;align-items:center}
+.evmod img{width:52px;height:52px;object-fit:contain;flex:none}
