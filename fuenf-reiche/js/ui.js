@@ -301,7 +301,35 @@
   function slotSheet(sid) {
     const it = S.gear[sid], sl = FR.SLOT[sid];
     sheet(`<h2>${esc(sl.name)}</h2>${it ? `<div class="cmp one">${itemCard(it)}</div>` : '<p class="muted" style="margin:10px 0">Noch nichts angelegt. Schmiede am Amboss.</p>'}
-      <p class="small muted" style="margin-top:10px">${sl.main === 'atk' ? 'Hauptwert: Angriff' : 'Hauptwert: Leben'}. Seltenere Gegenstände haben mehr Zusatzwerte und sehen prächtiger aus. Die Gegenstandsstufe folgt deiner Kampagnenstufe.</p>`);
+      ${FR.canReroll(it) ? `<button class="btn main" style="margin-top:10px" data-act="reroll" data-s="${sid}">${FR.icon('hammer')} Umschmieden</button>` : ''}
+      <p class="small muted" style="margin-top:10px">${sl.main === 'atk' ? 'Hauptwert: Angriff' : 'Hauptwert: Leben'}. Seltenere Gegenstände haben mehr Zusatzwerte und sehen prächtiger aus. Die Gegenstandsstufe folgt deiner Kampagnenstufe.${it && !FR.canReroll(it) ? ' C-Teile haben keine Zusatzwerte und lassen sich nicht umschmieden.' : ''}</p>`);
+  }
+  // Umschmieden: Zusatzwerte neu würfeln, optional einen festhalten
+  let rrLock = null;
+  const rollText = (r) => `+${(r.v * 100).toFixed(1).replace('.', ',')} % ${FR.SUBSTATS[r.k].name}`;
+  function rerollSheet(sid) {
+    const it = S.gear[sid];
+    if (!it) return;
+    const res = S.reroll && S.reroll.slot === sid ? S.reroll : null;
+    const rolls = FR.itemRolls(it);
+    if (rrLock != null && !rolls[rrLock]) rrLock = null;
+    const lockable = FR.canLock(it), c = FR.rerollCost(it, rrLock), ti = FR.tierIdx(it.tier);
+    const lockRows = rolls.map((r, i) => `<button class="lockrow${rrLock === i ? ' on' : ''}" data-act="rrlock" data-i="${i}" ${lockable ? '' : 'disabled'}><span>${rollText(r)}</span><span class="lk">${rrLock === i ? FR.icon('schloss') + ' fest' : lockable ? 'festhalten' : ''}</span></button>`).join('');
+    const btn = `<button class="btn main big rrbtn" data-act="rrgo" data-s="${sid}" ${S.hammers >= c.hammers && S.kronen >= c.kronen ? "" : "disabled"}><span>Umschmieden</span><span class="cost">${FR.icon("hammer")}${c.hammers}${c.kronen ? " + " + kron(c.kronen) : ""}</span></button>`;
+    if (res) {
+      const ni = FR.rerollItem(S), d = FR.rerollDelta(S);
+      sheet(`<h2>Umschmieden</h2>
+        <div class="cmp">${itemCard(ni, 'Neu')}${itemCard(it, 'Jetzt')}</div>
+        <p class="delta ${d >= 0 ? 'hi' : 'lo'}">Kampfkraft ${d >= 0 ? '+' : '−'}${fmt(Math.abs(d))}</p>
+        <div class="row" style="justify-content:center;gap:10px"><button class="btn go" data-act="rrok">Übernehmen</button><button class="btn" data-act="rrno" data-s="${sid}">Alte behalten</button></div>
+        <p class="small muted center" style="margin-top:8px">Erst mit „Übernehmen“ ändert sich dein Teil.</p>`, { reroll: sid });
+      return;
+    }
+    sheet(`<h2>Umschmieden</h2><div class="cmp one">${itemCard(it)}</div>
+      <p class="small" style="margin:10px 0 6px">Die ${FR.ITEM_SUBS[ti]} Zusatzwerte werden neu gewürfelt (Art und Höhe). Platz, Seltenheit, Stufe und Hauptwert bleiben. Du entscheidest danach, ob du das Ergebnis übernimmst.</p>
+      <div class="locks">${lockRows}</div>
+      <p class="small muted" style="margin:6px 0 10px">${lockable ? `Einen Wert festhalten kostet zusätzlich ${kron(FR.LOCK_KRONEN[ti])}. Er bleibt genau so, die anderen werden neu gewürfelt.` : 'Bei nur einem Zusatzwert gibt es nichts festzuhalten.'}</p>
+      ${btn}<p class="small muted" style="margin-top:6px">Du hast ${FR.icon('hammer')}${fmt(S.hammers)}</p>`, { reroll: sid });
   }
   function anvilSheet() {
     const L = S.anvil.lvl, o = FR.anvilOdds(L), max = L >= FR.BAL.anvilMax, on = max ? null : FR.anvilOdds(L + 1);
@@ -1033,6 +1061,11 @@
     equip: () => { const it = S.pending; const r = FR.equipPending(S); if (r) { closeSheet(); toast(esc(FR.itemName(it)) + ' angelegt' + (r.gold ? ' · +' + fmt(r.gold) + ' Gold' : '')); gearFlash(it); } },
     sell: () => { const g = FR.sellPending(S); closeSheet(); if (g) toast('+' + fmt(g) + ' Gold'); },
     slot: (d) => slotSheet(d.s),
+    reroll: (d) => { rrLock = null; rerollSheet(d.s); },
+    rrlock: (d) => { rrLock = rrLock === +d.i ? null : +d.i; rerollSheet(S.reroll ? S.reroll.slot : sheetCtx && sheetCtx.reroll); },
+    rrgo: (d) => { const r = FR.reroll(S, d.s, rrLock); if (r !== true) toast(r); rerollSheet(d.s); },
+    rrok: () => { const sid = S.reroll && S.reroll.slot; if (FR.rerollAccept(S)) { toast('Neue Werte übernommen'); gearFlash(S.gear[sid]); rerollSheet(sid); } },
+    rrno: (d) => { FR.rerollDiscard(S); rerollSheet(d.s); },
     anvil: () => anvilSheet(),
     anvilup: () => { if (FR.upgradeAnvil(S)) { toast('Amboss wird verbessert'); refreshSheet(); } },
     anvilspeed: () => { const c = FR.speedupCost(FR.anvilRemaining(S)); if (FR.speedupAnvil(S)) { toast(c ? 'Beschleunigt für ' + c + ' Kronen' : 'Gratis fertiggestellt'); refreshSheet(); } else toast('Nicht genug Kronen.'); },
@@ -1114,7 +1147,7 @@
     if (FR.sfx && !['open', 'sound'].includes(b.dataset.act)) FR.sfx.play('click');
     fn(b.dataset);
     save();
-    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
+    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
   });
 
   // ---------- Uhr ----------

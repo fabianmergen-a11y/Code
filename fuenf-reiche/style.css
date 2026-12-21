@@ -662,3 +662,12 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .pbname{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbcell{height:22px;border-radius:6px;display:grid;place-items:center;font-size:9px;font-weight:900;background:rgba(0,0,0,.35);color:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.08)}
 .pbcell.on{background:var(--tc);color:#120a0a;box-shadow:0 0 8px color-mix(in srgb,var(--tc) 60%,transparent)}
+/* Umschmieden */
+.locks{display:grid;gap:6px}
+.lockrow{display:flex;justify-content:space-between;align-items:center;min-height:42px;padding:6px 12px;border-radius:12px;border:1px solid var(--rim);background:rgba(0,0,0,.35);color:var(--ink);font-weight:800;font-size:14px}
+.lockrow .lk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.lockrow .lk .ic{width:14px;height:14px}
+.lockrow.on{border-color:var(--gold);background:rgba(241,199,91,.14)}
+.lockrow.on .lk{color:var(--gold)}
+.lockrow:disabled{opacity:.8}
+.rrbtn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;line-height:1.1}.rrbtn .cost{display:inline-flex;align-items:center;gap:4px;font-size:14px;white-space:nowrap}.rrbtn .cost .ic{width:16px;height:16px}

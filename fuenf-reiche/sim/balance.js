@@ -1,7 +1,7 @@
 // Balance-Simulation: spielt einen Gratis-Spieler und einen zahlenden Spieler über 30 Tage durch.
 // Aufruf: node sim/balance.js
 const path = require('path');
-for (const f of ['data', 'battle', 'engine', 'community', 'nests']) require(path.join(__dirname, '..', 'js', f + '.js'));
+for (const f of ['data', 'battle', 'engine', 'community', 'nests', 'reroll']) require(path.join(__dirname, '..', 'js', f + '.js'));
 const FR = globalThis.FR;
 if (process.env.BAL) Object.assign(FR.BAL, JSON.parse(process.env.BAL));
 if (process.env.ODDS) Object.assign(FR.NORMAL_ODDS, JSON.parse(process.env.ODDS));
