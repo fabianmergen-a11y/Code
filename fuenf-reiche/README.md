@@ -159,5 +159,7 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 
 1. Reddit-Entwickler-Account anlegen und das Devvit-Payments-Template (`reddit/devvit-template-payments`) als Grundlage nehmen.
 2. Den Spielstand von `localStorage` in Devvits Redis-Speicher verschieben. Bündnisse, Arena und Ranglisten werden dann echte Spieler pro Subreddit.
+   - **Arena zwischen Spielern:** Jeder Spieler hinterlegt einen Verteidigungs-Stand (`FR.championSnapshot`: Champion, fertige Kampfwerte, Begleiter als JSON). Angreifer kämpfen lokal gegen diesen Stand, der Verteidiger muss nicht online sein. Im Prototyp liefert `FR.ArenaServer` (in `js/engine.js`) Computer-Stände; für Reddit werden nur `publish`, `opponents` und `leaderboard` auf Redis umgestellt: Hash `arena:snap:{userId}` für den Stand, sortierte Mengen `lb:arena`, `lb:stage` und `lb:power` für die Bestenlisten (Top 10 mit `zRange` absteigend, eigener Platz mit `zRank`). Das Kampfergebnis sollte auf dem Server nachgerechnet werden (gleicher Seed, gleiche `js/battle.js`), damit niemand Siege fälschen kann.
+   - **Bestenliste:** drei Ranglisten im Arena-Tab (Arena-Wertung, Kampagnenstufe, Kampfkraft), Top 10 und der eigene Platz, wöchentlich neu.
 3. Shop-Pakete als Devvit-Produkte in `products.json` anlegen und Reddit zur Prüfung vorlegen.
 4. Vor dem Start klären: Zulässigkeit von Truhen mit Zufallsinhalt in den Zielländern (zum Beispiel Belgien) und Reddits Regeln dazu.

@@ -628,22 +628,31 @@
 
   // ---------- Arena ----------
   let arenaOpps = null;
+  let lbKind = 'arena';
+  const LB_KINDS = [['arena', 'Arena', (v) => v], ['stage', 'Kampagne', (v) => 'Stufe ' + v], ['power', 'Kampfkraft', (v) => fmt(v)]];
   function viewArena() {
     arenaOpps = FR.arenaOpponents(S);
+    const def = S.arena.defense || FR.ArenaServer.publish(S);
     const rank = FR.arenaRank(S.arena.rating);
-    const rand = FR.rng(FR.weekId(now()) + 5);
-    const board = FR.NPC_NAMES.slice(0, 9).map((n, i) => ({ name: n, r: Math.round(1000 + rand() * 900 - i * 15) }));
-    board.push({ name: 'Du', r: S.arena.rating, me: true });
-    board.sort((x, y) => y.r - x.r);
+    const kind = LB_KINDS.find((k) => k[0] === lbKind);
+    const lb = FR.ArenaServer.leaderboard(S, lbKind);
+    const row = (m) => `<div class="lrow${m.me ? ' me' : ''}${m.rank <= 3 ? ' top' + m.rank : ''}"><b>${m.rank}</b><span class="n">${mini(m.champ, true)}${esc(m.name)}</span><span>${kind[2](m.v)}</span></div>`;
+    const rows = lb.top.map(row).join('') + (lb.me.rank > 10 ? '<div class="lgap">…</div>' + row(lb.me) : '');
     return `
     <section class="card sec rank"><span class="medal">${rank}</span><div><h2>${S.arena.rating}</h2><p class="muted">Arena-Wertung · ${S.arena.wins} Siege</p><p class="small">${S.arena.tickets} / ${FR.BAL.arenaTickets} Kämpfe heute</p></div></section>
+    <section class="card sec"><div class="h-row"><h3>Deine Verteidigung</h3><span class="small muted">Kampfkraft ${fmt(def.power)}</span></div>
+      <div class="minis" style="margin:8px 0">${def.side.units.map((u) => mini(u.heroId, true)).join('')}</div>
+      <p class="small muted">Andere Spieler greifen diesen Stand an, auch wenn du nicht online bist. Er wird bei jedem Arena-Kampf aktualisiert.</p>
+      <button class="btn" data-act="defense" style="margin-top:8px">Jetzt aktualisieren</button></section>
     <section class="sec"><h2 style="margin-bottom:10px">Gegner</h2><div class="gap">
       ${arenaOpps.map((o, i) => `<div class="card opp"><div><div class="row"><b>${esc(o.name)}</b><span class="small muted">${o.rating}</span></div>
         <div class="minis" style="margin:6px 0">${o.ids.map((id) => mini(id, true)).join('')}</div><span class="small">Kampfkraft <b class="pw ${o.power <= FR.teamPower(S) ? 'hi' : 'lo'}" style="font-size:15px">${fmt(o.power)}</b></span></div>
         <button class="btn red" data-act="arena" data-i="${i}" ${S.arena.tickets > 0 ? '' : 'disabled'}>Angreifen</button></div>`).join('')}
     </div></section>
-    <section class="card sec"><h3 style="margin-bottom:8px">Rangliste im Subreddit</h3><div class="list">${board.map((m, i) => `<div class="lrow${m.me ? ' me' : ''}"><b>${i + 1}</b><span class="n">${esc(m.name)}</span><span>${m.r}</span></div>`).join('')}</div>
-      <p class="small muted" style="margin-top:8px">Im Prototyp sind die Gegner Computer-Champions. In der Reddit-Version kämpfst du gegen gespeicherte Champions echter Spieler.</p></section>`;
+    <section class="card sec"><h3 style="margin-bottom:8px">Bestenliste im Subreddit</h3>
+      <div class="lbtabs">${LB_KINDS.map((k) => `<button class="chip${k[0] === lbKind ? ' on' : ''}" data-act="lb" data-k="${k[0]}">${k[1]}</button>`).join('')}</div>
+      <div class="list">${rows}</div>
+      <p class="small muted" style="margin-top:8px">Platz ${lb.me.rank} von ${lb.total}. Wöchentlich neu. Im Prototyp sind die anderen Spieler simuliert; in der Reddit-Version stehen hier echte Spieler des Subreddits, und du kämpfst gegen ihre gespeicherten Champions.</p></section>`;
   }
 
   const VIEWS = { kampf: viewKampf, held: viewHeld, festung: viewFestung, truhen: viewTruhen, buendnis: viewBuendnis, arena: viewArena };
@@ -871,7 +880,8 @@
   function fightArena(i) {
     if (S.arena.tickets <= 0 || battleOpen || !arenaOpps) return;
     const opp = arenaOpps[i];
-    const b = new FR.Battle(FR.buildSide(S), opp.side, { seed: now() });
+    FR.ArenaServer.publish(S);
+    const b = new FR.Battle(FR.buildSide(S), FR.snapshotSide(opp.snap), { seed: now() });
     runBattle(b, 'arena', (battle) => {
       const win = battle.winner === 0;
       const r = FR.arenaResult(S, opp, win);
@@ -929,6 +939,8 @@
     mile: (d) => { if (FR.claimMilestone(S, +d.i)) toast('Bündnis-Belohnung erhalten!'); },
     donate: () => { if (FR.donate(S)) toast('Danke für die Spende! +3 Kronen'); },
     arena: (d) => fightArena(+d.i),
+    lb: (d) => { lbKind = d.k; },
+    defense: () => { FR.ArenaServer.publish(S); toast('Verteidigung aktualisiert'); },
     quests: questSheet,
     claimq: (d) => { if (FR.claimQuest(S, d.q)) refreshSheet(); },
     qbonus: () => { if (FR.claimQuestBonus(S)) { toast('Bonus: Kronen und Kampftruhe!'); refreshSheet(); } },

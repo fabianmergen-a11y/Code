@@ -623,3 +623,8 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .days div.hero b{font-size:13px}
 .days div.hero.on{color:#3a2300}
 .days .ic,.days svg{width:16px;height:16px}
+.lbtabs{display:flex;gap:6px;margin-bottom:8px}
+.lrow .n{display:flex;align-items:center;gap:6px}
+.lrow .n .mini{width:24px;height:24px;flex:none}
+.lrow.top1>b:first-child{color:#ffd23f}.lrow.top2>b:first-child{color:#d7dde4}.lrow.top3>b:first-child{color:#d08a4a}
+.lgap{text-align:center;color:var(--muted);line-height:1}

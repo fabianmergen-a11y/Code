@@ -789,24 +789,60 @@
     return list.sort((a, b) => b.dmg - a.dmg);
   };
 
-  // ---------- Arena (Computer-Gegner im Prototyp) ----------
-  FR.arenaOpponents = function (S) {
-    const power = Math.max(50, FR.teamPower(S));
-    const rand = FR.rng(FR.weekId(FR.now(S)) * 31 + S.arena.wins * 7 + 3);
-    return [0.82, 1.0, 1.18].map((f) => {
-      const pool = FR.HEROES.filter((h) => h.tier !== 'E' || rand() < 0.3);
-      const h = pool[Math.floor(rand() * pool.length)];
-      const look = Math.min(3, Math.floor(rand() * 4));
-      const u = { ...FR.baseStats(h.id, 1, 1), heroId: h.id, name: h.name, role: h.role, nation: h.nation, tier: h.tier, look };
-      const units = [u];
-      if (rand() < 0.6) { const sp = FR.NATION_IDS[Math.floor(rand() * 5)]; units.push(FR.petUnit({ species: sp, tier: FR.TIERS[Math.floor(rand() * 5)].id }, u)); }
-      const raw = units.reduce((a, x) => a + FR.unitPower(x), 0);
-      const k = (power * f) / raw;
-      units.forEach((x) => { x.maxHp *= k; x.atk *= k; });
-      const name = FR.NPC_NAMES[Math.floor(rand() * FR.NPC_NAMES.length)];
-      return { name, factor: f, power: Math.round(power * f), rating: Math.round(S.arena.rating + (f - 1) * 400 + (rand() - 0.5) * 60), side: { units, specials: {} }, ids: units.map((x) => x.heroId) };
-    });
+  // ---------- Arena: Spieler gegen gespeicherte Champions anderer Spieler ----------
+  // Jeder Spieler hinterlegt einen "Verteidigungs-Stand" (Champion, Ausrüstungswerte, Begleiter) als JSON.
+  // Angreifer kämpfen gegen diesen Stand; der Verteidiger muss dafür nicht online sein.
+  // Im Prototyp liefert FR.ArenaServer Computer-Stände. In der Reddit-Version ersetzt Devvit-Redis diese Funktionen
+  // (Hash "arena:snap:{userId}", sortierte Mengen "lb:arena", "lb:stage", "lb:power"), die Kampflogik bleibt gleich.
+  FR.championSnapshot = function (S, name) {
+    const side = FR.buildSide(S);
+    return { name: name || S.playerName || 'Du', champ: S.champ, rating: S.arena.rating, stage: S.stage, power: Math.round(FR.teamPower(S)),
+      side: JSON.parse(JSON.stringify(side)), at: FR.now(S) };
   };
+  FR.snapshotSide = (snap) => JSON.parse(JSON.stringify(snap.side));
+
+  FR.ArenaServer = {
+    // Verteidigung hinterlegen (Reddit: redis.hSet + zAdd)
+    publish(S) { S.arena.defense = FR.championSnapshot(S); return S.arena.defense; },
+    // Drei Gegner rund um die eigene Wertung (Reddit: zRange um die eigene Wertung, Stände laden)
+    opponents(S) {
+      const power = Math.max(50, FR.teamPower(S));
+      const rand = FR.rng(FR.weekId(FR.now(S)) * 31 + S.arena.wins * 7 + 3);
+      return [0.82, 1.0, 1.18].map((f) => {
+        const pool = FR.HEROES.filter((h) => h.tier !== 'E' || rand() < 0.3);
+        const h = pool[Math.floor(rand() * pool.length)];
+        const look = Math.min(3, Math.floor(rand() * 4));
+        const u = { ...FR.baseStats(h.id, 1, 1), heroId: h.id, name: h.name, role: h.role, nation: h.nation, tier: h.tier, look };
+        const units = [u];
+        if (rand() < 0.6) { const sp = FR.NATION_IDS[Math.floor(rand() * 5)]; units.push(FR.petUnit({ species: sp, tier: FR.TIERS[Math.floor(rand() * 5)].id }, u)); }
+        const raw = units.reduce((a, x) => a + FR.unitPower(x), 0);
+        const k = (power * f) / raw;
+        units.forEach((x) => { x.maxHp *= k; x.atk *= k; });
+        const name = FR.NPC_NAMES[Math.floor(rand() * FR.NPC_NAMES.length)];
+        const snap = { name, champ: h.id, rating: Math.round(S.arena.rating + (f - 1) * 400 + (rand() - 0.5) * 60), stage: Math.max(1, Math.round(S.stage * (0.8 + rand() * 0.4))),
+          power: Math.round(power * f), side: { units, specials: {} }, bot: true };
+        return { ...snap, factor: f, ids: units.map((x) => x.heroId), snap };
+      });
+    },
+    // Bestenliste: kind = arena | stage | power. Liefert die Top 10 und den eigenen Platz (Reddit: zRevRange + zRevRank)
+    leaderboard(S, kind) {
+      const mine = { arena: S.arena.rating, stage: S.stage - 1, power: Math.round(FR.teamPower(S)) }[kind];
+      const rand = FR.rng(FR.weekId(FR.now(S)) * 13 + { arena: 1, stage: 2, power: 3 }[kind]);
+      const n = 60; // simulierte Spieler im Subreddit
+      const rows = [];
+      for (let i = 0; i < n; i++) {
+        const q = Math.pow(rand(), 1.8); // wenige sehr starke, viele mittlere
+        const v = kind === 'arena' ? 900 + q * 1300 : kind === 'stage' ? 1 + q * Math.max(60, mine * 1.6) : Math.max(50, mine) * (0.2 + q * 2.2);
+        rows.push({ name: FR.NPC_NAMES[i % FR.NPC_NAMES.length] + (i >= FR.NPC_NAMES.length ? '_' + (Math.floor(i / FR.NPC_NAMES.length) + 1) : ''), v: Math.round(v),
+          champ: FR.HEROES[Math.floor(rand() * FR.HEROES.length)].id });
+      }
+      rows.push({ name: 'Du', v: mine, champ: S.champ, me: true });
+      rows.sort((x, y) => y.v - x.v || (x.me ? -1 : 1));
+      rows.forEach((r, i) => (r.rank = i + 1));
+      return { top: rows.slice(0, 10), me: rows.find((r) => r.me), total: rows.length };
+    },
+  };
+  FR.arenaOpponents = (S) => FR.ArenaServer.opponents(S);
   FR.arenaResult = function (S, opp, win) {
     S.arena.tickets--;
     FR.quest(S, 'arena');
