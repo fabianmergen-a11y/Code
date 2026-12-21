@@ -5,7 +5,7 @@
   const FR = root.FR;
   const T = (FR.TERMS_EN = {});
   // Namen von Helden und Spielern bleiben gleich
-  FR.HEROES.forEach((h) => (T[h.name] = h.name));
+  FR.HEROES.concat(FR.LEADERS).forEach((h) => (T[h.name] = h.name));
   (FR.RANK_NAMES || FR.NPC_NAMES).forEach((n) => (T[n] = n));
   ['C', 'B', 'A', 'S', 'SS', 'SS+', 'Elite SS+', 'Elite'].forEach((x) => (T[x] = x));
   Object.assign(T, {
@@ -42,6 +42,9 @@
     Pfadfinder: 'Pathfinder', 'Moosbär': 'Moss Bear', Dornenklinge: 'Thornblade', 'Kräuterfrau': 'Herbalist', Schattenpfeil: 'Shadow Arrow', Nebelhexe: 'Mist Witch', 'Waldkönigin': 'Forest Queen',
     Schneejunge: 'Snow Boy', 'Bärenreiter': 'Bear Rider', Speerwerferin: 'Spear Thrower', Runenseherin: 'Rune Seer', Berserker: 'Berserker', Frosthexe: 'Frost Witch', 'Jarl Eisherz': 'Jarl Iceheart',
     Schiffsjunge: 'Cabin Boy', Bootsmann: 'Boatswain', 'Säbelfechterin': 'Sabre Fencer', 'Schiffsärztin': "Ship's Doctor", Kanonier: 'Gunner', Sturmruferin: 'Storm Caller', 'Admiralin Sturmauge': 'Admiral Stormeye',
+    // Titel der Anführer
+    'Der Grenzvogt': 'The Border Warden', 'Die Aschenklinge': 'The Ash Blade', 'Der Dornenjäger': 'The Thorn Hunter', 'Die Eisherzogin': 'The Ice Duchess', 'Der Flutwächter': 'The Tide Warden',
+    'Die Schwarze Löwin': 'The Black Lioness', 'Der Glutfürst': 'The Ember Prince', 'Die Wurzelmutter': 'The Root Mother', 'Der Gletscherkönig': 'The Glacier King', 'Die Sturmkönigin': 'The Storm Queen',
     // Ausrüstung
     'Rostige Klinge': 'Rusty Blade', Eisenschwert: 'Iron Sword', Stahlklinge: 'Steel Blade', Filigranklinge: 'Filigree Blade', Runenklinge: 'Rune Blade', Drachenklinge: 'Dragon Blade', 'Klinge der Fünf Kristalle': 'Blade of the Five Crystals',
     'Rostiger Helm': 'Rusty Helmet', Eisenhelm: 'Iron Helmet', Stahlhelm: 'Steel Helmet', Filigranhelm: 'Filigree Helmet', Runenhelm: 'Rune Helmet', Drachenhelm: 'Dragon Helmet', 'Krone der Fünf Kristalle': 'Crown of the Five Crystals',

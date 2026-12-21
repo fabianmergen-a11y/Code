@@ -133,6 +133,11 @@ button{transition:transform .12s var(--press)}
 .lineup .side.foe.n3 img:nth-child(1){right:0;bottom:15%;height:66%;z-index:0}
 .lineup .side.foe.n3 img:nth-child(2){right:36%;bottom:11%;z-index:1}
 .lineup .side.foe.n3 img:nth-child(3){right:13%;bottom:-2%;z-index:2}
+@media (max-width:400px){.bossday+.dock .fight .reward{gap:7px;font-size:12px}.bossday+.dock .fight .reward .price{gap:2px}.bossday+.dock .fight{padding-left:6px;padding-right:6px}}
+.bossday .scene-top{z-index:4;pointer-events:none}
+.lineup .side.foe.led img:nth-child(n){height:60%;bottom:17%;right:-1%;z-index:1}
+.lineup .side.foe.led img:nth-child(3){right:52%}
+.lineup .side.foe.led img.chief{height:94%;bottom:-2%;right:17%;z-index:3}
 .vsbar{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:4px 14px 5px;text-shadow:0 1px 3px #000,0 0 6px #000}
 .vsbar small{display:block;color:#e4d5c0;font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vsbar b{font-family:"Cinzel",serif;font-weight:900;font-size:21px;line-height:1.05}
@@ -140,6 +145,8 @@ button{transition:transform .12s var(--press)}
 .vsbar b.hi{color:#8de59a}.vsbar b.lo{color:#ff9d8f}
 .vs{font-family:"Cinzel",serif;font-weight:900;font-size:25px;color:var(--gold);text-shadow:0 0 14px rgba(241,199,91,.6),0 2px 0 #000}
 .trait{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;background:linear-gradient(90deg,rgba(150,30,34,.95),rgba(60,10,16,.95));border:1px solid #ff8a7a;border-radius:12px;padding:5px 12px;font-size:12.5px;line-height:1.25;text-align:left;box-shadow:0 0 14px rgba(217,72,59,.35)}
+.trait span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.trait i{font-style:normal;font-weight:800}
+@media (max-height:660px){.trait span{-webkit-line-clamp:1}}
 .trait b{color:#ffd0c8;font-family:"Cinzel",serif;font-size:14px}
 
 /* Unterer Teil der Kampfseite */
@@ -815,7 +822,7 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .ft.g1 .body img{filter:drop-shadow(0 0 4px var(--gc))}
 .ft.g2 .body img{filter:drop-shadow(0 0 7px var(--gc)) drop-shadow(0 0 2px #fff)}
 .ft.g3 .body img{filter:drop-shadow(0 0 10px var(--gc)) drop-shadow(0 0 3px #fff)}
-.ft.g2 .shadow,.ft.g3 .shadow{box-shadow:0 0 18px 6px color-mix(in srgb,var(--gc) 60%,transparent)}
+.ft.g2 .shadow,.ft.g3 .shadow{width:112%;height:19%;bottom:-8%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),color-mix(in srgb,var(--gc) 60%,transparent) 58%,transparent)}
 .pt .face .petimg,.db .face .petimg{background:none}
 
 /* ===== Auto-Kampf und Auto-Schmieden ===== */
@@ -965,7 +972,7 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 @media (max-height:800px){.lvldock>p{display:none}}
 /* niedrige Bildschirme (kleine Handys, Spiel im Reddit-Post) */
 @media (max-height:700px){.chest .tagline,.lvldock>p{display:none}.cpick button{height:46px}.cpick .chest-art{width:38px;height:32px}.ch-art{min-height:86px}.chest{gap:5px;padding-bottom:2px}.chest h3{font-size:22px}.chest .btn.big{min-height:50px}.gacha{gap:6px}.freebar{min-height:40px}.herostage{min-height:190px}}
-@media (max-height:600px){.rail{gap:2px}.orb .oi{width:34px;height:34px}.orb b{font-size:9.5px}.scene{min-height:238px}.gcol{grid-auto-rows:46px!important}.dock{gap:6px;padding-bottom:7px}.fight{min-height:56px!important}.ch-art{min-height:64px}.chest .lnk{min-height:24px}}
+@media (max-height:600px){.vsbar small{visibility:hidden}.rail{gap:2px}.orb .oi{width:34px;height:34px}.orb b{font-size:9.5px}.scene{min-height:238px}.gcol{grid-auto-rows:46px!important}.dock{gap:6px;padding-bottom:7px}.fight{min-height:56px!important}.ch-art{min-height:64px}.chest .lnk{min-height:24px}}
 @media (max-width:380px){.forgebtn b{font-size:14px}.hs-name h2{font-size:27px}}
 html[lang=en] .orb b{font-size:9.5px}
 .cmpbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
@@ -1047,12 +1054,13 @@ html[lang=en] .orb b{font-size:9.5px}
 .leadin.out{opacity:0;transition:opacity .2s;pointer-events:none}
 .li-bg{position:absolute;inset:0;background:radial-gradient(circle at 68% 38%,color-mix(in srgb,var(--nc) 75%,#fff) 0,color-mix(in srgb,var(--nc) 55%,#07040a) 30%,#07040a 72%),#07040a;animation:liBg var(--ms) ease-out both}
 .li-bg::after{content:"";position:absolute;left:68%;top:38%;width:1000px;height:1000px;margin:-500px 0 0 -500px;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.1) 0 5deg,transparent 5deg 15deg);-webkit-mask-image:radial-gradient(closest-side,#000 10%,transparent 70%);mask-image:radial-gradient(closest-side,#000 10%,transparent 70%);animation:spin 26s linear infinite}
-.li-fig{position:absolute;right:-6%;top:3%;bottom:0;width:78%;display:flex;justify-content:flex-end;align-items:flex-start;animation:liFig var(--ms) cubic-bezier(.15,.85,.3,1) both}
-.li-fig img{height:118%;width:auto;max-width:none;transform:scaleX(-1);filter:drop-shadow(0 0 26px var(--nc)) drop-shadow(0 10px 14px #000)}
+.li-fig{position:absolute;right:-6%;top:64px;bottom:0;width:78%;display:flex;justify-content:flex-end;align-items:flex-start;animation:liFig var(--ms) cubic-bezier(.15,.85,.3,1) both}
+.li-fig img{height:112%;width:auto;max-width:none;transform:scaleX(-1);filter:drop-shadow(0 0 26px var(--nc)) drop-shadow(0 10px 14px #000)}
 .leadin::after{content:"";position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(transparent,rgba(7,4,10,.88) 52%,#07040a)}
 .li-txt{position:absolute;z-index:2;left:18px;right:18px;bottom:20px;display:grid;justify-items:start;gap:4px;animation:liTxt .5s .22s cubic-bezier(.2,.9,.3,1) backwards}
 .li-txt small{font:700 13px "Cinzel",serif;letter-spacing:.12em;text-transform:uppercase;color:#ffb0a4}
 .li-txt h2{font-size:clamp(38px,12vw,58px);line-height:.95;color:#fff;text-shadow:0 0 22px var(--nc),0 4px 0 #000}
+.li-title{font:700 17px "Cinzel",serif;color:#ffe3a8;margin-top:2px}
 .li-nat{display:flex;align-items:center;gap:6px;font-weight:900}
 .li-trait{margin-top:8px;padding:10px 14px;border-radius:14px;border:1px solid #ff8a7a;background:linear-gradient(90deg,rgba(150,30,34,.94),rgba(60,10,16,.94));font-size:14px;line-height:1.3;animation:liTxt .5s .42s cubic-bezier(.2,.9,.3,1) backwards}
 .li-trait>b{font-family:"Cinzel",serif;font-size:17px;color:#ffd0c8}

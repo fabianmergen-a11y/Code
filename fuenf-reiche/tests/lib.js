@@ -5,8 +5,11 @@ exports.game = async (browser, url, o = {}) => {
   p.setDefaultTimeout(5000);
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
+  // Meldungen verschwinden nach gut zwei Sekunden: mitschreiben, damit ein langsamer Rechner sie nicht verpasst
+  await p.addInitScript(() => { window.TOASTS = []; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('toast')) window.TOASTS.push(n.textContent); }))).observe(document, { childList: true, subtree: true }); });
   const g = {
     p, ctx, errs,
+    toasts: () => p.evaluate(() => window.TOASTS),
     // Spiel mit einem vorbereiteten Spielstand öffnen und das Titelbild antippen
     start: async (change, arg) => {
       await p.goto(url);

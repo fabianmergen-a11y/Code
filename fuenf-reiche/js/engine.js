@@ -201,6 +201,8 @@
   ];
   FR.stageTrait = (n) => (FR.isBossStage(n) ? FR.TRAITS[(n / 10 - 1) % FR.TRAITS.length] : null);
 
+  FR.leaderOf = (n) => (FR.isBossStage(n) ? FR.LEADERS[(n / 10 - 1) % FR.LEADERS.length] : null);
+
   FR.stageEnemies = function (n) {
     const rand = FR.rng(n * 7919 + 13);
     const count = FR.enemyCount(n);
@@ -216,10 +218,10 @@
       const nation = rand() < 0.6 ? homeNation : FR.NATION_IDS[Math.floor(rand() * 5)];
       const cand = pool.filter((h) => h.role === role && h.nation === nation);
       const h = cand.length ? cand[Math.floor(rand() * cand.length)] : pool[Math.floor(rand() * pool.length)];
-      const r = FR.ROLES[h.role];
-      const boss = FR.isBossStage(n) && i === 0;
+      const boss = FR.isBossStage(n) && i === 0, w = boss ? FR.leaderOf(n) : h; // Anführer sind eigene Figuren
+      const r = FR.ROLES[w.role];
       units.push({
-        heroId: h.id, name: boss ? h.name + ' (Anführer)' : h.name, role: h.role, nation: h.nation, tier: boss ? FR.TIERS[Math.min(6, FR.tierIdx(tierShown) + 1)].id : tierShown,
+        heroId: w.id, name: w.name, role: w.role, nation: w.nation, tier: boss ? FR.TIERS[Math.min(6, FR.tierIdx(tierShown) + 1)].id : tierShown,
         maxHp: r.hp * f * (boss ? FR.BAL.bossHp : 1), atk: r.atk * f * (boss ? FR.BAL.bossAtk : 1), spd: r.spd, crit: r.crit, dodge: r.dodge, ls: 0, dr: r.dr,
       });
     }

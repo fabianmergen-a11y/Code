@@ -10,7 +10,7 @@ exports['Rangliste: alle Spieler nach Kampfkraft, Aufstieg, Rahmen'] = async ({ 
   await g.tap('#power'); await g.wait(300); ok(await g.p.$$eval('#sheet .pod', (x) => x.length) === 3 && await g.p.$$eval('#sheet .ranks .lrow', (x) => x.length) === 97, 'Siegertreppe und alle übrigen Spieler'); ok(await g.p.$$eval('#sheet .pod .fr', (x) => x.map((e) => e.getAttribute('src').slice(-5, -4)).join('')) === '213', 'Gold, Silber und Bronze an den ersten drei');
   ok((await g.text('#sheet .mycard')).includes(String(a.me.rank)), 'eigener Platz'); await g.close();
   await g.tap('[data-act=hero]'); await g.tap('#sheet [data-act=lvlmax]'); await g.wait(200); const b = await read(); ok(b.pw > a.pw && b.me.rank < a.me.rank, `stärker geworden, von Platz ${a.me.rank} auf ${b.me.rank} gestiegen`); ok(+(await g.text('#myav em')) === b.me.rank, 'Kopfzeile zeigt den neuen Platz sofort');
-  const h = await open(); await h.start(strong, 85); await h.wait(200); ok(await h.has('#myav .av.r1 .fr'), 'Platz 1 trägt den goldenen Rahmen'); ok(/Goldener Rahmen/.test(await h.toast()), 'Meldung beim Aufstieg'); ok((await h.state()).prof.top === 1, 'Meldung kommt nur einmal');
+  const h = await open(); await h.start(strong, 85); await h.wait(200); ok(await h.has('#myav .av.r1 .fr'), 'Platz 1 trägt den goldenen Rahmen'); ok((await h.toasts()).filter((t) => /Goldener Rahmen/.test(t)).length === 1, 'Meldung beim Aufstieg'); ok((await h.state()).prof.top === 1, 'Meldung kommt nur einmal');
   await h.tab('gemeinschaft', 'neues'); ok(await h.p.$$eval('.post .av', (x) => x.length) > 3, 'Profilbilder in den Neuigkeiten');
 };
 
@@ -38,9 +38,29 @@ exports['Alles abholen: ein Knopf für alle Quellen'] = async ({ open, ok }) => 
 
 exports['Anführer-Auftritt und Musik'] = async ({ open, ok }) => {
   const g = await open(); await g.start(strong, 40); const music = async (w) => { for (let i = 0; i < 25 && (await g.p.evaluate(() => FR.music.playing)) !== w; i++) await g.wait(100); return (await g.p.evaluate(() => FR.music.playing)) === w; };
-  ok(await music('menu'), 'Menümusik'); await g.p.tap('[data-act=fight]'); await g.p.waitForSelector('.leadin'); ok(/Kapitel 4/i.test(await g.text('.li-txt')) && /Konter/.test(await g.text('.li-trait')), 'Name, Eigenschaft und Konter'); ok(await music('boss'), 'Anführer-Musik');
-  await g.wait(500); await g.p.tap('.leadin'); await g.wait(400); ok(!(await g.has('.leadin')), 'Antippen überspringt'); await g.wait(1500); await g.tap('#bskip'); await g.p.waitForSelector('.rbox'); await g.wait(400); await g.tap('#bnext'); await g.wait(300); ok(!(await g.has('.leadin')), 'normale Stufe ohne Auftritt'); ok(await music('kampf'), 'Kampfmusik');
+  ok(await music('menu'), 'Menümusik'); // in der Seite tippen und messen: der Auftritt endet nach 2,3 s auch von selbst
+  const r = await g.p.evaluate(async () => { const until = async (f) => { while (!f()) await new Promise((x) => setTimeout(x, 20)); }; document.querySelector('[data-act=fight]').click(); await until(() => document.querySelector('.leadin')); const e = document.querySelector('.leadin'), text = e.innerText, t = performance.now(); e.click(); const at = e.classList.contains('out'); await until(() => !document.querySelector('.leadin')); return { text, at, ms: performance.now() - t }; });
+  ok(/Kapitel 4/i.test(r.text) && /Konter/.test(r.text), 'Name, Eigenschaft und Konter'); ok(r.at, 'Antippen überspringt'); ok(await music('boss'), 'Anführer-Musik'); await g.wait(1500); await g.tap('#bskip'); await g.p.waitForSelector('.rbox'); await g.wait(400); await g.tap('#bnext'); await g.wait(300); ok(!(await g.has('.leadin')), 'normale Stufe ohne Auftritt'); ok(await music('kampf'), 'Kampfmusik');
   await g.wait(200); await g.tap('#bskip'); await g.p.waitForSelector('.rbox'); await g.wait(400); await g.tap('#bclose'); ok(await music('menu'), 'zurück im Menü'); await g.tap('[data-act=settings]'); await g.tap('#sheet [data-act=musik]'); ok(await music(''), 'Musik aus'); await g.reload(); await g.wait(400); ok(!(await g.p.evaluate(() => FR.music.on)), 'bleibt aus');
+};
+
+exports['Anführer: eigene Figur in jedem Kapitel'] = async ({ open, ok }) => {
+  const g = await open(); await g.start(strong, 20);
+  const L = await g.p.evaluate(async () => { const out = []; for (let n = 10; n <= 110; n += 10) { const l = FR.leaderOf(n), u = FR.stageEnemies(n).units[0], im = new Image(); im.src = `art/sprites/${l.id}.webp`; await im.decode().catch(() => {}); out.push({ id: l.id, home: FR.NATION_IDS[(n / 10 - 1) % 5], ok: u.heroId === l.id && u.role === l.role && u.nation === l.nation, nation: l.nation, h: im.naturalHeight, hero: !!FR.HERO[l.id] }); } return out; });
+  ok(new Set(L.slice(0, 10).map((x) => x.id)).size === 10 && L[10].id === L[0].id, '10 verschiedene, danach von vorn'); ok(L.every((x) => x.ok && x.nation === x.home), 'Reich passt zum Kapitel'); ok(L.every((x) => x.h >= 800), 'Bild lädt: ' + L.map((x) => x.h)); ok(L.every((x) => !x.hero), 'nicht sammelbar');
+  ok(/Rashida/.test(await g.text('.bosstag')), 'Name auf der Kampfseite'); ok(await g.p.evaluate(() => [...document.querySelectorAll('.lineup .foe img')].some((i) => i.src.includes('chef_2.webp') && i.naturalWidth > 0)), 'Figur auf der Kampfseite');
+  await g.p.tap('[data-act=fight]'); await g.p.waitForSelector('.leadin'); ok(/Rashida/i.test(await g.text('.li-txt')) && /Aschenklinge/i.test(await g.text('.li-txt')), 'Auftritt mit Name und Titel'); await g.wait(300); await g.p.tap('.leadin'); await g.wait(600); ok(await g.p.evaluate(() => [...document.querySelectorAll('.ft.s1 img')].some((i) => i.src.includes('chef_2.webp') && i.naturalWidth > 0)), 'Figur im Kampf');
+};
+
+exports['Anführer-Stufe: alles sichtbar und übersetzt, auch auf kleinen Handys'] = async ({ open, ok }) => {
+  for (const [w, h, lang, n] of [[360, 560, 'de', 40], [360, 560, 'en', 30], [360, 640, 'de', 90], [390, 760, 'en', 50]]) {
+    const g = await open({ w, h, lang }); await g.start(strong, n); await g.p.waitForFunction(() => { const i = document.querySelector('.lineup .chief'); return i && i.naturalWidth > 0; }); await g.wait(300);
+    const m = await g.p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { fight: r('[data-act=fight]').bottom, nav: r('#nav').top, chief: r('.lineup .chief').height, right: r('.lineup .chief').right, w: innerWidth, lohn: [...document.querySelectorAll('.fight .reward>*')].every((e) => { const q = e.getBoundingClientRect(), f = r('.fight'); return q.left >= f.left + 2 && q.right <= f.right - 2; }) }; });
+    ok(m.fight <= m.nav + 1, `${w}×${h} ${lang} Stufe ${n}: Kampf-Knopf frei (${Math.round(m.fight)} / ${Math.round(m.nav)})`); ok(m.chief > 90 && m.right <= m.w + 1, 'Anführer im Bild'); ok(m.lohn, `${w}×${h} ${lang} Stufe ${n}: Belohnung passt in den Knopf`);
+    await g.p.tap('[data-act=trait]'); await g.wait(200); await g.p.evaluate(() => document.querySelector('#sheet').remove()); await g.p.tap('[data-act=fight]'); await g.p.waitForSelector('.leadin'); await g.wait(200);
+    if (lang === 'en') { const miss = await g.p.evaluate(() => [...FR.I18N_MISS.keys()]); ok(!miss.length, 'ohne Übersetzung: ' + miss.join(' | ')); }
+    await g.p.close();
+  }
 };
 
 exports['Musik: hörbar und ohne Übersteuern'] = async ({ open, ok }) => {

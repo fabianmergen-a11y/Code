@@ -205,7 +205,7 @@
   }
   const champLook = () => FR.gearLook(S.gear);
   const fig = (id, foe, i, len, look, tier) => { const pet = String(id).startsWith('pet_');
-    return `<img src="${pet ? FR.petSrc(id.slice(4), tier) : `art/sprites/${FR.lookId(id, look)}.webp`}" alt="" style="--i:${i};--n:${len}" class="${foe ? 'foe' : ''}${pet ? ' petfig' : ''}" onerror="${pet ? `if(this.dataset.f)this.remove();else{this.dataset.f=1;this.src='art/sprites/${id}.webp'}` : 'this.remove()'}">`; };
+    return `<img src="${pet ? FR.petSrc(id.slice(4), tier) : `art/sprites/${FR.lookId(id, look)}.webp`}" alt="" style="--i:${i};--n:${len}" class="${foe ? 'foe' : ''}${pet ? ' petfig' : ''}${FR.isLeader(id) ? ' chief' : ''}" onerror="${pet ? `if(this.dataset.f)this.remove();else{this.dataset.f=1;this.src='art/sprites/${id}.webp'}` : 'this.remove()'}">`; };
   function slotBtn(sl) {
     const it = S.gear[sl.id];
     return `<button class="gslot${it ? ' has t' + FR.tierIdx(it.tier) : ''}" data-act="slot" data-s="${sl.id}" aria-label="${esc(sl.name)}" style="${it ? '--tc:' + tierColor(it.tier) : ''}">
@@ -330,17 +330,17 @@
       <div class="scene-top">
         <span class="chap">Kapitel ${ch + 1} · ${FR.chapterName(n)}</span>
         <h2>Stufe ${n}</h2>
-        ${boss ? '<span class="bosstag">Anführer</span>' : `<div class="path">${dots}</div>`}
+        ${boss ? `<span class="bosstag">Anführer: ${esc(FR.leaderOf(n).name)}</span>` : `<div class="path">${dots}</div>`}
       </div>
       ${hubOrbs()}
       <div class="lineup">
         <div class="side me"><button class="champ g${FR.lookFx(look)}" data-act="hero" data-id="${S.champ}" aria-label="Champion ${esc(h.name)}"><span class="aura"></span><img src="art/sprites/${FR.lookId(S.champ, look)}.webp" alt=""></button>${me.slice(1).map((u, i) => fig(u.heroId, false, i, me.length - 1, u.look, u.tier)).join('')}</div>
-        <div class="side foe n${enemy.units.length}">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div>
+        <div class="side foe n${enemy.units.length}${boss ? ' led' : ''}">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div>
       </div>
       <div class="vsbar"><div><small>${esc(h.name)} · Lv ${S.heroes[S.champ].lvl}</small><b class="${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</b></div><span class="vs">VS</span><div class="r"><small>Gegner</small><b>${fmt(enP)}</b></div></div>
     </section>
     <div class="dock">
-      ${enemy.trait ? `<button class="trait" data-act="trait"><b>${esc(enemy.trait.name)}</b><span>Konter: ${esc(enemy.trait.counter)}</span></button>` : `<button class="hint" ${go || 'disabled'}>${FR.icon('stern')}<span>${esc(hint)}</span></button>`}
+      ${enemy.trait ? `<button class="trait" data-act="trait"><b>${esc(enemy.trait.name)}</b><span><i>Konter:</i> ${esc(enemy.trait.counter)}</span></button>` : `<button class="hint" ${go || 'disabled'}>${FR.icon('stern')}<span>${esc(hint)}</span></button>`}
       ${forgePanel()}
       <div class="fightrow"><button class="btn main big fight" data-act="fight"><span class="fl">${FR.icon('schwert')}Kämpfen</span><span class="reward">${gold(r.gold)}<span class="price">${FR.icon('hammer')}+${r.hammers}</span>${r.kronen ? kron(r.kronen) : ''}${r.chests ? `<span class="price">${FR.icon('truhe')}+${r.chests}</span>` : ''}${r.eggs ? `<span class="price">${FR.icon('ei')}+${r.eggs}</span>` : ''}</span></button>
         <button class="autofight${autoFight ? ' on' : ''}" data-act="autofight" aria-pressed="${autoFight}"><span class="ai">${FR.icon('schwert')}</span><b>Auto</b><small>${autoFight ? 'an' : 'aus'}</small></button></div>
@@ -1336,13 +1336,13 @@
   }
   // Auftritt eines Anführers: großes Bild, Name, Eigenschaft und Konter. Antippen überspringt ihn.
   function leaderIntro(arena, side, speed, done) {
-    const u = side.units[0], t = side.trait, n = FR.NATIONS[u.nation], e = document.createElement('div'), calm = FR.calm();
+    const u = FR.leaderOf(S.stage), t = side.trait, n = FR.NATIONS[u.nation], e = document.createElement('div'), calm = FR.calm();
     const ms = autoFight || speed >= 4 ? 1000 : speed >= 2 ? 1500 : 2300;
     e.className = 'leadin' + (calm ? ' calm' : '');
     e.style.setProperty('--nc', n.color);
     e.style.setProperty('--ms', ms + 'ms');
-    e.innerHTML = `<div class="li-bg"></div><div class="li-fig"><img src="art/sprites/${u.heroId}.webp" alt="" draggable="false"></div>
-      <div class="li-txt"><small>Anführer · Kapitel ${Math.floor((S.stage - 1) / 10) + 1}</small><h2>${esc(FR.HERO[u.heroId].name)}</h2><span class="li-nat">${FR.nationBadge(u.nation, 'sm')}${esc(n.name)}</span>
+    e.innerHTML = `<div class="li-bg"></div><div class="li-fig"><img src="art/sprites/${u.id}.webp" alt="" draggable="false"></div>
+      <div class="li-txt"><small>Anführer · Kapitel ${Math.floor((S.stage - 1) / 10) + 1}</small><h2>${esc(u.name)}</h2><b class="li-title">${esc(u.title)}</b><span class="li-nat">${FR.nationBadge(u.nation, 'sm')}${esc(n.name)}</span>
       ${t ? `<div class="li-trait"><b>${esc(t.name)}</b><p>${esc(t.text)}</p><p><b>Konter:</b> ${esc(t.counter)}</p></div>` : ''}</div>`;
     arena.appendChild(e);
     FR.sfx && FR.sfx.play('boss');

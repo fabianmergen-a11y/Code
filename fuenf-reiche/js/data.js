@@ -104,6 +104,22 @@
   ];
   FR.HERO = Object.fromEntries(FR.HEROES.map((h) => [h.id, h]));
 
+  // Anführer der Kapitel 1 bis 10 (zwei je Reich), danach von vorn. Nur Gegner, nicht sammelbar. Bild: art/sprites/<id>.webp
+  const L = (name, title, nation, role) => ({ name, title, nation, role });
+  FR.LEADERS = [
+    L('Gorwin', 'Der Grenzvogt', 'eisen', 'tank'),
+    L('Rashida', 'Die Aschenklinge', 'glut', 'krieger'),
+    L('Harduin', 'Der Dornenjäger', 'nebel', 'krieger'),
+    L('Ysolde', 'Die Eisherzogin', 'frost', 'krieger'),
+    L('Morvan', 'Der Flutwächter', 'sturm', 'tank'),
+    L('Valeria', 'Die Schwarze Löwin', 'eisen', 'tank'),
+    L('Khoram', 'Der Glutfürst', 'glut', 'krieger'),
+    L('Eibhild', 'Die Wurzelmutter', 'nebel', 'tank'),
+    L('Eskil', 'Der Gletscherkönig', 'frost', 'tank'),
+    L('Isabeau', 'Die Sturmkönigin', 'sturm', 'krieger'),
+  ].map((x, i) => ({ id: 'chef_' + (i + 1), ...x }));
+  FR.isLeader = (id) => String(id).startsWith('chef_');
+
   // Fähigkeiten (bei 100 Energie). Elite-Helden haben eigene, stärkere Fähigkeiten.
   FR.ABILITIES = {
     tank:     { name: 'Schildwall',  text: 'Schild in Höhe von 30 % des eigenen Lebens.' },

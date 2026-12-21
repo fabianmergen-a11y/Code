@@ -34,6 +34,14 @@
       pos.set(hero, { x: 32, y: 0.84 }); pos.set(pet, { x: 13, y: 0.93 });
       return { pos, big: 1.2 };
     }
+    // Anführer: groß in der Mitte vorn, sein Gefolge versetzt dahinter
+    const chief = list.find((u) => FR.isLeader(u.heroId));
+    if (chief) {
+      const rest = list.filter((u) => u !== chief), back = [[16, 0.77], [46, 0.74], [20, 0.71], [36, 0.7]];
+      pos.set(chief, { x: 30, y: 0.92 });
+      rest.forEach((u, i) => { const [x, y] = back[rest.length === 1 ? 0 : i % 4]; pos.set(u, { x, y }); });
+      return { pos, big: 1.04, chief };
+    }
     list.forEach((u, i) => { const [x, y] = SPOTS[n][Math.min(i, n - 1)]; pos.set(u, { x, y }); });
     return { pos, big: BIG[n] };
   }
@@ -59,13 +67,13 @@
     const ms = (x) => Math.max(70, x / Math.min(speed, 4));
 
     battle.sides.forEach((list, side) => {
-      const { pos, big } = formation(list);
+      const { pos, big, chief } = formation(list);
       for (const u of list) {
         unitOf[u.key] = u;
         let { x, y } = pos.get(u);
         if (side === 1) x = 100 - x;
         if (u.isBoss) { x = 76; y = 0.88; }
-        const s = u.isBoss ? 1 : (0.8 + (y - 0.7) * 0.8) * big;
+        const s = u.isBoss ? 1 : (0.8 + (y - 0.7) * 0.8) * big * (u === chief ? 1.24 : 1);
         const nat = FR.NATIONS[u.nation] || {};
         const d = document.createElement('div');
         d.className = 'ft s' + side + (u.isBoss ? ' boss' : '') + (u.isPet ? ' pet' : '') + ' t' + (u.isBoss ? 6 : Math.max(0, FR.tierIdx(u.tier))) + (FR.lookFx(u.look || 0) ? ' g' + FR.lookFx(u.look) : '');

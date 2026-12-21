@@ -106,7 +106,9 @@ Bei 2× und 4× wird die Partikelmenge reduziert, bei 4× entfallen Einblendung 
 
 ### Auftritt der Anführer
 
-Vor jeder 10. Stufe erscheint der Anführer groß mit Name, Reich, Eigenschaft und Konter (2,3 Sekunden, bei 2× kürzer, im Auto-Kampf und bei 4× eine Sekunde). Antippen überspringt ihn.
+Jedes Kapitel endet mit einem eigenen Anführer (`FR.LEADERS` in `js/data.js`, Bilder `art/sprites/chef_1.webp` bis `chef_10.webp`): Gorwin, Rashida, Harduin, Ysolde, Morvan, Valeria, Khoram, Eibhild, Eskil und Isabeau, zwei je Reich. Ab Kapitel 11 beginnt die Reihe von vorn. Anführer sind reine Gegner und nicht sammelbar.
+
+Vor jeder 10. Stufe erscheint der Anführer groß mit Name, Titel, Reich, Eigenschaft und Konter (2,3 Sekunden, bei 2× kürzer, im Auto-Kampf und bei 4× eine Sekunde). Antippen überspringt ihn.
 
 ### Ton, Titel, Beschwörung
 
