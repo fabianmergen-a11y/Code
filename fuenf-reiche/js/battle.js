@@ -15,11 +15,15 @@
 
   // units: [{name, role, nation, tier, heroId, maxHp, atk, spd, crit, dodge, ls, dr, isBoss}]
   // specials: {bollwerk, inferno, schatten, raserei, breitseite} pro Seite
+  FR.RAGE_START = 30;
+  FR.RAGE_RATE = 0.1;
+
   class Battle {
     constructor(sideA, sideB, opts = {}) {
       this.rand = FR.rng(opts.seed || 1);
-      this.maxTime = opts.maxTime || 60;
       this.bossMode = !!opts.bossMode; // Bündnis-Boss: zählt nur Schaden
+      // Normale Kämpfe laufen ohne Zeitlimit, bis eine Seite fällt. Nur der Bündnis-Boss hat eine feste Dauer.
+      this.maxTime = this.bossMode ? (opts.maxTime || 30) : Infinity;
       this.time = 0;
       this.events = [];
       this.done = false;
@@ -69,7 +73,7 @@
         this.events.push({ type: 'miss', target: tgt.key });
         return 0;
       }
-      let dmg = this.atkOf(src) * mult * (0.9 + this.rand() * 0.2);
+      let dmg = this.atkOf(src) * mult * (0.9 + this.rand() * 0.2) * this.rage();
       let crit = false;
       if (this.rand() < src.crit) {
         crit = true;
@@ -191,7 +195,16 @@
       }
       if (!this.alive(1).length) this.finish(0);
       else if (!this.alive(0).length) this.finish(1);
-      else if (this.time >= this.maxTime) { this.timedOut = true; this.finish(this.bossMode ? 0 : 1); } // Zeit abgelaufen: Verteidiger gewinnt
+      else if (this.time >= this.maxTime) this.finish(0); // Bündnis-Boss: Zeit vorbei, Schaden zählt
+      else if (this.time >= 600) { // Notbremse, praktisch unerreichbar: Wer mehr Leben übrig hat, gewinnt
+        const share = (sd) => this.alive(sd).reduce((a, u) => a + u.hp / u.maxHp, 0) / this.sides[sd].length;
+        this.finish(share(0) >= share(1) ? 0 : 1);
+      }
+    }
+
+    // Raserei: ab 30 s steigt der Schaden beider Seiten um 10 % pro Sekunde, damit jeder Kampf ein Ende findet
+    rage() {
+      return this.bossMode || this.time <= FR.RAGE_START ? 1 : 1 + FR.RAGE_RATE * (this.time - FR.RAGE_START);
     }
 
     finish(w) {

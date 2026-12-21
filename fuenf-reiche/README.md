@@ -13,6 +13,7 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 - **Begleiter:** Der Stall (ab Stufe 30) brütet Eier aus. Eier gibt es bei jedem Anführer und im Shop. Ein Tier kämpft mit 10 % (C) bis 55 % (Elite) der Werte des Champions und gibt einen Bonus; stammt es aus dem Reich des Champions, zählt der Bonus 1,5-fach.
 - **Stufen:** C → B → A → S → SS → SS+ → Elite SS+ (genau ein Elite-Held pro Reich, 35 Helden insgesamt).
 - **Rollen:** Tank, Krieger, Schütze, Magier, Heiler. Jede Rolle hat eine eigene Fähigkeit, Elite-Helden haben stärkere eigene. Die Rolle des Champions entscheidet, welche Anführer-Eigenschaft ihm liegt.
+- **Kampfende:** Ein Kampf hat kein Zeitlimit und läuft, bis eine Seite besiegt ist. Ab 30 Sekunden Kampfzeit setzt Raserei ein: Der Schaden beider Seiten steigt um 10 % pro Sekunde (die Uhr zeigt z. B. „0:47 · Raserei ×2,7“), damit auch zähe Kämpfe zwischen Tanks und Heilern ein Ende finden. In Tests mit allen Helden auf Stufe 5 bis 100 dauerte der längste Kampf etwa 50 Sekunden. Nur der Bündnis-Boss hat feste 30 Sekunden, dort zählt der Schaden.
 - **Auto-Kampf:** Der Knopf „Auto“ neben „Kämpfen“ startet nach jedem Sieg nach kurzer Ergebnisanzeige die nächste Stufe. Er stoppt bei einer Niederlage, bei einer neuen Freischaltung oder per „Stopp“. Die gewählte Kampfgeschwindigkeit (1×, 2×, 4×) bleibt erhalten.
 - **Kampagne:** endlos. Jede 10. Stufe ist ein Anführer mit einer Eigenschaft und einem passenden Konter:
 
