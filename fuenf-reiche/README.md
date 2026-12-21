@@ -27,7 +27,11 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
   Nach einer Niederlage zeigt das Spiel bis zu 3 konkrete Tipps, zum Beispiel den passenden Konter, leere Ausrüstungsplätze, den Amboss oder die Kaserne als Engpass.
 - **Festung:** Goldmine, Kaserne (Heldenstufen-Grenze), Stall (Brutzeit und bessere Eier, ab Stufe 30), Schatzkammer (Offline-Speicher). Die Bauzeiten steigen von Sekunden auf bis zu 48 Stunden und lassen sich mit Kronen verkürzen. Unter 30 Sekunden ist das gratis.
 - **Truhen:** Jede Truhe ist zufällig, keine garantiert eine bestimmte Stufe. Kampftruhe (erspielt) und Goldtruhe (für Spielgold) haben dieselben Chancen von C bis Elite. Kronen-Truhen werden teurer und dafür besser. Jede Truhe hat eine sichtbare Garantie (Zähler). Alle Chancen und alle Helden stehen auf der Truhenkarte. Doppelte Helden werden zu Splittern für Sterne.
-- **Bündnis:** Wochenboss mit Meilenstein-Belohnungen, Bauhilfe, Spenden und Rangliste. Im Prototyp sind die Mitglieder Computer-Spieler.
+- **Gemeinschaft (Tab, ab Stufe 10, Logik in `js/community.js`):**
+  - *Ziel:* Wochenziel für das ganze Subreddit (z. B. „Der Weltenfresser“, 2 Mio. Punkte). Jeder sammelt Punkte durch normales Spielen (Sieg 10, Bündnis-Boss 10, Arena 10, Truhe 5, Bauen 5, Hammerschlag 1, Heldenstufe 1). Bei 25/50/75/100 % bekommen alle Belohnungen, die mindestens 60 Punkte beigetragen haben.
+  - *Freunde:* bis 20 Freunde. Täglich kostenlos Geschenke senden (5 Hämmer), Geschenke abholen (bis 10 am Tag), einmal am Tag den Champion eines Freundes für einen Kampagnenkampf leihen (kämpft mit etwa 45 % deiner Kampfkraft mit).
+  - *Neues:* Erfolge teilen (gute Ziehungen ab SS, Anführer-Stufen, Platz in der Bestenliste, eigener Fortschritt). In der Reddit-Version wird das ein Kommentar unter dem Spiel-Post; andere können reagieren.
+  - *Bündnis (ab Stufe 80):* beitreten oder selbst gründen (500 Kronen, Name, Kürzel, Motto). Ränge: Anführer (alles, Führung übergeben, Motto), Offizier (max. 3; Bewerbungen annehmen, bis Veteran befördern, Rekruten entfernen), Veteran, Mitglied, Rekrut (wird nach einem Tag Mitglied). Dazu Bewerbungen, Freunde einladen, Bündnis-Chat, anderen beim Bauen helfen (1 Hammer pro Hilfe, 10 am Tag), Wochenboss mit Meilensteinen, Bauhilfe, Spenden. Der Anführer kann erst gehen, wenn er die Führung übergeben hat. Im Prototyp sind die anderen Spieler simuliert.
 - **Arena:** 5 Kämpfe pro Tag gegen Computer-Champions (mit Begleiter), mit Wertung und Rang.
 - **Täglich:** Login-Serie über 14 Tage (jeden Tag Kronen, Tag 3 und 10 eine Kampftruhe, Tag 7 ein garantierter SS-Champion, Tag 14 ein garantierter SS+-Champion, bevorzugt einer, den man noch nicht hat; ein ausgelassener Tag setzt auf Tag 1 zurück), 6 Aufgaben, alle 12 Stunden eine Gratis-Kampftruhe.
 - **Shop (simuliert):** Kronen-Pakete in Reddit-Gold, ein Starterpaket (mit 200 Hämmern), Goldsack und Goldkiste, Hammerbündel (60 Kronen, 60 Hämmer) und Hammerkiste (500 Kronen, 600 Hämmer), ein Ei (150 Kronen, ab Stall) und ein zweiter Baumeister.
@@ -38,6 +42,7 @@ Am Anfang gibt es nur **Kampf (mit Amboss), Held und Truhen**. Weitere Bereiche 
 
 | Bereich | Freigeschaltet nach |
 |---|---|
+| Gemeinschaft | Stufe 10 (Ziel, Freunde, Neues; Bündnisse darin ab Stufe 80) |
 | Festung | Stufe 20 (wenige Minuten; früher geht nicht, weil die Kaserne die Level-Grenze anhebt) |
 | Stall (Begleiter) | Stufe 30 (etwa 10 Minuten) |
 | Arena | Stufe 50 (gratis etwa Tag 2, Zahler mit 1000 Gold/Woche etwa Tag 1) |
@@ -158,7 +163,7 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 ## Nächste Schritte für Reddit
 
 1. Reddit-Entwickler-Account anlegen und das Devvit-Payments-Template (`reddit/devvit-template-payments`) als Grundlage nehmen.
-2. Den Spielstand von `localStorage` in Devvits Redis-Speicher verschieben. Bündnisse, Arena und Ranglisten werden dann echte Spieler pro Subreddit.
+2. Den Spielstand von `localStorage` in Devvits Redis-Speicher verschieben. In `js/community.js` sind alle Stellen, die später den Server brauchen, mit „Server:“ markiert (Gemeinschaftsziel als Zähler, Freundeslisten, Bündnis-Mitglieder, Bewerbungen, Chat über Devvit Realtime, geteilte Erfolge als Kommentare). Bündnisse, Arena und Ranglisten werden dann echte Spieler pro Subreddit.
    - **Arena zwischen Spielern:** Jeder Spieler hinterlegt einen Verteidigungs-Stand (`FR.championSnapshot`: Champion, fertige Kampfwerte, Begleiter als JSON). Angreifer kämpfen lokal gegen diesen Stand, der Verteidiger muss nicht online sein. Im Prototyp liefert `FR.ArenaServer` (in `js/engine.js`) Computer-Stände; für Reddit werden nur `publish`, `opponents` und `leaderboard` auf Redis umgestellt: Hash `arena:snap:{userId}` für den Stand, sortierte Mengen `lb:arena`, `lb:stage` und `lb:power` für die Bestenlisten (Top 10 mit `zRange` absteigend, eigener Platz mit `zRank`). Das Kampfergebnis sollte auf dem Server nachgerechnet werden (gleicher Seed, gleiche `js/battle.js`), damit niemand Siege fälschen kann.
    - **Bestenliste:** drei Ranglisten im Arena-Tab (Arena-Wertung, Kampagnenstufe, Kampfkraft), Top 10 und der eigene Platz, wöchentlich neu.
 3. Shop-Pakete als Devvit-Produkte in `products.json` anlegen und Reddit zur Prüfung vorlegen.

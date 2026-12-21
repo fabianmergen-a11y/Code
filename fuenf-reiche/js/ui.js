@@ -84,7 +84,7 @@
       <button class="iconbtn" data-act="quests" aria-label="Aufgaben">${FR.icon('aufgaben')}${questBadge() ? `<span class="badge">${questBadge()}</span>` : ''}</button>
       <button class="iconbtn" data-act="settings" aria-label="Einstellungen">${FR.icon('zahnrad')}</button>`;
   }
-  const TABS = [['kampf', 'Kampf', 'kampf'], ['held', 'Held', 'held'], ['festung', 'Festung', 'festung'], ['truhen', 'Truhen', 'truhe'], ['buendnis', 'Bündnis', 'buendnis'], ['arena', 'Arena', 'arena']];
+  const TABS = [['kampf', 'Kampf', 'kampf'], ['held', 'Held', 'held'], ['festung', 'Festung', 'festung'], ['truhen', 'Truhen', 'truhe'], ['gemeinschaft', 'Gemeinschaft', 'team'], ['arena', 'Arena', 'arena']];
   // Gesehen-Liste: Hinweise in der Leiste nur für wirklich Neues
   const buildSum = () => Object.values(S.buildings).reduce((a, b) => a + b.lvl, 0);
   const starReady = () => Object.keys(S.heroes).filter((id) => S.heroes[id].stars < 5 && S.heroes[id].shards >= FR.starCost(S, id));
@@ -112,7 +112,7 @@
     if (t === 'held' && FR.isUnlocked(S, 'stall') && !S.hatch && S.eggs.length) return '!';
     if (t === 'truhen') return S.chests.kampf + (FR.freeChestReady(S) ? 1 : 0) || '';
     if (sn.day[t] === S.day) return '';
-    if (t === 'buendnis') return S.alliance ? (S.alliance.attempts || '') : '';
+    if (t === 'gemeinschaft') { const c = FR.comm(S); const g = c.friends.filter((f) => f.giftIn).length; return g || (S.alliance && S.alliance.attempts) || ''; }
     if (t === 'arena') return S.arena.tickets || '';
     return '';
   }
@@ -131,6 +131,7 @@
   }
 
   function render() {
+    if (tab === 'buendnis') { tab = 'gemeinschaft'; commSub = 'buendnis'; }
     if (!FR.isUnlocked(S, tab)) tab = 'kampf';
     renderTop();
     renderNav();
@@ -581,23 +582,79 @@
         <p class="sm-new">${res.isNew ? 'Neuer Held!' : 'Doppelt: +' + res.shards + ' Splitter'}</p>
         ${res.pity ? '<p class="small" style="color:var(--gold)">Garantie eingelöst</p>' : ''}
         ${res.stronger ? '<p class="small" style="color:var(--gold)">Stärker als dein Champion!</p>' : ''}
-        <div class="row" style="margin-top:14px;justify-content:center">${res.stronger ? `<button class="btn go" data-act="champ" data-id="${res.heroId}">Als Champion</button>` : ''}${again ? `<button class="btn main" data-act="open" data-c="${cid}">Noch eine</button>` : ''}<button class="btn" data-act="closesummon">Weiter</button></div></div>`;
+        <div class="row" style="margin-top:14px;justify-content:center">${res.stronger ? `<button class="btn go" data-act="champ" data-id="${res.heroId}">Als Champion</button>` : ''}${again ? `<button class="btn main" data-act="open" data-c="${cid}">Noch eine</button>` : ''}${FR.tierIdx(h.tier) >= 4 ? `<button class="btn" data-act="share" data-k="hero" data-hero-id="${res.heroId}">Teilen</button>` : ''}<button class="btn" data-act="closesummon">Weiter</button></div></div>`;
     }
     ov.addEventListener('click', () => { if (!ov.classList.contains('burst')) { clearTimeout(t1); burst(); } });
   }
 
   // ---------- Bündnis ----------
-  function chatLines() {
-    const rand = FR.rng(FR.weekId(now()) * 13 + (S.alliance ? S.alliance.myDmg % 97 : 0));
-    const t = ['Boss ist bei {p} %, weiter so!', 'Danke für die Hilfe beim Bauen!', 'Hat jemand Tipps für Stufe {s}?', 'Nebelwald-Champion mit Moosfuchs ist echt stark.', 'Bin heute Abend wieder dabei.', 'Wer hat schon einen Elite-Helden?', 'Nicht vergessen: 3 Angriffe pro Tag!', 'Frostklan + Heiler hält ewig durch.'];
-    const pct = S.alliance ? Math.floor((FR.bossTotal(S) / S.alliance.bossHp) * 100) : 0;
-    return Array.from({ length: 4 }, () => `<p><b>${esc(FR.NPC_NAMES[Math.floor(rand() * FR.NPC_NAMES.length)])}:</b> ${esc(t[Math.floor(rand() * t.length)].replace('{p}', pct).replace('{s}', S.stage + 2))}</p>`).join('');
+  // ---------- Gemeinschaft ----------
+  let commSub = 'ziel';
+  const COMM_TABS = [['ziel', 'Ziel'], ['freunde', 'Freunde'], ['neues', 'Neues'], ['buendnis', 'Bündnis']];
+  const ago = (t) => { const m = Math.max(0, Math.round((now() - t) / 60000)); return m < 1 ? 'gerade' : m < 60 ? 'vor ' + m + ' Min' : 'vor ' + Math.round(m / 60) + ' Std'; };
+  function viewGemeinschaft() {
+    const c = FR.comm(S);
+    const chips = `<div class="lbtabs sec">${COMM_TABS.map(([id, l]) => `<button class="chip${commSub === id ? ' on' : ''}" data-act="csub" data-s="${id}">${l}${id === 'freunde' && c.friends.some((f) => f.giftIn) ? ' •' : ''}</button>`).join('')}</div>`;
+    let body = '';
+    if (commSub === 'ziel') {
+      const g = FR.commGoal(S), tot = FR.commTotal(S), pct = Math.min(100, (tot / FR.COMM_TARGET) * 100), okMin = c.pts >= FR.COMM_MIN;
+      const miles = FR.COMM_MILES.map((m, i) => { const got = c.claimed.includes(i), ready = !got && okMin && pct >= m.pct;
+        return `<button class="${got ? 'got' : ready ? 'ready' : ''}" data-act="cmile" data-i="${i}" ${ready ? '' : 'disabled'}>${FR.chestImg(ready ? 'gSS' : 'kampf')}${m.pct} %<span class="small">${esc(m.text)}</span></button>`; }).join('');
+      body = `<section class="bosscard sec"><div class="h-row"><h2>${esc(g.name)}</h2><span class="small muted">Endet in <b data-until="${FR.weekEnd(now())}"></b></span></div>
+        <p class="muted" style="margin:4px 0 10px">${esc(g.text)} Das ganze Subreddit kämpft gemeinsam. Jeder bekommt die Belohnungen, die die Gemeinschaft erreicht.</p>
+        <div class="h-row" style="margin:8px 0 4px"><b>${fmt(tot)} / ${fmt(FR.COMM_TARGET)}</b><b>${pct.toFixed(1).replace('.', ',')} %</b></div>
+        <div class="bar hp"><i style="width:${pct}%"></i></div>
+        <p class="small" style="margin-top:8px">Dein Beitrag diese Woche: <b>${fmt(c.pts)}</b> Punkte ${okMin ? '' : `<span class="muted">(ab ${FR.COMM_MIN} kannst du Belohnungen abholen)</span>`}</p>
+        <div class="miles">${miles}</div>
+        <p class="small muted" style="margin-top:8px">Punkte: Sieg 10, Bündnis-Boss 10, Arena 10, Truhe 5, Bauen 5, Hammerschlag 1, Heldenstufe 1.</p></section>`;
+    } else if (commSub === 'freunde') {
+      const sug = FR.friendSuggestions(S), giftsIn = c.friends.filter((f) => f.giftIn).length, canInv = S.alliance && FR.allyCan(S, 'accept');
+      const fr = c.friends.map((f) => `<div class="frow">${mini(f.champ, true)}<div class="grow"><b>${esc(f.name)}</b><span class="small muted">${esc(FR.HERO[f.champ].name)} · ${FR.tier(FR.HERO[f.champ].tier).name}</span></div>
+        ${f.giftIn ? `<button class="btn go sm" data-act="gtake" data-n="${esc(f.name)}" ${c.giftsGot < FR.GIFT_GOT_MAX ? '' : 'disabled'}>${FR.icon('hammer')}+${FR.GIFT_HAMMERS}</button>` : ''}
+        <button class="btn sm" data-act="gsend" data-n="${esc(f.name)}" ${f.sent ? 'disabled' : ''}>${f.sent ? 'Gesendet' : 'Schenken'}</button>
+        <button class="btn blue sm" data-act="borrow" data-n="${esc(f.name)}" ${c.borrowDay === S.day ? 'disabled' : ''}>Leihen</button>
+        ${canInv && !S.alliance.roster.some((m) => m.name === f.name) ? `<button class="btn sm" data-act="invite" data-n="${esc(f.name)}">Einladen</button>` : ''}</div>`).join('');
+      body = `<section class="card sec"><div class="h-row"><h3>Freunde ${c.friends.length}/${FR.FRIEND_MAX}</h3><span class="small muted">Geschenke heute ${c.giftsGot}/${FR.GIFT_GOT_MAX}</span></div>
+        <div class="row wrap" style="margin:8px 0"><button class="btn main" data-act="gsendall" ${c.friends.some((f) => !f.sent) ? '' : 'disabled'}>Allen schenken</button><button class="btn go" data-act="gtakeall" ${giftsIn && c.giftsGot < FR.GIFT_GOT_MAX ? '' : 'disabled'}>Alle abholen (${giftsIn})</button></div>
+        ${c.borrow ? `<p class="small" style="color:var(--gold)">${esc(c.borrow.name)} leiht dir ${esc(FR.HERO[c.borrow.champ].name)}: kämpft im nächsten Kampagnenkampf mit.</p>` : ''}
+        <div class="gap">${fr || '<p class="muted small">Noch keine Freunde. Füge unten jemanden hinzu.</p>'}</div>
+        <p class="small muted" style="margin-top:8px">Schenken kostet nichts: Jeder Freund bekommt ${FR.GIFT_HAMMERS} Hämmer, und oft schenken sie zurück. Einmal am Tag kannst du dir einen Champion eines Freundes für einen Kampf leihen.</p></section>
+        <section class="card sec"><h3 style="margin-bottom:8px">Vorschläge</h3><div class="gap">${sug.map((x) => `<div class="frow">${mini(x.champ, true)}<div class="grow"><b>${esc(x.name)}</b><span class="small muted">${esc(FR.HERO[x.champ].name)}</span></div><button class="btn go sm" data-act="addfriend" data-n="${esc(x.name)}" ${c.friends.length < FR.FRIEND_MAX ? '' : 'disabled'}>Hinzufügen</button></div>`).join('')}</div></section>`;
+    } else if (commSub === 'neues') {
+      body = `<section class="card sec"><div class="h-row"><h3>Aus dem Subreddit</h3><button class="btn main sm" data-act="share" data-k="progress">Fortschritt teilen</button></div>
+        <div class="gap" style="margin-top:8px">${FR.feed(S).map((p) => `<div class="post${p.mine ? ' me' : ''}"><div class="h-row"><b>u/${esc(p.who === 'Du' ? 'du' : p.who)}</b><span class="small muted">${ago(p.at)}</span></div><p>${esc(p.text)}</p>
+          <button class="like${c.liked.includes(p.id) ? ' on' : ''}" data-act="like" data-id="${esc(p.id)}">${FR.icon('herz')} ${FR.likesOf(S, p)}</button></div>`).join('')}</div>
+        <p class="small muted" style="margin-top:8px">Geteilte Erfolge erscheinen in der Reddit-Version als Kommentar unter dem Spiel-Post.</p></section>`;
+    } else {
+      body = FR.isUnlocked(S, 'buendnis') ? viewBuendnis() : `<section class="card sec lockcard"><h3>${FR.icon('schloss')} Bündnisse ab Stufe ${FR.UNLOCKS.find((u) => u.id === 'buendnis').stage}</h3><p class="small muted">Tritt einem Bündnis bei oder gründe dein eigenes: Wochenboss, Bauhilfe, Chat, Ränge vom Rekruten bis zum Anführer.</p></section>`;
+    }
+    return chips + body;
+  }
+  function allianceExtras(members) {
+    const a = S.alliance, myR = FR.rankIdx(a.rank), canP = FR.allyCan(S, 'promote'), canK = FR.allyCan(S, 'kick'), canH = FR.allyCan(S, 'handover');
+    const apps = FR.allyCan(S, 'accept') ? FR.allianceApps(S) : [];
+    const byRank = members.slice().sort((x, y) => FR.rankIdx(x.rank) - FR.rankIdx(y.rank) || y.dmg - x.dmg);
+    const ctl = (m) => { if (m.me || FR.rankIdx(m.rank) <= myR) return ''; const r = FR.rankIdx(m.rank), n = esc(m.name);
+      return `<span class="mctl">${canP && r - 1 > myR && r - 1 >= 1 ? `<button data-act="rank" data-n="${n}" data-d="1" aria-label="Befördern">▲</button>` : ''}${canP && r + 1 < FR.ALLY_RANKS.length ? `<button data-act="rank" data-n="${n}" data-d="-1" aria-label="Zurückstufen">▼</button>` : ''}${canK ? `<button data-act="kick" data-n="${n}" aria-label="Entfernen">✕</button>` : ''}${canH ? `<button data-act="handover" data-n="${n}" aria-label="Führung übergeben">Führung</button>` : ''}</span>`; };
+    const help = FR.helpRequests(S), c = FR.comm(S);
+    const chat = FR.chatVisible(S).slice(-12);
+    return `
+    ${apps.length ? `<section class="card sec"><h3 style="margin-bottom:8px">Bewerbungen</h3><div class="gap">${apps.map((x) => `<div class="frow">${mini(x.champ, true)}<div class="grow"><b>${esc(x.name)}</b></div><button class="btn go sm" data-act="app" data-n="${esc(x.name)}" data-y="1">Annehmen</button><button class="btn sm" data-act="app" data-n="${esc(x.name)}" data-y="0">Ablehnen</button></div>`).join('')}</div></section>` : ''}
+    ${help.length ? `<section class="card sec"><div class="h-row"><h3>Hilfe für andere</h3><span class="small muted">${c.helped}/${FR.HELP_MAX} heute</span></div><div class="gap" style="margin-top:8px">${help.map((h) => `<div class="frow"><div class="grow"><b>${esc(h.who)}</b><span class="small muted">${esc(h.what)} Stufe ${h.lvl}</span></div><button class="btn blue sm" data-act="helpm" data-i="${h.id}" ${c.helped < FR.HELP_MAX ? '' : 'disabled'}>Helfen ${FR.icon('hammer')}+1</button></div>`).join('')}</div></section>` : ''}
+    <section class="card sec"><h3 style="margin-bottom:8px">Mitglieder und Ränge</h3><div class="list">${byRank.map((m) => `<div class="lrow mrow${m.me ? ' me' : ''}"><span class="rk rk-${m.rank}">${FR.rankName(m.rank)}</span><span class="n">${m.champ ? mini(m.champ, true) : ''}${esc(m.name)}</span><span class="small">${fmt(m.dmg)}</span>${ctl(m)}</div>`).join('')}</div>
+      <p class="small muted" style="margin-top:8px">Anführer: alles, auch Führung übergeben. Offiziere (max. 3): Bewerbungen annehmen, bis Veteran befördern, Rekruten entfernen. Rekruten werden nach einem Tag Mitglied. Zahl rechts: Bossschaden diese Woche.</p>
+      ${FR.allyCan(S, 'edit') ? `<div class="form" style="margin-top:8px"><input id="amotto" maxlength="60" placeholder="Neues Motto"><button class="btn sm" data-act="motto">Motto ändern</button></div>` : ''}</section>
+    <section class="card sec"><h3 style="margin-bottom:8px">Bündnis-Chat</h3><div class="chat">${chat.length ? chat.map((m) => `<p><b>${esc(m.who)}</b> <span class="rk rk-${m.rank}">${FR.rankName(m.rank)}</span> ${esc(m.text)}</p>`).join('') : '<p class="muted small">Noch keine Nachrichten. Sag Hallo!</p>'}</div>
+      <div class="form row" style="margin-top:8px"><input id="chatin" maxlength="140" placeholder="Nachricht an dein Bündnis"><button class="btn main sm" data-act="chat">Senden</button></div></section>`;
   }
   function viewBuendnis() {
     if (!S.alliance) {
       return `<section class="sec"><h2>Bündnis</h2><p class="muted" style="margin:6px 0 12px">Tritt einem Bündnis bei: gemeinsamer Wochenboss, Bauhilfe und +10 % Gold aus der Mine.</p>
         <div class="gap">${FR.ALLIANCES.map((a) => `<div class="card alli"><span class="crest">${esc(a.tag)}</span><div><h3>${esc(a.name)}</h3><p class="small muted">${esc(a.motto)}</p><p class="small">${a.size}/30 Mitglieder · Aktivität ${a.activity >= 1 ? 'hoch' : a.activity >= 0.8 ? 'mittel' : 'gemütlich'}</p></div>
           <button class="btn go" data-act="join" data-a="${a.id}">Beitreten</button></div>`).join('')}</div>
+        <div class="card" style="margin-top:12px"><h3>Eigenes Bündnis gründen</h3><p class="small muted" style="margin:4px 0 8px">Du wirst Anführer, vergibst Ränge und nimmst Bewerbungen an. Kosten: ${kron(FR.ALLY_FOUND_COST)}</p>
+          <div class="form"><input id="afname" maxlength="24" placeholder="Name (3 bis 24 Zeichen)"><input id="aftag" maxlength="4" placeholder="Kürzel (2 bis 4)"><input id="afmotto" maxlength="60" placeholder="Motto (optional)"></div>
+          <button class="btn main" style="margin-top:8px" data-act="found" ${S.kronen >= FR.ALLY_FOUND_COST ? '' : 'disabled'}>Gründen</button></div>
         <p class="note" style="margin-top:12px">Im Prototyp sind die anderen Mitglieder Computer-Spieler. In der Reddit-Version sind es echte Spieler aus dem Subreddit.</p></section>`;
     }
     const a = S.alliance, info = FR.allianceInfo(S), boss = FR.bossOf(S);
@@ -609,7 +666,7 @@
     const members = FR.allianceMembers(S);
     const dcost = Math.round(FR.stageReward(S.stage).gold * 0.5);
     return `
-    <section class="card alli sec"><span class="crest">${esc(info.tag)}</span><div><h3>${esc(info.name)}</h3><p class="small muted">${esc(info.motto)}</p></div><button class="btn" data-act="leave" style="min-height:36px;padding:4px 10px">Verlassen</button></section>
+    <section class="card alli sec"><span class="crest">${esc(info.tag)}</span><div><h3>${esc(info.name)}</h3><p class="small muted">${esc(info.motto)}</p><p class="small">Dein Rang: <b class="rk rk-${a.rank}">${FR.rankName(a.rank)}</b> · ${info.size}/${FR.ALLY_MAX} Mitglieder</p></div><button class="btn" data-act="leave" style="min-height:36px;padding:4px 10px">Verlassen</button></section>
     <section class="bosscard sec">
       <div class="h-row"><h2>${esc(boss.name)}</h2><span class="small muted">Endet in <b data-until="${FR.weekEnd(now())}"></b></span></div>
       <div class="bossimg"><img src="art/bosses/${boss.nation}.webp" alt="${esc(boss.name)}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:FR.bossSvg({nation:'${boss.nation}'})}))"></div>
@@ -622,8 +679,7 @@
     <section class="card sec"><div class="h-row"><h3>Spenden</h3><span class="small muted">${a.donated} / 3 heute</span></div>
       <p class="small muted">Spende Gold an das Bündnis und erhalte ${FR.icon('krone')} 3 Kronen.</p>
       <button class="btn" style="margin-top:8px" data-act="donate" ${a.donated < 3 && S.gold >= dcost ? '' : 'disabled'}>Spenden ${gold(dcost)}</button></section>
-    <section class="card sec"><h3 style="margin-bottom:8px">Rangliste Bossschaden</h3><div class="list">${members.slice(0, 12).map((m, i) => `<div class="lrow${m.me ? ' me' : ''}"><b>${i + 1}</b><span class="n">${esc(m.name)}</span><span>${fmt(m.dmg)}</span></div>`).join('')}</div></section>
-    <section class="card sec"><h3 style="margin-bottom:8px">Bündnis-Chat</h3><div class="chat">${chatLines()}</div></section>`;
+    ${allianceExtras(members)}`;
   }
 
   // ---------- Arena ----------
@@ -652,10 +708,11 @@
     <section class="card sec"><h3 style="margin-bottom:8px">Bestenliste im Subreddit</h3>
       <div class="lbtabs">${LB_KINDS.map((k) => `<button class="chip${k[0] === lbKind ? ' on' : ''}" data-act="lb" data-k="${k[0]}">${k[1]}</button>`).join('')}</div>
       <div class="list">${rows}</div>
+      <button class="btn sm" style="margin-top:8px" data-act="share" data-k="rank" data-rank="${lb.me.rank}" data-board="${kind[1]}">Platz teilen</button>
       <p class="small muted" style="margin-top:8px">Platz ${lb.me.rank} von ${lb.total}. Wöchentlich neu. Im Prototyp sind die anderen Spieler simuliert; in der Reddit-Version stehen hier echte Spieler des Subreddits, und du kämpfst gegen ihre gespeicherten Champions.</p></section>`;
   }
 
-  const VIEWS = { kampf: viewKampf, held: viewHeld, festung: viewFestung, truhen: viewTruhen, buendnis: viewBuendnis, arena: viewArena };
+  const VIEWS = { kampf: viewKampf, held: viewHeld, festung: viewFestung, truhen: viewTruhen, gemeinschaft: viewGemeinschaft, arena: viewArena };
 
   // ---------- Aufgaben, Einstellungen ----------
   function questSheet() {
@@ -811,12 +868,14 @@
         <div class="mvp" style="--tc:${tierColor(mh.tier)}"><img src="${mimg}" alt=""><div><small>Bester Kämpfer</small><b>${esc(mh.name)}</b><span>${fmt(mst.dmg)} Schaden${mst.heal ? ' · ' + fmt(mst.heal) + ' Heilung' : ''}</span></div></div>
         <div class="dbars">${mine.map((u, i) => `<div class="db${u.alive ? '' : ' down'}" style="--d:${0.25 + i * 0.08}s"><span class="face" style="border-color:${tierColor(u.tier)}">${faceOf(u)}</span><i><b style="--w:${((score(u) / top) * 100).toFixed(1)}%"></b></i><em>${fmt(score(u))}</em></div>`).join('')}</div>
         <div class="rbody">${res.body}</div>
-        <div class="row" style="justify-content:center;margin-top:16px">${res.next ? `<button class="btn main" id="bnext">${res.next}</button>` : ''}<button class="btn" id="bclose">Zurück</button></div></div>`;
+        <div class="row" style="justify-content:center;margin-top:16px">${res.next ? `<button class="btn main" id="bnext">${res.next}</button>` : ''}${res.share ? '<button class="btn" id="bshare">Teilen</button>' : ''}<button class="btn" id="bclose">Zurück</button></div></div>`;
       el.appendChild(box);
       box.querySelectorAll('.loot > *').forEach((n, i) => (n.style.animationDelay = 0.7 + i * 0.18 + 's'));
       FR.sfx && FR.sfx.play(win ? 'win' : 'lose');
       const close = () => { el.remove(); battleOpen = false; render(); };
       $('#bclose', box).addEventListener('click', close);
+      const bs = $('#bshare', box);
+      if (bs) bs.addEventListener('click', () => { doShare(res.share.k, res.share); bs.disabled = true; bs.textContent = 'Geteilt'; });
       const nx = $('#bnext', box);
       if (nx) nx.addEventListener('click', () => { clearTimeout(autoT); el.remove(); battleOpen = false; res.onNext(); });
       // Auto-Kampf: nach einem Sieg kurz das Ergebnis zeigen, dann die nächste Stufe
@@ -861,7 +920,7 @@
       if (r.win) {
         const rw = r.reward;
         const nu = FR.UNLOCKS.find((u) => !before.includes(u.id) && FR.isUnlocked(S, u.id));
-        return { win: true, auto: !nu, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
+        return { win: true, auto: !nu, share: r.stage % 10 === 0 ? { k: 'stage', stage: r.stage } : null, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
           body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}<span class="price">${FR.icon('hammer')}+${rw.hammers}</span>${rw.kronen ? kron(rw.kronen) : ''}${rw.eggs ? '<span class="price">' + FR.icon('ei') + '+' + rw.eggs + '</span>' : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}</div>${ub}` };
       }
       const tips = FR.advice(S).slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join('');
@@ -887,6 +946,13 @@
       const r = FR.arenaResult(S, opp, win);
       return { win, title: win ? 'Sieg' : 'Niederlage', body: `<p>Wertung ${r.gain > 0 ? '+' : ''}${r.gain} → ${S.arena.rating}</p>${win ? '<p class="muted small">+4 Kronen und Gold</p>' : ''}` };
     });
+  }
+
+  function doShare(kind, d) {
+    const text = FR.share(S, kind, d);
+    try { navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* ohne Zwischenablage geht es auch */ }
+    save();
+    toast('Geteilt: „' + text + '“');
   }
 
   // ---------- Aktionen ----------
@@ -933,8 +999,27 @@
       if (r) toast('Kronen gutgeschrieben (simuliert).');
     },
     goldsack: (d) => { const g = FR.buyGoldsack(S, d.o); if (g) toast('+' + fmt(g) + ' Gold'); },
-    join: (d) => { FR.joinAlliance(S, d.a); toast('Willkommen im Bündnis!'); },
-    leave: () => { FR.leaveAlliance(S); },
+    join: (d) => { FR.joinAlliance(S, d.a); toast('Willkommen im Bündnis! Du startest als Rekrut.'); },
+    leave: () => { const r = FR.leaveAlliance(S); if (r !== true) toast(r); },
+    csub: (d) => { commSub = d.s; },
+    cmile: (d) => { if (FR.commClaim(S, +d.i)) toast('Gemeinschafts-Belohnung erhalten!'); },
+    addfriend: (d) => { if (FR.addFriend(S, d.n)) toast(d.n + ' ist jetzt dein Freund.'); },
+    gsend: (d) => { if (FR.sendGift(S, d.n)) toast('Geschenk an ' + d.n + ' gesendet.'); },
+    gsendall: () => { const n = FR.sendAllGifts(S); if (n) toast(n + ' Geschenke gesendet.'); },
+    gtake: (d) => { if (FR.takeGift(S, d.n)) toast('+' + FR.GIFT_HAMMERS + ' Hämmer von ' + d.n); },
+    gtakeall: () => { const n = FR.takeAllGifts(S); if (n) toast('+' + n * FR.GIFT_HAMMERS + ' Hämmer'); },
+    borrow: (d) => { if (FR.borrowChamp(S, d.n)) toast(d.n + ' kämpft im nächsten Kampagnenkampf mit dir.'); },
+    invite: (d) => { if (FR.inviteFriend(S, d.n)) toast(d.n + ' ist deinem Bündnis beigetreten.'); },
+    share: (d) => doShare(d.k, d),
+    like: (d) => FR.likePost(S, d.id),
+    found: () => { const r = FR.foundAlliance(S, $('#afname').value, $('#aftag').value, $('#afmotto').value); toast(r === true ? 'Bündnis gegründet! Du bist Anführer.' : r); },
+    app: (d) => { const r = FR.answerApp(S, d.n, d.y === '1'); if (r) toast(r === 'yes' ? d.n + ' ist beigetreten.' : 'Bewerbung abgelehnt.'); },
+    rank: (d) => { const r = FR.setRank(S, d.n, +d.d); if (r === 'voll') toast('Für diesen Rang ist kein Platz mehr frei.'); else if (r) toast(d.n + ' ist jetzt ' + FR.rankName(S.alliance.roster.find((m) => m.name === d.n).rank) + '.'); },
+    kick: (d) => { if (FR.kickMember(S, d.n)) toast(d.n + ' wurde entfernt.'); },
+    handover: (d) => { if (FR.handover(S, d.n)) toast(d.n + ' führt jetzt das Bündnis.'); },
+    motto: () => { if (FR.editAlliance(S, $('#amotto').value)) toast('Motto geändert.'); },
+    chat: () => { if (FR.chatSend(S, $('#chatin').value)) setTimeout(() => { if (tab === 'gemeinschaft' && commSub === 'buendnis' && !battleOpen) { main.innerHTML = VIEWS[tab](); updateTimers(); } }, 25000); },
+    helpm: (d) => { if (FR.helpMember(S, +d.i)) toast('Danke für die Hilfe! +1 Hammer'); },
     boss: fightBoss,
     mile: (d) => { if (FR.claimMilestone(S, +d.i)) toast('Bündnis-Belohnung erhalten!'); },
     donate: () => { if (FR.donate(S)) toast('Danke für die Spende! +3 Kronen'); },

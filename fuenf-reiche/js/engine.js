@@ -178,10 +178,11 @@
 
   // Freischaltungen: neue Bereiche erst nach geschafften Stufen, damit der Einstieg übersichtlich bleibt
   FR.UNLOCKS = [
+    { id: 'gemeinschaft', stage: 10, name: 'Gemeinschaft', text: 'Gemeinsames Wochenziel des Subreddits, Freunde mit täglichen Geschenken und Neuigkeiten. Ab Stufe 80 auch Bündnisse.' },
     { id: 'festung', stage: 20, name: 'Festung', text: 'Baue Goldmine, Kaserne und Schatzkammer aus. Die Kaserne hebt die Heldenstufen-Grenze an.' },
     { id: 'stall', stage: 30, name: 'Stall', icon: 'ei', text: 'Brüte Eier aus und wähle ein Tier als Begleiter. Es kämpft an deiner Seite.' },
     { id: 'arena', stage: 50, name: 'Arena', text: 'Kämpfe täglich gegen Champions anderer Spieler und steige in der Rangliste auf.' },
-    { id: 'buendnis', stage: 80, name: 'Bündnis', text: 'Schließe dich einem Bündnis an: Wochenboss, Bauhilfe und +10 % Gold.' },
+    { id: 'buendnis', stage: 80, name: 'Bündnis', icon: 'buendnis', text: 'Tritt einem Bündnis bei oder gründe dein eigenes: Wochenboss, Bauhilfe, Chat und Ränge vom Rekruten bis zum Anführer.' },
   ];
   FR.activeQuests = (S) => FR.QUESTS.filter((q) => !q.needs || FR.isUnlocked(S, q.needs));
   FR.isUnlocked = (S, id) => { const u = FR.UNLOCKS.find((x) => x.id === id); return !u || S.stage - 1 >= u.stage; };
