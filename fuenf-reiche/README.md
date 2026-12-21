@@ -28,6 +28,10 @@ Starten: `index.html` im Browser öffnen, oder `python3 -m http.server` im Ordne
 - **Festung:** Goldmine, Kaserne (Heldenstufen-Grenze), Stall (Brutzeit und bessere Eier, ab Stufe 30), Schatzkammer (Offline-Speicher). Die Bauzeiten steigen von Sekunden auf bis zu 48 Stunden und lassen sich mit Kronen verkürzen. Unter 30 Sekunden ist das gratis.
 - **Truhen:** Jede Truhe ist zufällig, keine garantiert eine bestimmte Stufe. Kampftruhe (erspielt) und Goldtruhe (für Spielgold) haben dieselben Chancen von C bis Elite. Kronen-Truhen werden teurer und dafür besser. Jede Truhe hat eine sichtbare Garantie (Zähler). Alle Chancen und alle Helden stehen auf der Truhenkarte. Doppelte Helden werden zu Splittern für Sterne.
 - **Umschmieden (`js/reroll.js`):** Ein angelegtes Teil ab B antippen → „Umschmieden“. Die Zusatzwerte werden neu gewürfelt (Art und Höhe), Platz, Seltenheit, Stufe und Hauptwert bleiben. Kosten in Hämmern: B 20, A 30, S 50, SS 80, SS+ 140, Elite 300. Einen Zusatzwert festhalten kostet zusätzlich Kronen (B 10 bis Elite 100; ab zwei Zusatzwerten). Das Ergebnis erscheint neben dem alten Teil mit Kampfkraft-Vergleich und wird erst mit „Übernehmen“ wirksam.
+- **Ausrüstungs-Sets (`js/season.js`):** Jedes geschmiedete Teil gehört zu einem Reich (farbiger Punkt am Platz, Schild auf der Karte). Mehrere Teile desselben Reichs geben einen Bonus, es gilt die höchste Schwelle (2/4/6/8 Teile, `FR.SET_BONUS`), zum Beispiel Glutwüste +5/+10/+16/+24 % Angriff. Zwei Sets gleichzeitig sind möglich. Der Set-Bonus zählt im Kampfkraft-Vergleich und beim Auto-Schmieden mit. Ältere Teile bekommen beim ersten Laden einmalig ein zufälliges Reich.
+- **Begleiter verschmelzen:** Gleiche Tierart in gleicher Seltenheit: 3 werden zu einem Tier eine Stufe höher (C bis SS), Elite nur aus 5 SS+. Ist der aktive Begleiter dabei, wird das neue Tier Begleiter. Neue Seltenheiten zählen im Begleiter-Buch.
+- **Wochen-Ereignis (ab Stufe 10):** Jede Woche ein Reich der Woche (Champions daraus +15 % Leben und Angriff, 30 % der geschmiedeten Teile gehören zu seinem Set) und eine Besonderheit im Wechsel: Tierwoche (doppelte Chance auf wilde Eier), Goldrausch (+50 % Kampagnen-Gold), Schmiedewoche (Umschmieden halbe Hämmer), Ruhmeswoche (+50 % Saison-Punkte). Dazu vier Ereignis-Aufgaben (40 Siege, 20 Siege mit Champion aus dem Reich der Woche, 300 Teile schmieden, 10 Truhen) und ein Seltenes Ei plus 50 Kronen für alle vier.
+- **Saison-Pass (ab Stufe 5):** 30 Tage, 30 Stufen à 300 Punkte. Punkte: Sieg 15, Truhe 15, Arena 15, Ausbau 20, Bündnis-Boss 25, Champion verbessern 5, je 2 geschmiedete Teile 1; höchstens 450 pro Tag (Ruhmeswoche 675), also frühestens nach 20 Tagen durch. Gratis-Spur: Hämmer, Kronen, Kampf-Eier, Kampftruhen. Königs-Spur (500 Reddit-Gold, simuliert, rückwirkend abholbar): mehr Kronen und Hämmer, zwei Legenden-Eier, SS-Champion auf Stufe 15, SS+-Champion auf Stufe 30. Nicht abgeholte Belohnungen verfallen mit der Saison.
 - **Begleiter-Eier wie Helden-Truhen (`js/nests.js`):** Im Truhen-Tab gibt es ab dem Stall fünf Ei-Truhen mit offenen Chancen und Garantie: Kampf-Ei (gratis, aus Anführer-Stufen und als wildes Ei nach 10 % der Siege; ein besserer Stall verbessert die Chancen), Goldnest (Gold, wächst mit der Kampagne), Seltenes Ei (150 Kronen, ab B), Legenden-Ei (1.200 Kronen, ab S, Elite 3 %), Elite-Ei (6.000 Kronen, SS bis Elite, Elite 15 %, jedes 8. Elite). Jede Tierart ist gleich wahrscheinlich. Das Ei kommt in den Stall: ausbrüten oder für Gold verkaufen (auch alle C- und B-Eier auf einmal).
 - **Begleiter-Buch:** jede Tierart in jeder Seltenheit (5 × 7 = 35 Einträge). Jeder neue Eintrag gibt dauerhaft +0,2 % × (Seltenheit + 1) auf Leben und Angriff, auch wenn das Tier später freigelassen wird. Zählt zur Sammlung.
 - **Gemeinschaft (Tab, ab Stufe 10, Logik in `js/community.js`):**
@@ -45,6 +49,8 @@ Am Anfang gibt es nur **Kampf (mit Amboss), Held und Truhen**. Weitere Bereiche 
 
 | Bereich | Freigeschaltet nach |
 |---|---|
+| Saison-Pass | Stufe 5 |
+| Wochen-Ereignis | Stufe 10 |
 | Gemeinschaft | Stufe 10 (Ziel, Freunde, Neues; Bündnisse darin ab Stufe 80) |
 | Festung | Stufe 20 (wenige Minuten; früher geht nicht, weil die Kaserne die Level-Grenze anhebt) |
 | Stall (Begleiter) | Stufe 30 (etwa 10 Minuten) |
@@ -155,6 +161,7 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 - `js/data.js` – Nationen, Helden, Gebäude, Truhen, Shop, Aufgaben
 - `js/battle.js` – Kampfsystem (reine Logik, läuft auch in Node)
 - `js/engine.js` – Wirtschaft, Fortschritt, Bündnis, Arena, Speichern
+- `js/community.js`, `js/nests.js`, `js/reroll.js`, `js/season.js` – Gemeinschaft, Ei-Truhen, Umschmieden, Saison-Pass/Ereignis/Sets/Verschmelzen
 - `js/art.js` – Symbole, Bild-Einbindung und gezeichnete Ersatzgrafiken
 - `js/stage.js` – animierte Kampfbühne
 - `js/ui.js`, `style.css`, `index.html` – Oberfläche

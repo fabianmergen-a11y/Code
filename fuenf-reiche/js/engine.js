@@ -178,6 +178,8 @@
 
   // Freischaltungen: neue Bereiche erst nach geschafften Stufen, damit der Einstieg übersichtlich bleibt
   FR.UNLOCKS = [
+    { id: 'pass', stage: 5, name: 'Saison-Pass', icon: 'stern', text: '30 Tage, 30 Stufen: Punkte aus jedem Kampf, jeder Truhe und jedem Hammerschlag. Belohnungen für alle, mehr mit dem Königs-Pass.' },
+    { id: 'ereignis', stage: 10, name: 'Wochen-Ereignis', icon: 'uhr', text: 'Jede Woche ein Reich der Woche mit Bonus, eine Besonderheit und vier Ereignis-Aufgaben.' },
     { id: 'gemeinschaft', stage: 10, name: 'Gemeinschaft', text: 'Gemeinsames Wochenziel des Subreddits, Freunde mit täglichen Geschenken und Neuigkeiten. Ab Stufe 80 auch Bündnisse.' },
     { id: 'festung', stage: 20, name: 'Festung', text: 'Baue Goldmine, Kaserne und Schatzkammer aus. Die Kaserne hebt die Heldenstufen-Grenze an.' },
     { id: 'stall', stage: 30, name: 'Stall', icon: 'ei', text: 'Brüte Eier aus und wähle ein Tier als Begleiter. Es kämpft an deiner Seite.' },

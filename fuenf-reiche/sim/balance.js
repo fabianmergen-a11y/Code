@@ -1,7 +1,7 @@
 // Balance-Simulation: spielt einen Gratis-Spieler und einen zahlenden Spieler über 30 Tage durch.
 // Aufruf: node sim/balance.js
 const path = require('path');
-for (const f of ['data', 'battle', 'engine', 'community', 'nests', 'reroll']) require(path.join(__dirname, '..', 'js', f + '.js'));
+for (const f of ['data', 'battle', 'engine', 'community', 'nests', 'reroll', 'season']) require(path.join(__dirname, '..', 'js', f + '.js'));
 const FR = globalThis.FR;
 if (process.env.BAL) Object.assign(FR.BAL, JSON.parse(process.env.BAL));
 if (process.env.ODDS) Object.assign(FR.NORMAL_ODDS, JSON.parse(process.env.ODDS));
@@ -30,6 +30,11 @@ function forgeAll(S) {
 
 function session(S, opts) {
   FR.tick(S);
+  if (opts.payer && !FR.pass(S).premium) FR.buyPass(S);
+  FR.passClaimAll(S);
+  for (const t of FR.EVENT_TASKS) FR.eventClaim(S, t.id);
+  FR.eventClaimBonus(S);
+  for (const p of S.pets.slice()) if (S.pets.includes(p) && FR.canFuse(S, p.id)) FR.fusePet(S, p.id);
   FR.claimLogin(S);
   FR.claimFreeChest(S);
   FR.collectMine(S);

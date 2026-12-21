@@ -154,7 +154,7 @@
   function slotBtn(sl) {
     const it = S.gear[sl.id];
     return `<button class="gslot${it ? ' has t' + FR.tierIdx(it.tier) : ''}" data-act="slot" data-s="${sl.id}" aria-label="${esc(sl.name)}" style="${it ? '--tc:' + tierColor(it.tier) : ''}">
-      ${it ? FR.itemImg(it) + `<span class="glv">Lv ${it.lvl}</span>` : `<span class="gempty">${esc(sl.name)}</span>`}</button>`;
+      ${it ? FR.itemImg(it) + `<span class="glv">Lv ${it.lvl}</span>` + (it.set ? `<span class="gset" style="--nc:${FR.NATIONS[it.set].color}" title="${FR.NATIONS[it.set].name}"></span>` : '') : `<span class="gempty">${esc(sl.name)}</span>`}</button>`;
   }
   const STOP_OPTS = [['A', 'A'], ['S', 'S'], ['SS', 'SS'], ['SS+', 'SS+'], ['E', 'Elite'], ['nie', 'Nie']];
   const stopLabel = () => (STOP_OPTS.find((o) => o[0] === (S.autoStop || 'SS')) || STOP_OPTS[2])[1];
@@ -215,6 +215,7 @@
           <span class="cname">${esc(h.name)} <small>${tierName(h.tier)} · Lv ${S.heroes[S.champ].lvl}</small></span></button>
         <div class="gcol">${right}</div>
       </div>
+      ${setLine()}
       <div class="anvilrow">
         <button class="anvilinfo" data-act="anvil"><b>Amboss</b><span>Stufe ${S.anvil.lvl}</span>${up ? '<small data-until="' + S.anvil.until + '"></small>' : FR.canUpgradeAnvil(S) ? '<small class="up">Verbessern!</small>' : '<small>Chancen</small>'}</button>
         <button class="forgebtn" data-act="forge" ${S.hammers > 0 ? '' : 'disabled'}><img src="art/ui/amboss.webp" alt=""><span class="hc">${FR.icon('hammer')}${fmt(S.hammers)}</span><b>Schmieden</b></button>
@@ -257,6 +258,8 @@
     <div class="quick sec">
       <button class="tile" data-act="tab" data-tab="truhen">${FR.chestImg('kampf')}<b>Truhen</b><small>${S.chests.kampf ? S.chests.kampf + ' bereit' : FR.freeChestReady(S) ? 'Gratis bereit' : 'Gratis in <span data-until="' + S.freeChestAt + '"></span>'}</small>${S.chests.kampf || FR.freeChestReady(S) ? '<span class="badge">!</span>' : ''}</button>
       <button class="tile" data-act="quests"><span class="ti">${FR.icon('aufgaben')}</span><b>Aufgaben</b><small>${done} von ${qs.length} erledigt</small><span class="tbar"><i style="width:${(done / qs.length) * 100}%"></i></span></button>
+      ${FR.isUnlocked(S, 'pass') ? passTile() : ''}
+      ${FR.isUnlocked(S, 'ereignis') ? eventTile() : ''}
       ${FR.isUnlocked(S, 'festung') ? `<button class="tile" data-act="collect" ${mineG >= 1 ? '' : 'disabled'}><span class="ti">${FR.icon('gold')}</span><b>Goldmine</b><small>${fmt(mineG)} / ${fmt(cap)}</small><span class="tbar"><i style="width:${Math.min(100, (mineG / cap) * 100)}%"></i></span></button>` : ''}
       ${FR.isUnlocked(S, 'arena') ? `<button class="tile" data-act="tab" data-tab="arena"><span class="ti">${FR.icon('arena')}</span><b>Arena</b><small>${FR.arenaRank(S.arena.rating)} · ${S.arena.tickets} Kämpfe</small></button>` : ''}
       ${nu ? `<div class="tile teaser"><span class="ti">${FR.icon('schloss')}</span><b>${esc(nu.name)}</b><small>Nach Stufe ${nu.stage} · noch ${Math.max(0, nu.stage - (n - 1))}</small><span class="tbar"><i style="width:${Math.min(100, ((n - 1) / nu.stage) * 100)}%"></i></span></div>` : ''}
@@ -270,7 +273,7 @@
     return `<div class="icard t${FR.tierIdx(it.tier)}" style="--tc:${tierColor(it.tier)}">
       ${label ? `<small class="ilab">${label}</small>` : ''}${FR.itemImg(it, 'big')}
       <b class="iname">${esc(FR.itemName(it))}</b><span class="itier">${tierName(it.tier)} · ${esc(FR.SLOT[it.slot].name)} · Lv ${it.lvl}</span>
-      <ul><li>${mainText(it)}</li>${subText(it).map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
+      <ul><li>${mainText(it)}</li>${subText(it).map((t) => `<li>${t}</li>`).join('')}</ul>${it.set ? `<span class="iset" style="--nc:${FR.NATIONS[it.set].color}">${FR.nationBadge(it.set, 'sm')}Set ${FR.NATIONS[it.set].name}</span>` : ''}</div>`;
   }
   function forgeSheet(fresh) {
     const it = S.pending;
@@ -313,7 +316,7 @@
     const res = S.reroll && S.reroll.slot === sid ? S.reroll : null;
     const rolls = FR.itemRolls(it);
     if (rrLock != null && !rolls[rrLock]) rrLock = null;
-    const lockable = FR.canLock(it), c = FR.rerollCost(it, rrLock), ti = FR.tierIdx(it.tier);
+    const lockable = FR.canLock(it), c = FR.rerollCost(it, rrLock, S), ti = FR.tierIdx(it.tier);
     const lockRows = rolls.map((r, i) => `<button class="lockrow${rrLock === i ? ' on' : ''}" data-act="rrlock" data-i="${i}" ${lockable ? '' : 'disabled'}><span>${rollText(r)}</span><span class="lk">${rrLock === i ? FR.icon('schloss') + ' fest' : lockable ? 'festhalten' : ''}</span></button>`).join('');
     const btn = `<button class="btn main big rrbtn" data-act="rrgo" data-s="${sid}" ${S.hammers >= c.hammers && S.kronen >= c.kronen ? "" : "disabled"}><span>Umschmieden</span><span class="cost">${FR.icon("hammer")}${c.hammers}${c.kronen ? " + " + kron(c.kronen) : ""}</span></button>`;
     if (res) {
@@ -330,6 +333,102 @@
       <div class="locks">${lockRows}</div>
       <p class="small muted" style="margin:6px 0 10px">${lockable ? `Einen Wert festhalten kostet zusätzlich ${kron(FR.LOCK_KRONEN[ti])}. Er bleibt genau so, die anderen werden neu gewürfelt.` : 'Bei nur einem Zusatzwert gibt es nichts festzuhalten.'}</p>
       ${btn}<p class="small muted" style="margin-top:6px">Du hast ${FR.icon('hammer')}${fmt(S.hammers)}</p>`, { reroll: sid });
+  }
+  // ---------- Ausrüstungs-Sets ----------
+  function setLine() {
+    const c = FR.setCounts(S.gear), ids = Object.keys(c).sort((a, b) => c[b] - c[a]);
+    const chips = ids.filter((n) => c[n] >= 1).slice(0, 3).map((n) => { const st = FR.setStep(c[n]);
+      return `<span class="setchip${st ? ' on' : ''}" style="--nc:${FR.NATIONS[n].color}">${FR.nationBadge(n, 'sm')}${c[n]}/${FR.SET_STEPS.find((x) => x > st) || 8}</span>`; }).join('');
+    const b = FR.setBonus(S.gear);
+    return `<button class="setline" data-act="sets"><b>Sets</b>${chips || '<span class="small muted">noch keine</span>'}<small>${b ? esc(bonusTxt(b)) : 'ab 2 Teilen eines Reichs'}</small></button>`;
+  }
+  function setSheet() {
+    const c = FR.setCounts(S.gear);
+    const rows = FR.NATION_IDS.map((n) => { const nat = FR.NATIONS[n], st = FR.setStep(c[n] || 0);
+      return `<div class="setrow" style="--nc:${nat.color}"><div class="h-row">${FR.nationBadge(n, 'sm')}<b class="grow">${nat.name}</b><span class="small">${c[n] || 0} ${(c[n] || 0) === 1 ? 'Teil' : 'Teile'}</span></div>
+        <div class="setsteps">${FR.SET_STEPS.map((k) => `<span class="${st >= k ? 'on' : ''}${st === k ? ' cur' : ''}"><b>${k}</b> ${esc(bonusTxt(FR.SET_BONUS[n][k]))}</span>`).join('')}</div></div>`; }).join('');
+    const ev = FR.eventOf(S);
+    sheet(`<h2>Ausrüstungs-Sets</h2>
+      <p class="small" style="margin:6px 0 10px">Jedes geschmiedete Teil gehört zu einem der fünf Reiche (farbiger Punkt am Platz). Trägst du mehrere Teile desselben Reichs, bekommt dein Champion einen Bonus. Es gilt die höchste erreichte Stufe; zwei Sets gleichzeitig sind möglich, zum Beispiel 4 + 4.</p>
+      ${rows}
+      <p class="small muted" style="margin-top:10px">Das Reich eines Teils ist zufällig. ${FR.isUnlocked(S, 'ereignis') ? `Diese Woche gehören ${Math.round(FR.SET_EVENT_SHARE * 100)} % der geschmiedeten Teile zu ${FR.NATIONS[ev.realm].name} (Reich der Woche).` : 'Ab dem Wochen-Ereignis gibt es jede Woche ein Reich, das öfter vorkommt.'} Der Set-Bonus zählt beim Vergleich „Kampfkraft +/−“ schon mit.</p>`);
+  }
+
+  // ---------- Belohnungen anzeigen ----------
+  function rewardShort(rw) {
+    if (rw.hero) return `<b style="color:${tierColor(rw.hero)}">${tierName(rw.hero)}</b><small>Champion</small>`;
+    if (rw.nest) return `<img src="art/ui/ei.webp" alt=""><small>${esc(FR.NESTS[rw.nest].name)}</small>`;
+    const a = [];
+    if (rw.kronen) a.push(kron(rw.kronen));
+    if (rw.hammers) a.push(`<span class="price">${FR.icon('hammer')}${rw.hammers}</span>`);
+    if (rw.chests) a.push(`<span class="price">${FR.icon('truhe')}${rw.chests}</span>`);
+    if (rw.eggs) a.push(`<span class="price">${FR.icon('ei')}${rw.eggs}</span>`);
+    return a.join(' ');
+  }
+  function showReward(r, src) {
+    if (r.heroRes) { revealHero(r.heroRes, { name: src, color: tierColor(FR.HERO[r.heroRes.heroId].tier), art: 'gS' }); return; }
+    toast(src + ': ' + FR.rewardText(r) + (r.egg ? ' (' + tierName(r.egg.tier) + '-Ei, ' + FR.PETS[r.egg.species].name + ')' : ''));
+  }
+
+  // ---------- Saison-Pass ----------
+  function passTile() {
+    const p = FR.pass(S), l = FR.passLevel(S), n = FR.passClaimable(S);
+    const inL = l >= FR.PASS_LEVELS ? 1 : (p.xp % FR.PASS_XP) / FR.PASS_XP;
+    return `<button class="tile" data-act="pass"><span class="ti">${FR.icon('stern')}</span><b>Saison-Pass</b><small>Stufe ${l} / ${FR.PASS_LEVELS}${p.premium ? ' · König' : ''}</small><span class="tbar"><i style="width:${inL * 100}%"></i></span>${n ? `<span class="badge">${n}</span>` : ''}</button>`;
+  }
+  function passSheet() {
+    const p = FR.pass(S), l = FR.passLevel(S), max = l >= FR.PASS_LEVELS;
+    const cell = (tr, lv) => {
+      const got = p[tr][lv], can = FR.passCanClaim(S, tr, lv), rw = tr === 'free' ? FR.passFree(lv) : FR.passPrem(lv);
+      const lockd = tr === 'prem' && !p.premium;
+      return `<button class="pcell ${tr}${got ? ' got' : ''}${can ? ' can' : ''}${lv > l ? ' fut' : ''}" data-act="passclaim" data-t="${tr}" data-l="${lv}" ${can ? '' : 'disabled'}>${rewardShort(rw)}${got ? '<i class="ok">✓</i>' : lockd ? `<i class="lk">${FR.icon('schloss')}</i>` : ''}</button>`;
+    };
+    const rows = Array.from({ length: FR.PASS_LEVELS }, (_, i) => i + 1).map((lv) => `<div class="prow${lv === l ? ' now' : ''}${lv <= l ? ' done' : ''}"><span class="plv">${lv}</span>${cell('free', lv)}${cell('prem', lv)}</div>`).join('');
+    const n = FR.passClaimable(S), cap = FR.passCap(S);
+    sheet(`<h2>Saison-Pass</h2>
+      <p class="small muted">Saison endet in <b data-until="${FR.seasonEnd(FR.now(S))}"></b></p>
+      <div class="card" style="margin:10px 0"><div class="h-row"><b>Stufe ${l} von ${FR.PASS_LEVELS}</b><span class="small">${max ? 'Alles erreicht' : fmt(Math.floor(p.xp % FR.PASS_XP)) + ' / ' + FR.PASS_XP + ' Punkte'}</span></div>
+        <div class="bar" style="margin:6px 0"><i style="width:${max ? 100 : ((p.xp % FR.PASS_XP) / FR.PASS_XP) * 100}%"></i></div>
+        <p class="small muted">Heute ${fmt(Math.floor(p.dayXp))} von ${fmt(cap)} Punkten${FR.passMul(S) > 1 ? ' (Ruhmeswoche: +50 %)' : ''}. Punkte gibt es für Siege (15), Truhen (15), Arena (15), Ausbau (20), Bündnis-Boss (25), Champion verbessern (5) und je 2 geschmiedete Teile (1).</p></div>
+      ${p.premium ? '' : `<div class="card passbuy"><div class="grow"><b>Königs-Pass</b><p class="small">Schaltet die rechte Spur frei, auch für schon erreichte Stufen: SS-Champion auf Stufe 15, SS+-Champion auf Stufe 30, zwei Legenden-Eier, Kronen, Truhen und Hämmer.</p></div><button class="btn main" data-act="buy" data-p="pass">${FR.PASS_PRICE} Reddit-Gold</button></div>`}
+      <div class="phead"><span></span><b>Gratis</b><b class="gold">König</b></div>
+      <div class="ptrack">${rows}</div>
+      ${n ? `<button class="btn go big" style="margin-top:10px" data-act="passall">Alle abholen (${n})</button>` : ''}
+      <p class="small muted" style="margin-top:8px">Nicht abgeholte Belohnungen verfallen am Ende der Saison. Danach beginnt ein neuer Pass bei Stufe 0.</p>`, { pass: true });
+    updateTimers();
+  }
+
+  // ---------- Wochen-Ereignis ----------
+  function eventTile() {
+    const ev = FR.eventOf(S), nat = FR.NATIONS[ev.realm];
+    return `<button class="tile evtile" data-act="event" style="--nc:${nat.color}"><span class="ti">${FR.nationBadge(ev.realm, 'sm')}</span><b>${esc(ev.mod.name)}</b><small>Reich der Woche: ${nat.name}</small>${FR.eventClaimable(S) ? '<span class="badge">!</span>' : ''}</button>`;
+  }
+  function eventSheet() {
+    const ev = FR.eventOf(S), nat = FR.NATIONS[ev.realm], e = FR.event(S), my = FR.HERO[S.champ].nation === ev.realm;
+    const rows = FR.EVENT_TASKS.map((t) => { const pr = Math.min(t.goal, e.p[t.id] || 0), done = pr >= t.goal, got = e.c[t.id];
+      return `<div class="qrow"><div><b>${esc(FR.eventTaskText(S, t))}</b><div class="bar" style="margin-top:6px"><i style="width:${(pr / t.goal) * 100}%"></i></div><span class="small muted">${fmt(pr)} / ${fmt(t.goal)} · ${esc(FR.rewardText(t.reward))}</span></div>
+        <button class="btn ${done && !got ? 'main' : ''}" data-act="evclaim" data-t="${t.id}" ${done && !got ? '' : 'disabled'}>${got ? 'Erledigt' : 'Abholen'}</button></div>`; }).join('');
+    sheet(`<h2>Wochen-Ereignis</h2><p class="small muted">Neues Ereignis in <b data-until="${ev.end}"></b></p>
+      <div class="evhead" style="--nc:${nat.color}">${FR.nationBadge(ev.realm)}<div><small>Reich der Woche</small><b>${nat.name}</b>
+        <p class="small">Champions aus ${nat.name}: <b>${esc(bonusTxt(FR.EVENT_REALM_BONUS))}</b>. ${Math.round(FR.SET_EVENT_SHARE * 100)} % der geschmiedeten Teile gehören zum Set ${nat.name}.</p>
+        <p class="small ${my ? 'hi' : 'muted'}">${my ? 'Dein Champion bekommt den Bonus.' : 'Dein Champion ist aus ' + FR.NATIONS[FR.HERO[S.champ].nation].name + ' und bekommt den Bonus nicht.'}</p></div></div>
+      <div class="card" style="margin:10px 0"><b>${esc(ev.mod.name)}</b><p class="small">${esc(ev.mod.text)}</p></div>
+      <div class="gap">${rows}</div>
+      <div class="qrow" style="margin-top:12px;background:#ffd23f22"><div><b>Alle vier erledigt</b><p class="small muted">${esc(FR.rewardText(FR.EVENT_BONUS))}</p></div>
+        <button class="btn main" data-act="evbonus" ${FR.eventBonusReady(S) ? '' : 'disabled'}>${e.bonus ? 'Erledigt' : 'Abholen'}</button></div>
+      <p class="small muted" style="margin-top:10px">Jede Woche wechseln Reich und Besonderheit. In der Reddit-Version gilt das Ereignis für alle Spieler des Subreddits gleichzeitig.</p>`, { event: true });
+    updateTimers();
+  }
+
+  // ---------- Begleiter verschmelzen ----------
+  function fuseBox(p) {
+    const need = FR.fuseNeed(p.tier);
+    if (!need) return '<p class="small muted" style="margin-top:12px">Elite ist die höchste Seltenheit und lässt sich nicht weiter verschmelzen.</p>';
+    const have = FR.fuseMates(S, p.id).length + 1, next = FR.TIERS[FR.tierIdx(p.tier) + 1].id;
+    return `<div class="card fusebox" style="margin-top:14px;--tc:${tierColor(next)}"><b>Verschmelzen</b>
+      <p class="small">${need} gleiche Tiere (${esc(FR.PETS[p.species].name)}, ${tierName(p.tier)}) werden zu einem <b style="color:${tierColor(next)}">${tierName(next)}</b>. Du hast ${have} von ${need}.</p>
+      <button class="btn ${FR.canFuse(S, p.id) ? 'main' : ''}" data-act="fuse" data-id="${p.id}" ${FR.canFuse(S, p.id) ? '' : 'disabled'}>${need} verschmelzen</button>
+      <p class="small muted" style="margin-top:4px">Ist dein aktiver Begleiter dabei, wird das neue Tier dein Begleiter.</p></div>`;
   }
   function anvilSheet() {
     const L = S.anvil.lvl, o = FR.anvilOdds(L), max = L >= FR.BAL.anvilMax, on = max ? null : FR.anvilOdds(L + 1);
@@ -356,7 +455,8 @@
       <h2>${esc(def.name)}</h2><p style="color:${tierColor(p.tier)}"><b>${tierName(p.tier)}</b> · ${FR.NATIONS[p.species].name} · ${FR.ROLES[def.role].name}</p>
       <p style="margin-top:8px">Kämpft mit <b>${Math.round(FR.PET_SHARE[ti] * 100)} %</b> der Werte deines Champions.</p>
       <p>Bonus für den Champion: <b>${bonusTxt(FR.petBonus(p, h.nation))}</b>${p.species === h.nation ? ' (gleiches Reich: ×1,5)' : ''}</p>
-      <div class="row" style="justify-content:center;margin-top:14px;gap:10px">${on ? '<b style="color:var(--gold)">Aktiver Begleiter</b>' : `<button class="btn go" data-act="setpet" data-id="${id}">Als Begleiter</button><button class="btn" data-act="releasepet" data-id="${id}">Freilassen ${gold(rel)}</button>`}</div></div>`);
+      <div class="row" style="justify-content:center;margin-top:14px;gap:10px">${on ? '<b style="color:var(--gold)">Aktiver Begleiter</b>' : `<button class="btn go" data-act="setpet" data-id="${id}">Als Begleiter</button><button class="btn" data-act="releasepet" data-id="${id}">Freilassen ${gold(rel)}</button>`}</div>
+      ${fuseBox(p)}</div>`);
   }
   // Kurzes Aufleuchten am Champion, wenn ein Teil angelegt wird
   function gearFlash(it) {
@@ -381,7 +481,7 @@
     }
     const act = FR.activePet(S), h = FR.HERO[S.champ];
     const eggs = S.eggs.map((e, i) => `<button class="egg" data-act="eggsheet" data-i="${i}" style="--tc:${tierColor(e.tier)}"><img src="art/ui/ei.webp" alt=""><small>${tierName(e.tier)}</small><small class="sp">${esc(FR.PETS[e.species].name)}</small></button>`).join('');
-    const pets = S.pets.slice().sort((a, b) => FR.tierIdx(b.tier) - FR.tierIdx(a.tier)).map((p) => `<button class="petbtn${p.id === S.pet ? ' on' : ''}" data-act="pet" data-id="${p.id}" style="--tc:${tierColor(p.tier)}">${FR.petImg(p.species, p.tier)}<b>${esc(FR.PETS[p.species].name)}</b><small>${tierName(p.tier)}</small></button>`).join('');
+    const pets = S.pets.slice().sort((a, b) => FR.tierIdx(b.tier) - FR.tierIdx(a.tier)).map((p) => `<button class="petbtn${p.id === S.pet ? ' on' : ''}" data-act="pet" data-id="${p.id}" style="--tc:${tierColor(p.tier)}">${FR.petImg(p.species, p.tier)}<b>${esc(FR.PETS[p.species].name)}</b><small>${tierName(p.tier)}</small>${FR.canFuse(S, p.id) ? '<span class="fusemark">Verschmelzen</span>' : ''}</button>`).join('');
     return `<section class="card sec">
       <div class="h-row"><h2>Begleiter</h2><span class="small muted">Stall Stufe ${S.buildings.stall.lvl}</span></div>
       ${act ? `<div class="petact" style="--tc:${tierColor(act.tier)}">${FR.petImg(act.species, act.tier, 'big')}<div><b>${esc(FR.PETS[act.species].name)}</b> <span class="small" style="color:${tierColor(act.tier)}">${tierName(act.tier)}</span>
@@ -390,7 +490,7 @@
       ${S.eggs.length ? `<p class="small muted" style="margin:10px 0 6px">Eier (${S.eggs.length}) – tippe zum Ausbrüten oder Verkaufen:</p><div class="eggs">${eggs}</div>
         ${S.eggs.some((e) => FR.tierIdx(e.tier) <= 1) ? `<button class="btn sm" style="margin-top:8px" data-act="sellweak">C- und B-Eier verkaufen</button>` : ''}` : '<p class="small muted" style="margin-top:8px">Eier gibt es aus Ei-Truhen im Truhen-Tab: Kampf-Eier bekommst du bei jedem Anführer und manchmal nach einem Sieg, wenn dir ein wildes Tier folgt.</p>'}
       ${FR.eggTokens(S) ? `<button class="btn go" style="margin-top:8px" data-act="tab" data-tab="truhen">${FR.eggTokens(S)} Kampf-Ei${FR.eggTokens(S) > 1 ? 'er' : ''} öffnen</button>` : ''}
-      ${S.pets.length ? `<p class="small muted" style="margin:10px 0 6px">Deine Tiere – tippe, um den Begleiter zu wechseln:</p><div class="petlist">${pets}</div>` : ''}
+      ${S.pets.length ? `<p class="small muted" style="margin:10px 0 6px">Deine Tiere – tippe, um den Begleiter zu wechseln oder gleiche Tiere zu verschmelzen:</p><div class="petlist">${pets}</div>` : ''}
     </section>${petBookSection()}`;
   }
   // Begleiter-Buch: jede Tierart in jeder Seltenheit
@@ -580,10 +680,10 @@
   }
 
   function buySheet(pid) {
-    const p = pid === 'starter' ? FR.STARTER : FR.PACKS.find((x) => x.id === pid);
+    const p = pid === 'starter' ? FR.STARTER : pid === 'pass' ? { name: 'Königs-Pass', gold: FR.PASS_PRICE, text: 'Schaltet die Königs-Spur dieser Saison frei, auch rückwirkend.' } : FR.PACKS.find((x) => x.id === pid);
     sheet(`<h2 style="font-family:system-ui;font-size:20px">Kronen kaufen</h2>
       <div class="row" style="margin:16px 0;gap:14px"><div style="width:64px;height:64px;border-radius:14px;background:#ff4500;display:grid;place-items:center">${FR.icon('krone')}</div>
-      <div class="grow"><b>${esc(p.name)}</b><p class="muted">${pid === 'starter' ? esc(p.text) : fmt(p.kronen) + ' Kronen'}</p></div><b>${p.gold} Gold</b></div>
+      <div class="grow"><b>${esc(p.name)}</b><p class="muted">${p.text ? esc(p.text) : fmt(p.kronen) + ' Kronen'}</p></div><b>${p.gold} Gold</b></div>
       <button class="btn big" style="background:#111;color:#fff;font-family:system-ui;border:0" data-act="confirmbuy" data-p="${pid}">Kaufen (simuliert)</button>
       <p class="muted small center" style="margin-top:10px">Prototyp: Es wird kein echtes Geld abgebucht. In der Reddit-Version bestätigt man hier mit Reddit-Gold.</p>`, { light: true });
   }
@@ -851,6 +951,8 @@
     if (sheetCtx.hero) heroSheet(sheetCtx.hero);
     else if (sheetCtx.quests) questSheet();
     else if (sheetCtx.anvil) anvilSheet();
+    else if (sheetCtx.pass) passSheet();
+    else if (sheetCtx.event) eventSheet();
   }
 
   // ---------- Kampfansicht ----------
@@ -1076,6 +1178,14 @@
     nest: (d) => openNestUi(d.n),
     hatchspeed: () => { const c = FR.speedupCost(FR.hatchRemaining(S)); if (FR.speedupHatch(S)) toast(c ? 'Beschleunigt für ' + c + ' Kronen' : 'Gratis geschlüpft'); else toast('Nicht genug Kronen.'); },
     pet: (d) => petSheet(+d.id),
+    fuse: (d) => { const r = FR.fusePet(S, +d.id); if (!r) return; closeSheet(); toast(`${r.used} Tiere verschmolzen: ${FR.PETS[r.pet.species].name} (${tierName(r.pet.tier)})${r.isNew ? ' · neu im Begleiter-Buch' : ''}`); FR.sfx && FR.sfx.play('reveal', Math.max(0, FR.tierIdx(r.pet.tier) - 2)); },
+    sets: () => setSheet(),
+    pass: () => passSheet(),
+    passclaim: (d) => { const r = FR.passClaim(S, d.t, +d.l); if (r) { showReward(r, 'Saison-Pass'); passSheet(); } },
+    passall: () => { const rs = FR.passClaimAll(S); if (!rs.length) return; toast(rs.length + ' Belohnungen abgeholt'); passSheet(); const h = rs.find((r) => r.heroRes); if (h) showReward(h, 'Saison-Pass'); },
+    event: () => eventSheet(),
+    evclaim: (d) => { const r = FR.eventClaim(S, d.t); if (r) { showReward(r, 'Wochen-Ereignis'); eventSheet(); } },
+    evbonus: () => { const r = FR.eventClaimBonus(S); if (r) { showReward(r, 'Wochen-Ereignis'); eventSheet(); } },
     setpet: (d) => { S.pet = +d.id; closeSheet(); toast('Neuer Begleiter: ' + FR.PETS[FR.activePet(S).species].name); },
     releasepet: (d) => { const g = FR.releasePet(S, +d.id); if (g) { closeSheet(); toast('Freigelassen · +' + fmt(g) + ' Gold'); } },
     buyhammer: (d) => { const n = FR.buyHammers(S, d.o); if (n) toast('+' + n + ' Hämmer'); else toast('Nicht genug Kronen.'); },
@@ -1094,6 +1204,7 @@
       const r = FR.buyPack(S, d.p);
       closeSheet();
       if (r && typeof r === 'object') { toast('Starterpaket gekauft!'); save(); render(); return; }
+      if (r && d.p === 'pass') { toast('Königs-Pass freigeschaltet!'); save(); passSheet(); return; }
       if (r) toast('Kronen gutgeschrieben (simuliert).');
     },
     goldsack: (d) => { const g = FR.buyGoldsack(S, d.o); if (g) toast('+' + fmt(g) + ' Gold'); },
@@ -1147,7 +1258,7 @@
     if (FR.sfx && !['open', 'sound'].includes(b.dataset.act)) FR.sfx.play('click');
     fn(b.dataset);
     save();
-    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
+    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight', 'sets', 'pass', 'passclaim', 'passall', 'event', 'evclaim', 'evbonus'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
   });
 
   // ---------- Uhr ----------
