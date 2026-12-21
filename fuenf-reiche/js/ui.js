@@ -663,7 +663,7 @@
     sheet(`<h2>Einstellungen</h2>
       <p class="muted" style="margin:6px 0 14px">Prototyp von „Fünf Reiche“. Der Spielstand wird in diesem Browser gespeichert.</p>
       <div class="card"><h3>Testfunktionen</h3><p class="small muted" style="margin:4px 0 10px">Nur im Prototyp, um späte Spielphasen auszuprobieren.</p>
-        <div class="row wrap"><button class="btn" data-act="skip" data-h="1">Zeit +1 Std</button><button class="btn" data-act="skip" data-h="8">+8 Std</button><button class="btn" data-act="skip" data-h="24">+1 Tag</button><button class="btn" data-act="testkronen">+20.000 Kronen</button></div></div>
+        <div class="row wrap"><button class="btn" data-act="skip" data-h="1">Zeit +1 Std</button><button class="btn" data-act="skip" data-h="8">+8 Std</button><button class="btn" data-act="skip" data-h="24">+1 Tag</button><button class="btn" data-act="testkronen">+99.999 Kronen</button></div></div>
       <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Ton</h3><p class="small muted">Kampfklänge, Fanfare und Truhen</p></span><button class="btn" data-act="sound">${FR.icon(FR.sfx.muted ? 'stumm' : 'ton')} ${FR.sfx.muted ? 'Aus' : 'An'}</button></div></div>
       <div class="card" style="margin-top:12px"><h3>Spielstand</h3>
         ${confirmReset ? '<p style="margin:8px 0">Wirklich alles löschen und neu beginnen?</p><div class="row"><button class="btn red" data-act="reset2">Ja, löschen</button><button class="btn" data-act="settings">Abbrechen</button></div>'
@@ -927,7 +927,7 @@
     login: () => { const k = FR.claimLogin(S); if (k) { toast('+' + k + ' Kronen'); refreshSheet(); } },
     settings: () => settingsSheet(false),
     skip: (d) => { S.timeOffset = (S.timeOffset || 0) + d.h * 3600e3; tickNow(); toast('Zeit vorgespult: +' + d.h + ' Std'); },
-    testkronen: () => { S.kronen += 20000; toast("+20.000 Kronen (Test)"); },
+    testkronen: () => { S.kronen += 99999; toast("+99.999 Kronen (Test)"); },
     reset: () => settingsSheet(true),
     reset2: () => { stopAutoForge(); autoFight = false; S = FR.newState(); FR.tick(S); lastLoss = false; tab = 'kampf'; closeSheet(); toast('Neues Spiel gestartet'); },
     close: closeSheet,
