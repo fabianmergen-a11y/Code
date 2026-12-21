@@ -653,3 +653,12 @@ table.odds .dot{display:inline-block;width:10px;height:10px;border-radius:50%;ba
 .lockcard h3{display:flex;align-items:center;gap:6px}
 .lockcard .ic{width:18px;height:18px}
 .miles button .small{display:block;font-size:10px;line-height:1.1}
+/* Ei-Truhen, Begleiter-Buch */
+.chest .eggart{width:74px;height:auto;filter:drop-shadow(0 0 14px var(--tc))}
+.sm-chest .eggart{width:120px;filter:drop-shadow(0 0 24px var(--c))}
+.egg .sp{font-size:9px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pbook{display:grid;gap:4px;margin-top:8px}
+.pbrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,26px);gap:3px;align-items:center}
+.pbname{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbcell{height:22px;border-radius:6px;display:grid;place-items:center;font-size:9px;font-weight:900;background:rgba(0,0,0,.35);color:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.08)}
+.pbcell.on{background:var(--tc);color:#120a0a;box-shadow:0 0 8px color-mix(in srgb,var(--tc) 60%,transparent)}

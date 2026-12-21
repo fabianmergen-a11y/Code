@@ -110,7 +110,7 @@
     if (t === 'held') return Object.keys(S.heroes).some((id) => !sn.heroes.includes(id)) || starReady().some((id) => !sn.stars.includes(id)) ? '!' : '';
     if (t === 'festung') return buildSum() > sn.built ? '!' : '';
     if (t === 'held' && FR.isUnlocked(S, 'stall') && !S.hatch && S.eggs.length) return '!';
-    if (t === 'truhen') return S.chests.kampf + (FR.freeChestReady(S) ? 1 : 0) || '';
+    if (t === 'truhen') return S.chests.kampf + (FR.freeChestReady(S) ? 1 : 0) + (FR.isUnlocked(S, 'stall') ? FR.eggTokens(S) : 0) || '';
     if (sn.day[t] === S.day) return '';
     if (t === 'gemeinschaft') { const c = FR.comm(S); const g = c.friends.filter((f) => f.giftIn).length; return g || (S.alliance && S.alliance.attempts) || ''; }
     if (t === 'arena') return S.arena.tickets || '';
@@ -352,16 +352,26 @@
       return `<section class="card sec teaser"><div class="row"><img src="art/ui/ei.webp" alt="" style="width:54px"><div class="grow"><h3>Begleiter</h3><p class="small muted">Der Stall öffnet nach Stufe ${u.stage}. Dann brütest du Eier aus und wählst ein Tier, das an deiner Seite kämpft.</p></div></div></section>`;
     }
     const act = FR.activePet(S), h = FR.HERO[S.champ];
-    const eggs = S.eggs.map((e, i) => `<button class="egg" data-act="hatch" data-i="${i}" style="--tc:${tierColor(e.tier)}" ${S.hatch ? 'disabled' : ''}><img src="art/ui/ei.webp" alt=""><small>${tierName(e.tier)}</small></button>`).join('');
+    const eggs = S.eggs.map((e, i) => `<button class="egg" data-act="eggsheet" data-i="${i}" style="--tc:${tierColor(e.tier)}"><img src="art/ui/ei.webp" alt=""><small>${tierName(e.tier)}</small><small class="sp">${esc(FR.PETS[e.species].name)}</small></button>`).join('');
     const pets = S.pets.slice().sort((a, b) => FR.tierIdx(b.tier) - FR.tierIdx(a.tier)).map((p) => `<button class="petbtn${p.id === S.pet ? ' on' : ''}" data-act="pet" data-id="${p.id}" style="--tc:${tierColor(p.tier)}">${FR.petImg(p.species, p.tier)}<b>${esc(FR.PETS[p.species].name)}</b><small>${tierName(p.tier)}</small></button>`).join('');
     return `<section class="card sec">
       <div class="h-row"><h2>Begleiter</h2><span class="small muted">Stall Stufe ${S.buildings.stall.lvl}</span></div>
       ${act ? `<div class="petact" style="--tc:${tierColor(act.tier)}">${FR.petImg(act.species, act.tier, 'big')}<div><b>${esc(FR.PETS[act.species].name)}</b> <span class="small" style="color:${tierColor(act.tier)}">${tierName(act.tier)}</span>
         <p class="small">Kämpft mit ${Math.round(FR.PET_SHARE[FR.tierIdx(act.tier)] * 100)} % deiner Werte · Bonus ${bonusTxt(FR.petBonus(act, h.nation))}${act.species === h.nation ? ' (Reich passt: ×1,5)' : ''}</p></div></div>` : '<p class="small muted">Noch kein Begleiter. Brüte ein Ei aus.</p>'}
       ${S.hatch ? `<div class="hatch" style="--tc:${tierColor(S.hatch.tier)}"><img src="art/ui/ei.webp" alt="" class="wob"><div class="grow"><b>Brütet: ${tierName(S.hatch.tier)}-Ei</b><div class="bar" style="margin:6px 0"><i data-prog="hatch" style="width:0"></i></div><span class="small">Schlüpft in <b data-until="${S.hatch.until}"></b></span></div><button class="btn main" data-act="hatchspeed"><span data-speed="hatch"></span></button></div>` : ''}
-      ${S.eggs.length ? `<p class="small muted" style="margin:10px 0 6px">Eier (${S.eggs.length}) – tippe zum Ausbrüten${S.hatch ? ', sobald das Nest frei ist' : ''}:</p><div class="eggs">${eggs}</div>` : '<p class="small muted" style="margin-top:8px">Eier gibt es bei jedem Anführer (jede 10. Stufe) und im Shop.</p>'}
+      ${S.eggs.length ? `<p class="small muted" style="margin:10px 0 6px">Eier (${S.eggs.length}) – tippe zum Ausbrüten oder Verkaufen:</p><div class="eggs">${eggs}</div>
+        ${S.eggs.some((e) => FR.tierIdx(e.tier) <= 1) ? `<button class="btn sm" style="margin-top:8px" data-act="sellweak">C- und B-Eier verkaufen</button>` : ''}` : '<p class="small muted" style="margin-top:8px">Eier gibt es aus Ei-Truhen im Truhen-Tab: Kampf-Eier bekommst du bei jedem Anführer und manchmal nach einem Sieg, wenn dir ein wildes Tier folgt.</p>'}
+      ${FR.eggTokens(S) ? `<button class="btn go" style="margin-top:8px" data-act="tab" data-tab="truhen">${FR.eggTokens(S)} Kampf-Ei${FR.eggTokens(S) > 1 ? 'er' : ''} öffnen</button>` : ''}
       ${S.pets.length ? `<p class="small muted" style="margin:10px 0 6px">Deine Tiere – tippe, um den Begleiter zu wechseln:</p><div class="petlist">${pets}</div>` : ''}
-    </section>`;
+    </section>${petBookSection()}`;
+  }
+  // Begleiter-Buch: jede Tierart in jeder Seltenheit
+  function petBookSection() {
+    const book = FR.petBook(S), n = Object.keys(book).length;
+    const rows = FR.NATION_IDS.map((sp) => `<div class="pbrow"><span class="pbname">${esc(FR.PETS[sp].name)}</span>${FR.TIERS.map((t) => `<span class="pbcell${book[sp + ':' + t.id] ? ' on' : ''}" style="--tc:${t.color}" title="${esc(FR.PETS[sp].name)} ${t.name}">${TIER_SHORT(t.id) === 'Elite' ? 'E' : t.id}</span>`).join('')}</div>`).join('');
+    return `<section class="card sec"><div class="h-row"><h3>Begleiter-Buch</h3><span class="small muted">${n} / ${FR.NATION_IDS.length * FR.TIERS.length}</span></div>
+      <div class="pbook">${rows}</div>
+      <p class="small" style="margin-top:8px">Jeder neue Eintrag stärkt deinen Champion dauerhaft: zurzeit <b>+${(FR.petBookBonus(S) * 100).toFixed(1).replace('.', ',')} %</b> Leben und Angriff (seltene zählen mehr). Der Eintrag bleibt, auch wenn du das Tier freilässt.</p></section>`;
   }
   function viewHeld() {
     const id = S.champ, h = FR.HERO[id], o = S.heroes[id], nat = FR.NATIONS[h.nation];
@@ -390,7 +400,7 @@
     <section class="card sec">
       <div class="synrow${actT ? '' : ' off'}" style="--nc:${nat.color}">${FR.nationBadge(h.nation, 'sm')}<b>${c}×</b><div><b>Reich-Bonus ${nat.name}</b> <span class="small muted">${actT ? esc(bonusTxt(nat.tiers[actT])) : 'ab 2 Helden aus ' + nat.name}</span><div class="pips">${pips}</div>
         <p class="small muted" style="margin-top:4px">Zählt alle gesammelten Helden aus dem Reich deines Champions.${actT === 5 ? ' ' + esc(nat.special) : ''}</p></div></div>
-      <p class="small" style="margin-top:8px"><b>Sammlung:</b> +${(FR.collectionBonus(S) * 100).toFixed(1).replace('.', ',')} % Leben und Angriff aus ${Object.keys(S.heroes).length} Helden (seltene zählen mehr).</p>
+      <p class="small" style="margin-top:8px"><b>Sammlung:</b> +${(FR.collectionBonus(S) * 100).toFixed(1).replace('.', ',')} % Leben und Angriff aus ${Object.keys(S.heroes).length} Helden${FR.petBookBonus(S) ? ' und dem Begleiter-Buch' : ''} (seltene zählen mehr).</p>
     </section>
     ${petSection()}
     <section class="sec">
@@ -498,6 +508,19 @@
       <b>${esc(c.name)}</b><p class="tagline">${esc(c.text)}</p>${btn}<ul class="tierodds">${bars}</ul>${pity}${odds}</div>`;
   }
 
+  function nestCard(id) {
+    const n = FR.NESTS[id], odds = FR.nestOdds(S, id);
+    const bars = FR.TIERS.filter((t) => odds[t.id] >= 0.05).map((t) => `<li style="--tc:${t.color}"><span>${TIER_SHORT(t.id)}</span><i><b style="width:${Math.max(1.5, odds[t.id])}%"></b></i><em>${(Math.round(odds[t.id] * 10) / 10).toString().replace('.', ',')} %</em></li>`).join('');
+    const left = FR.nestPityLeft(S, id), can = FR.canOpenNest(S, id);
+    const btn = n.cur === 'frei' ? `<button class="btn go" data-act="nest" data-n="${id}" ${can ? '' : 'disabled'}>Öffnen (${FR.eggTokens(S)})</button>`
+      : n.cur === 'gold' ? `<button class="btn main" data-act="nest" data-n="${id}" ${can ? '' : 'disabled'}>${gold(FR.nestPrice(S, id))}</button>`
+        : `<button class="btn main" data-act="nest" data-n="${id}" ${can ? '' : 'disabled'}>${kron(n.price)}</button>`;
+    const e = odds.E || 0;
+    return `<div class="chest nest" style="--tc:${n.color}"><span class="gt">Elite ${(Math.round(e * 10) / 10).toString().replace('.', ',')} %</span><img class="chest-art eggart" src="art/ui/ei.webp" alt="">
+      <b>${esc(n.name)}</b><p class="tagline">${esc(n.text)}</p>${btn}<ul class="tierodds">${bars}</ul>
+      <p class="pity">Garantie: spätestens beim ${n.pity.n}. Ei mindestens <b style="color:${tierColor(n.pity.min)}">${TIER_SHORT(n.pity.min)}</b> · noch <b>${left}</b></p>
+      <details class="odds"><summary>Alle Begleiter</summary><ul>${FR.NATION_IDS.map((sp) => `<li><span>${esc(FR.PETS[sp].name)} <span class="muted">(${FR.NATIONS[sp].name}, ${esc(FR.PETS[sp].text)})</span></span><b>je 20 %</b></li>`).join('')}</ul></details></div>`;
+  }
   function viewTruhen() {
     const freeReady = FR.freeChestReady(S);
     return `
@@ -506,6 +529,9 @@
       <div class="card hint" style="margin-bottom:12px"><span class="grow">${freeReady ? '<b>Gratis-Kampftruhe bereit!</b>' : 'Nächste Gratis-Kampftruhe in <b data-until="' + S.freeChestAt + '"></b>'}</span>
         <button class="btn go" data-act="freechest" ${freeReady ? '' : 'disabled'}>Abholen</button></div>
       <div class="chests">${Object.keys(FR.CHESTS).map(chestCard).join('')}</div>
+      ${FR.isUnlocked(S, 'stall') ? `<div class="h-row" style="margin:18px 0 8px"><h2>Ei-Truhen</h2><span class="small muted">für Begleiter</span></div>
+      <div class="chests">${Object.keys(FR.NESTS).map(nestCard).join('')}</div>
+      <p class="note" style="margin-top:12px">Ei-Truhen funktionieren wie die Helden-Truhen: Die Chancen stehen auf dem Ei, die Garantie zählt pro Ei-Truhe. Jede der 5 Tierarten ist gleich wahrscheinlich. Das Ei kommt in den Stall (Tab Held): dort ausbrüten oder für Gold verkaufen.</p>` : ''}
       <p class="note" style="margin-top:12px">Jede Truhe kann jeden Helden von C bis Elite enthalten, die Chancen stehen auf der Truhe. Innerhalb einer Stufe ist jeder Held gleich wahrscheinlich. Der Garantie-Zähler zählt pro Truhe und beginnt nach jedem Treffer neu. Doppelte Helden werden zu ${FR.DUPE_SHARDS} Splittern für Sterne. Die Goldtruhe wird mit der Kampagne teurer.</p>
     </section>
     <section class="sec">
@@ -518,8 +544,8 @@
         <button class="btn" data-act="goldsack" data-o="${o.id}" ${S.kronen >= o.kronen ? '' : 'disabled'}>${kron(o.kronen)}</button></div>`).join('')}
         ${FR.HAMMER_OFFERS.map((o) => `<div class="pack"><span class="amt">${FR.icon('hammer')}${fmt(o.hammers)}</span><span class="small muted">${esc(o.name)} · Hämmer für den Amboss</span>
         <button class="btn" data-act="buyhammer" data-o="${o.id}" ${S.kronen >= o.kronen ? '' : 'disabled'}>${kron(o.kronen)}</button></div>`).join('')}
-        ${FR.isUnlocked(S, 'stall') ? `<div class="pack"><span class="amt"><img src="art/ui/ei.webp" alt="" style="width:30px"> Ei</span><span class="small muted">Seltenes Ei · bessere Chancen als Kampf-Eier</span>
-        <button class="btn" data-act="buyegg" ${S.kronen >= FR.EGG_PRICE ? '' : 'disabled'}>${kron(FR.EGG_PRICE)}</button></div>` : ''}
+        ${FR.isUnlocked(S, 'stall') ? `<div class="pack"><span class="amt"><img src="art/ui/ei.webp" alt="" style="width:30px"> Eier</span><span class="small muted">Ei-Truhen mit Chancen und Garantie</span>
+        <button class="btn" data-act="tab" data-tab="truhen">Zu den Ei-Truhen</button></div>` : ''}
       </div>
       <p class="note" style="margin-top:12px">Prototyp: Käufe sind simuliert, es wird kein echtes Geld abgebucht. In der Reddit-Version läuft die Zahlung über Reddit-Gold. Du hast bisher simuliert ${S.spentReal} Reddit-Gold ausgegeben.</p>
     </section>`;
@@ -543,6 +569,41 @@
     closeSheet();
     const c = FR.CHESTS[cid];
     revealHero(res, { name: c.name, color: c.color, art: cid, again: FR.canOpenChest(S, cid) ? cid : null });
+  }
+
+  function eggSheet(i) {
+    const e = S.eggs[i];
+    if (!e) return;
+    const p = FR.PETS[e.species], h = FR.HERO[S.champ], fake = { species: e.species, tier: e.tier };
+    sheet(`<div style="text-align:center">${FR.petImg(e.species, e.tier, 'huge')}<h2 style="color:${tierColor(e.tier)}">${tierName(e.tier)}-Ei</h2><p><b>${esc(p.name)}</b> · ${FR.NATIONS[e.species].name} · ${esc(p.text)}</p>
+      <p class="small muted" style="margin:6px 0">Als Begleiter: kämpft mit ${Math.round(FR.PET_SHARE[FR.tierIdx(e.tier)] * 100)} % deiner Werte, Bonus ${bonusTxt(FR.petBonus(fake, h.nation))}. Brutzeit ${fmtTime(FR.hatchTime(S, e.tier))}.</p>
+      ${FR.petBook(S)[e.species + ':' + e.tier] ? '' : '<p class="small" style="color:var(--gold)">Neu für dein Begleiter-Buch!</p>'}
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn go" data-act="hatch" data-i="${i}" ${S.hatch ? 'disabled' : ''}>${S.hatch ? 'Nest belegt' : 'Ausbrüten'}</button><button class="btn" data-act="sellegg" data-i="${i}">Verkaufen ${gold(FR.eggValue(S, e.tier))}</button></div></div>`);
+  }
+  function openNestUi(id) {
+    const r = FR.openNest(S, id);
+    if (!r) { toast('Nicht genug ' + (FR.NESTS[id].cur === 'gold' ? 'Gold' : FR.NESTS[id].cur === 'kronen' ? 'Kronen' : 'Kampf-Eier') + '.'); return; }
+    save(); closeSheet();
+    const old = $('#summon'); if (old) old.remove();
+    const e = r.egg, n = FR.NESTS[id], hc = tierColor(e.tier), lvl = Math.max(0, FR.tierIdx(e.tier) - 2);
+    const ov = document.createElement('div');
+    ov.id = 'summon'; ov.className = 'summon lv' + lvl; ov.style.setProperty('--c', hc);
+    ov.innerHTML = `<div class="sm-stage"><div class="sm-pillar"></div><div class="sm-chest"><img class="chest-art eggart wob" src="art/ui/ei.webp" alt=""></div></div><div class="sm-flash"></div><p class="sm-hint">${esc(n.name)}</p>`;
+    app.appendChild(ov);
+    FR.sfx && FR.sfx.play('charge');
+    let shown = false;
+    const show = () => {
+      if (shown || !ov.isConnected) return; shown = true;
+      ov.classList.add('burst', 'shown'); FR.sfx && FR.sfx.play('reveal', lvl);
+      ov.innerHTML = `${lvl ? '<div class="rays"></div>' : ''}<div class="sm-card"><p class="sm-kind">${esc(n.name)}</p><div class="sm-tier" style="color:${hc}">${esc(tierName(e.tier))}</div>
+        <div style="display:grid;place-items:center;margin:8px 0">${FR.petImg(e.species, e.tier, 'huge')}</div>
+        <h2>${esc(FR.PETS[e.species].name)}</h2><p class="muted">${FR.NATIONS[e.species].name} · ${esc(FR.PETS[e.species].text)}</p>
+        ${r.isNew ? '<p class="sm-new">Neu fürs Begleiter-Buch!</p>' : ''}${r.pity ? '<p class="small" style="color:var(--gold)">Garantie eingelöst</p>' : ''}
+        <p class="small muted">Das Ei liegt jetzt im Stall (Tab Held).</p>
+        <div class="row" style="margin-top:14px;justify-content:center">${FR.canOpenNest(S, id) ? `<button class="btn main" data-act="nest" data-n="${id}">Noch eins</button>` : ''}<button class="btn go" data-act="tab" data-tab="held">Zum Stall</button><button class="btn" data-act="closesummon">Weiter</button></div></div>`;
+    };
+    const t1 = setTimeout(show, 1200);
+    ov.addEventListener('click', () => { if (!shown) { clearTimeout(t1); show(); } });
   }
 
   // Beschwörungs-Animation für einen erhaltenen Helden (Truhe oder Login-Belohnung)
@@ -921,7 +982,7 @@
         const rw = r.reward;
         const nu = FR.UNLOCKS.find((u) => !before.includes(u.id) && FR.isUnlocked(S, u.id));
         return { win: true, auto: !nu, share: r.stage % 10 === 0 ? { k: 'stage', stage: r.stage } : null, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
-          body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}<span class="price">${FR.icon('hammer')}+${rw.hammers}</span>${rw.kronen ? kron(rw.kronen) : ''}${rw.eggs ? '<span class="price">' + FR.icon('ei') + '+' + rw.eggs + '</span>' : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}</div>${ub}` };
+          body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}<span class="price">${FR.icon('hammer')}+${rw.hammers}</span>${rw.kronen ? kron(rw.kronen) : ''}${rw.eggs ? '<span class="price">' + FR.icon('ei') + '+' + rw.eggs + '</span>' : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}${r.wildEgg ? '<span class="price">' + FR.icon('ei') + '+1</span>' : ''}</div>${r.wildEgg ? '<p class="small" style="color:var(--gold);margin-top:6px">Ein wildes Tier folgt dir: +1 Kampf-Ei</p>' : ''}${ub}` };
       }
       const tips = FR.advice(S).slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join('');
       return { win: false, title: 'Niederlage', body: `<p class="muted">Die Gegner waren zu stark. Das kannst du jetzt tun:</p><ul class="tips">${tips}</ul>`,
@@ -957,7 +1018,7 @@
 
   // ---------- Aktionen ----------
   const ACTIONS = {
-    tab: (d) => { tab = d.tab; closeSheet(); main.scrollTop = 0; render(); },
+    tab: (d) => { tab = d.tab; closeSheet(); const so = $('#summon'); if (so) so.remove(); main.scrollTop = 0; render(); },
     fight: fightStage,
     collect: () => { const g = FR.collectMine(S); if (g > 0) toast('+' + fmt(g) + ' Gold'); },
     hero: (d) => heroSheet(d.id),
@@ -975,7 +1036,11 @@
     anvil: () => anvilSheet(),
     anvilup: () => { if (FR.upgradeAnvil(S)) { toast('Amboss wird verbessert'); refreshSheet(); } },
     anvilspeed: () => { const c = FR.speedupCost(FR.anvilRemaining(S)); if (FR.speedupAnvil(S)) { toast(c ? 'Beschleunigt für ' + c + ' Kronen' : 'Gratis fertiggestellt'); refreshSheet(); } else toast('Nicht genug Kronen.'); },
-    hatch: (d) => { if (FR.startHatch(S, +d.i)) toast('Das Ei wird ausgebrütet'); },
+    hatch: (d) => { if (FR.startHatch(S, +d.i)) { toast('Das Ei wird ausgebrütet'); closeSheet(); } },
+    eggsheet: (d) => eggSheet(+d.i),
+    sellegg: (d) => { const g = FR.sellEgg(S, +d.i); if (g) { toast('Ei verkauft: +' + fmt(g) + ' Gold'); closeSheet(); } },
+    sellweak: () => { const r = FR.sellEggsUpTo(S, 'B'); if (r.n) toast(r.n + ' Eier verkauft: +' + fmt(r.gold) + ' Gold'); },
+    nest: (d) => openNestUi(d.n),
     hatchspeed: () => { const c = FR.speedupCost(FR.hatchRemaining(S)); if (FR.speedupHatch(S)) toast(c ? 'Beschleunigt für ' + c + ' Kronen' : 'Gratis geschlüpft'); else toast('Nicht genug Kronen.'); },
     pet: (d) => petSheet(+d.id),
     setpet: (d) => { S.pet = +d.id; closeSheet(); toast('Neuer Begleiter: ' + FR.PETS[FR.activePet(S).species].name); },

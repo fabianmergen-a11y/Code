@@ -33,7 +33,7 @@
   FR.COMM_MILES = [
     { pct: 25, text: '30 Hämmer', hammers: 30 },
     { pct: 50, text: '2 Kampftruhen', chests: 2 },
-    { pct: 75, text: 'ein Ei', egg: 1 },
+    { pct: 75, text: 'ein Kampf-Ei', egg: 1 },
     { pct: 100, text: '200 Kronen und 3 Kampftruhen', kronen: 200, chests: 3 },
   ];
   FR.commGoal = (S) => FR.COMM_GOALS[FR.weekId(FR.now(S)) % FR.COMM_GOALS.length];
@@ -55,7 +55,7 @@
     if (m.hammers) S.hammers += m.hammers;
     if (m.chests) S.chests.kampf += m.chests;
     if (m.kronen) S.kronen += m.kronen;
-    if (m.egg && FR.addEgg) FR.addEgg(S);
+    if (m.egg) S.chests.ei = (S.chests.ei || 0) + m.egg;
     return true;
   };
   // Beiträge laufen über die täglichen Aufgaben-Zähler

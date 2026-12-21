@@ -10,7 +10,7 @@
     starStat: 0.07,      // +7 % pro Stern
     collect: 0.005,      // Sammlung: +0,5 % Leben und Angriff je Held × (Stufe + 1)
     itemAtk: 5, itemHp: 50, itemGrow: 1.02, // Ausrüstung: Grundwerte und Wachstum je Gegenstandsstufe
-    hammerWin: 3, hammerBoss: 15, hammerRegenMin: 5, hammerCap: 50, // Hämmer
+    hammerWin: 30, hammerBoss: 150, hammerRegenMin: 5, hammerCap: 50, // Hämmer
     anvilCost: 150, anvilCostGrow: 2.5, anvilTime: 60, anvilTimeGrow: 1.6, anvilTimeMax: 24 * 3600, anvilMax: 40,
     capBase: 10, capPer: 5,
     enemyBase: 0.5, enemyGrowEarly: 1.08, earlyStages: 20, enemyGrow: 1.09, enemyGrowLate: 1.0002, // Gegnerstärke pro Kampagnenstufe
@@ -51,7 +51,7 @@
       buildings: { mine: { lvl: 1, until: 0, start: 0 }, kaserne: { lvl: 1, until: 0, start: 0 }, stall: { lvl: 1, until: 0, start: 0 }, schatz: { lvl: 1, until: 0, start: 0 } },
       builders: 1,
       mineStored: 0,
-      chests: { kampf: 1 },
+      chests: { kampf: 1, ei: 0 },
       freeChestAt: t,
       day: null, quests: {}, questClaimed: {}, questBonus: false,
       login: { last: null, streak: 0, claimed: false },
@@ -247,7 +247,7 @@
     if (res.win) {
       const r = FR.stageReward(S.stage);
       S.gold += r.gold; S.kronen += r.kronen; S.chests.kampf += r.chests; S.hammers += r.hammers;
-      for (let i = 0; i < r.eggs; i++) FR.addEgg(S);
+      if (r.eggs) S.chests.ei = ((S.chests && S.chests.ei) || 0) + r.eggs; // Kampf-Eier, werden im Truhen-Tab geöffnet
       res.reward = r;
       S.stage++;
       FR.quest(S, 'win');

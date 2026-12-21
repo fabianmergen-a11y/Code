@@ -1,7 +1,7 @@
 // Balance-Simulation: spielt einen Gratis-Spieler und einen zahlenden Spieler über 30 Tage durch.
 // Aufruf: node sim/balance.js
 const path = require('path');
-for (const f of ['data', 'battle', 'engine', 'community']) require(path.join(__dirname, '..', 'js', f + '.js'));
+for (const f of ['data', 'battle', 'engine', 'community', 'nests']) require(path.join(__dirname, '..', 'js', f + '.js'));
 const FR = globalThis.FR;
 if (process.env.BAL) Object.assign(FR.BAL, JSON.parse(process.env.BAL));
 if (process.env.ODDS) Object.assign(FR.NORMAL_ODDS, JSON.parse(process.env.ODDS));
@@ -56,7 +56,9 @@ function session(S, opts) {
     }
   }
   forgeAll(S);
-  // Stall: Eier ausbrüten
+  // Stall: Kampf-Eier öffnen, schwache Eier verkaufen, bestes ausbrüten
+  while (FR.canOpenNest(S, 'ei')) FR.openNest(S, 'ei', rand);
+  if (S.eggs.length > 6) { S.eggs.sort((a, b) => FR.tierIdx(b.tier) - FR.tierIdx(a.tier)); while (S.eggs.length > 6) FR.sellEgg(S, S.eggs.length - 1); }
   if (FR.isUnlocked(S, 'stall') && !S.hatch && S.eggs.length) { S.eggs.sort((a, b) => FR.tierIdx(b.tier) - FR.tierIdx(a.tier)); FR.startHatch(S, 0); }
   // Amboss zuerst, dann Gebäude (günstigstes zuerst)
   FR.upgradeAnvil(S);
