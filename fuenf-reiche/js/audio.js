@@ -56,6 +56,12 @@
 
   const SOUNDS = {
     click: (t) => tone(1400, t, 0.05, { type: 'triangle', vol: 0.08, to: 900 }),
+    tab: (t) => { tone(620, t, 0.07, { type: 'triangle', vol: 0.07, to: 880 }); noise(t, 0.09, { vol: 0.06, type: 'highpass', from: 2500, to: 5000 }); },
+    open: (t) => { noise(t, 0.16, { vol: 0.1, from: 700, to: 2600, q: 0.7 }); tone(330, t, 0.12, { type: 'triangle', vol: 0.05, to: 520 }); },
+    close: (t) => { noise(t, 0.14, { vol: 0.08, from: 2200, to: 600, q: 0.7 }); tone(480, t, 0.1, { type: 'triangle', vol: 0.05, to: 300 }); },
+    coin: (t) => [88, 91, 95, 91, 96].forEach((m, i) => tone(N(m), t + 0.05 + i * 0.07, 0.16, { type: 'triangle', vol: 0.06 })),
+    level: (t) => { [67, 71, 74, 79].forEach((m, i) => tone(N(m), t + i * 0.05, 0.3, { type: 'triangle', vol: 0.09 })); noise(t, 0.3, { vol: 0.08, type: 'highpass', from: 3000, to: 9000 }); },
+    anvil: (t) => { [2093, 3136, 4410].forEach((f, i) => tone(f * (0.98 + Math.random() * 0.04), t, 0.5 - i * 0.12, { type: 'sine', vol: 0.09 - i * 0.02 })); noise(t, 0.05, { vol: 0.35, type: 'highpass', from: 5000, to: 2500 }); tone(140, t, 0.08, { vol: 0.25, to: 70 }); },
     slash: (t) => { noise(t, 0.16, { vol: 0.5, from: 4500, to: 900, q: 0.8 }); tone(180, t, 0.09, { type: 'square', vol: 0.06, to: 90 }); },
     hit: (t) => { noise(t, 0.08, { vol: 0.35, type: 'lowpass', from: 1800, to: 300 }); tone(120, t, 0.12, { vol: 0.25, to: 60 }); },
     crit: (t) => { noise(t, 0.22, { vol: 0.6, from: 5000, to: 500 }); tone(90, t, 0.3, { vol: 0.45, to: 40 }); tone(1200, t, 0.18, { type: 'triangle', vol: 0.08, to: 2400 }); },
@@ -87,7 +93,7 @@
     start: (t) => { [0, 7, 12, 16, 19].forEach((s, i) => tone(N(64 + s), t + i * 0.09, 1.4, { type: 'sine', vol: 0.08 })); noise(t, 1.2, { vol: 0.12, type: 'highpass', from: 4000, to: 9000 }); },
   };
   // Mindestabstand je Klang, damit 4× nicht zu einem Rauschen wird
-  const GAP = { slash: 60, hit: 50, arrow: 60, shot: 60, orb: 70, heal: 120, miss: 120, crit: 90, down: 120, shield: 150 };
+  const GAP = { coin: 200, anvil: 120, slash: 60, hit: 50, arrow: 60, shot: 60, orb: 70, heal: 120, miss: 120, crit: 90, down: 120, shield: 150 };
 
   FR.sfx = {
     unlock: init,

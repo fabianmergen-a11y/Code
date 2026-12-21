@@ -206,12 +206,13 @@
   // Set-Siegel und Ereignis-Bilder
   FR.sealImg = (n, cls) => `<img class="seal${cls ? ' ' + cls : ''}" src="art/ui/seal_${n}.webp" alt="" draggable="false">`;
   const svgFigure = FR.heroSvg;
+  FR.heroFigure = (id) => svgFigure(id); // gezeichneter Ersatz, falls ein Bild fehlt
   FR.heroSvg = function (heroId, opts = {}) {
     if (String(heroId).startsWith('pet_')) { const sp = String(heroId).slice(4); return `<span class="sprite art pet"><img src="${FR.petSrc(sp, opts.tier)}" onerror="${FR.petFallback(sp)}" alt="" loading="lazy"></span>`; }
     const h = FR.HERO[heroId];
     if (!h) return svgFigure(heroId, opts);
     const cls = 'sprite art' + (opts.enemy ? ' foe' : '') + (opts.mono ? ' mono' : '') + (h.tier === 'E' ? ' elite' : '');
-    return `<span class="${cls}" style="--nc:${FR.NATIONS[h.nation].color}">${svgFigure(heroId, opts)}<img src="art/heroes/${FR.lookId(heroId, opts.look)}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
+    return `<span class="${cls}" style="--nc:${FR.NATIONS[h.nation].color}"><img src="art/${opts.big ? 'heroes' : 'thumbs'}/${FR.lookId(heroId, opts.look)}.webp" alt="" loading="lazy" decoding="async" onerror="this.outerHTML=FR.heroFigure('${heroId}')"></span>`;
   };
 
   // Reichs-Abzeichen: Wappenschild in der Reichsfarbe mit Element-Symbol

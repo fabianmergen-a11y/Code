@@ -15,17 +15,27 @@
     return `<img src="art/sprites/${id}.webp" alt="" draggable="false" onerror="this.onerror=null;this.src='art/heroes/${id}.webp'">`;
   }
 
-  // Aufstellung: Nahkämpfer vorne, Fernkämpfer hinten; Tiefe (y) bestimmt Größe und Reihenfolge
+  // Aufstellung: Nahkämpfer vorne, Fernkämpfer dahinter, versetzt in der Tiefe, damit sich niemand verdeckt.
+  // x = Abstand vom eigenen Rand in %, y = Tiefe (0.7 hinten bis 0.95 vorne). Kleine Gruppen stehen größer im Bild.
+  const SPOTS = {
+    1: [[31, 0.86]],
+    2: [[34, 0.79], [18, 0.93]],
+    3: [[37, 0.74], [33, 0.94], [14, 0.83]],
+    4: [[38, 0.72], [36, 0.94], [18, 0.75], [15, 0.93]],
+    5: [[40, 0.71], [38, 0.94], [27, 0.82], [12, 0.72], [12, 0.94]],
+  };
+  const BIG = [0, 1.24, 1.12, 1, 0.92, 0.86];
   function formation(units) {
-    let front = units.filter((u) => u.isBoss || (FR.ROLES[u.role] && FR.ROLES[u.role].front));
-    let back = units.filter((u) => !front.includes(u));
-    while (back.length > 3 && front.length < 2) front.push(back.shift());
-    if (!front.length) { front = back; back = []; }
-    const spread = (n, lo, hi) => (n === 1 ? [(lo + hi) / 2] : Array.from({ length: n }, (_, i) => lo + (i * (hi - lo)) / (n - 1)));
-    const pos = new Map();
-    spread(front.length, 0.7, 0.93).forEach((y, i) => pos.set(front[i], { x: 37 + (i % 2 ? -3 : 1), y }));
-    spread(back.length, 0.66, 0.9).forEach((y, i) => pos.set(back[i], { x: 19 + (i % 2 ? 3 : -2), y }));
-    return pos;
+    const front = (u) => (u.isPet ? 1 : u.isBoss || (FR.ROLES[u.role] && FR.ROLES[u.role].front) ? 0 : 2);
+    const list = units.slice().sort((a, b) => front(a) - front(b)), n = Math.min(5, list.length), pos = new Map();
+    // Champion mit Begleiter: der Champion steht immer im Vordergrund, das Tier neben ihm
+    if (n === 2 && list.some((u) => u.isPet)) {
+      const pet = list.find((u) => u.isPet), hero = list.find((u) => u !== pet);
+      pos.set(hero, { x: 32, y: 0.84 }); pos.set(pet, { x: 13, y: 0.93 });
+      return { pos, big: 1.2 };
+    }
+    list.forEach((u, i) => { const [x, y] = SPOTS[n][Math.min(i, n - 1)]; pos.set(u, { x, y }); });
+    return { pos, big: BIG[n] };
   }
 
   // Farbe der Ausrüstungs-Aura (Durchschnitt der Gegenstände) und der Waffe
@@ -49,13 +59,13 @@
     const ms = (x) => Math.max(70, x / Math.min(speed, 4));
 
     battle.sides.forEach((list, side) => {
-      const pos = formation(list);
+      const { pos, big } = formation(list);
       for (const u of list) {
         unitOf[u.key] = u;
         let { x, y } = pos.get(u);
         if (side === 1) x = 100 - x;
         if (u.isBoss) { x = 76; y = 0.88; }
-        const s = u.isBoss ? 1 : 0.74 + (y - 0.62) * 1.0;
+        const s = u.isBoss ? 1 : (0.8 + (y - 0.7) * 0.8) * big;
         const nat = FR.NATIONS[u.nation] || {};
         const d = document.createElement('div');
         d.className = 'ft s' + side + (u.isBoss ? ' boss' : '') + (u.isPet ? ' pet' : '') + ' t' + (u.isBoss ? 6 : Math.max(0, FR.tierIdx(u.tier))) + (FR.lookFx(u.look || 0) ? ' g' + FR.lookFx(u.look) : '');
@@ -308,6 +318,7 @@
               flash(tgt.key);
               float(tgt.key, num(e.amount), e.crit ? 'crit' : (tgt.side === 0 ? 'hurt' : ''));
               shake(Math.min(9, 2 + p));
+              if (FR.buzz) FR.buzz(16);
               sfx(e.crit ? 'crit' : 'hit');
             }, delay + 120);
           } else if (fxCount++ < MAX_FX) {
@@ -327,6 +338,7 @@
               flash(tgt.key);
               float(tgt.key, num(e.amount), e.crit ? 'crit' : (tgt.side === 0 ? 'hurt' : ''));
               if (e.crit || src.isBoss) shake(e.crit ? 5 : 3);
+              if (e.crit && FR.buzz) FR.buzz(12);
               sfx(e.crit ? 'crit' : k === 'melee' ? 'slash' : 'hit');
             }, delay);
           } else if (fxCount < MAX_FX + 6) float(tgt.key, num(e.amount), e.crit ? 'crit' : '');
@@ -386,12 +398,24 @@
       setTimeout(() => { banner('Kampf!'); sfx('horn'); setTimeout(done, 450); }, longest);
     }
 
+    // Ende des Kampfes: kurzer Zoom, die Sieger jubeln
+    function cheer(won) {
+      const side = won ? 0 : 1;
+      if (FR.calm && FR.calm()) return;
+      arena.animate([{ transform: 'none' }, { transform: 'scale(1.07)', offset: 0.35 }, { transform: 'scale(1.05)' }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+      battle.sides[side].filter((u) => u.alive).forEach((u, i) => {
+        node[u.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: 'translateY(-9%) scale(1.03)', offset: 0.3, easing: 'ease-in' }, { transform: 'translateY(0) scale(1.02,.97)', offset: 0.55 }, { transform: 'translateY(-5%)', offset: 0.75 }, { transform: 'none' }], { duration: 620, delay: i * 90, easing: 'ease-out' });
+        if (won) { const f = at(u.key, 0.95), c = at(u.key); vx.pillar(f.x, f.y, '#ffe08a', 26, c.h * 1.3, 0.8); vx.motes(f.x, f.y - c.h * 0.4, '#ffe9a0', 14, c.w * 0.5, 120, 1.2); }
+      });
+      if (won) vx.flash('#fff3c8', 0.3, 0.45, 0.1);
+    }
+
     // Nach „Überspringen“: Endzustand ohne Animationen zeigen
     function settle() {
       for (const u of battle.all()) if (!u.alive && !node[u.key].classList.contains('dead')) fall(u);
       draw();
     }
 
-    return Object.assign(api, { handle, tally, draw, intro, settle, setSpeed: (s) => { speed = s; vx.quality = s >= 4 ? 0.45 : s >= 2 ? 0.75 : 1; } });
+    return Object.assign(api, { handle, tally, draw, intro, settle, cheer, setSpeed: (s) => { speed = s; vx.quality = s >= 4 ? 0.45 : s >= 2 ? 0.75 : 1; } });
   };
 }

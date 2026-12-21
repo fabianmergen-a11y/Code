@@ -11,6 +11,9 @@
   let autoFight = false;   // Auto-Kampf: nach jedem Sieg direkt die nächste Stufe
   let battleSpeed = 1;     // gewählte Kampfgeschwindigkeit bleibt erhalten
   let autoForge = null, af = null; // Auto-Schmieden: Takt und Zähler
+  let heldSub = 'champion';        // Held: Champion, Helden, Begleiter
+  let shopSub = 'helden';          // Truhen: Helden, Eier, Shop
+  const pick = { helden: 'kampf', eier: 'ei' }; // zuletzt gezeigte Truhe je Karussell
 
   // ---------- Hilfen ----------
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,8 +45,10 @@
     const t = document.createElement('div');
     t.className = 'toast';
     t.innerHTML = text;
-    $('#toasts').appendChild(t);
-    setTimeout(() => t.remove(), 2600);
+    const box = $('#toasts');
+    while (box.children.length >= 2) box.removeChild(box.firstChild); // höchstens zwei Meldungen gleichzeitig
+    box.appendChild(t);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 220); }, 2400);
   }
 
   // ---------- Bausteine ----------
@@ -54,15 +59,15 @@
     const canLv = owned && FR.canLevel(S, id);
     const stars = owned ? o.stars : 0;
     return `<button class="hcard${owned ? '' : ' locked'}${inTeam && !opts.noTeam ? ' in' : ''}${FR.tierIdx(h.tier) >= 3 ? ' glow' : ''}" style="--tc:${tierColor(h.tier)}" data-act="hero" data-id="${id}" aria-label="${esc(h.name)}">
-      ${FR.heroSvg(id, { look: opts.look || (S.champ === id ? FR.gearLook(S.gear) : 0) })}
+      ${FR.heroSvg(id, { look: opts.look || (S.champ === id ? FR.gearLook(S.gear) : 0), big: opts.big })}
       ${inTeam && !opts.noTeam ? '<span class="ctag">Champion</span>' : ''}
-      <span class="tag">${tierName(h.tier)}</span>
+      <span class="tag">${h.tier === 'E' ? 'Elite' : tierName(h.tier)}</span>
       ${owned ? `<span class="lv">Lv ${o.lvl}</span>` : ''}
       ${canLv && !opts.noUp ? '<span class="up">+</span>' : ''}
       <span class="nm">${esc(h.name)}</span>
       ${FR.nationBadge(h.nation)}
       ${freshHeroes.has(id) && !opts.noTeam ? '<span class="newtag">Neu</span>' : ''}
-      <span class="st">${owned ? FR.icon('stern').repeat(stars) : '<span class="small muted">Nicht gefunden</span>'}</span>
+      <span class="st">${owned ? FR.icon('stern').repeat(stars) : FR.icon('schloss')}</span>
     </button>`;
   }
   const mini = (id, enemy) => `<span class="mini" style="border-color:${FR.HERO[id] ? tierColor(FR.HERO[id].tier) : '#888'}">${FR.heroSvg(id, { enemy })}</span>`;
@@ -76,15 +81,21 @@
     if (!S.questBonus && FR.activeQuests(S).every((q) => S.questClaimed[q.id])) n++;
     return n;
   }
+  // Die Kopfzeile wird einmal gebaut; danach ändern sich nur die Zahlen (und zählen dabei hoch)
   function renderTop() {
-    $('#top').innerHTML = `
-      <div id="power"><span class="crest">${FR.icon('schwert')}</span><div><b>${fmt(FR.teamPower(S))}</b><small>Kampfkraft</small></div></div>
-      <span class="pill">${FR.icon('gold')}${fmt(S.gold)}</span>
-      <button class="pill plus" data-act="tab" data-tab="truhen" aria-label="Kronen kaufen">${FR.icon('krone')}${fmt(S.kronen)}<span class="add">${FR.icon('plus')}</span></button>
-      <button class="iconbtn" data-act="quests" aria-label="Aufgaben">${FR.icon('aufgaben')}${questBadge() ? `<span class="badge">${questBadge()}</span>` : ''}</button>
+    const t = $('#top');
+    if (!t.dataset.ready) {
+      t.dataset.ready = '1';
+      t.innerHTML = `
+      <div id="power" data-bump><span class="crest">${FR.icon('schwert')}</span><div><b data-n="pw"></b><small>Kampfkraft</small></div></div>
+      <span class="pill" id="pgold" data-bump>${FR.icon('gold')}<b data-n="gold"></b></span>
+      <button class="pill plus" id="pkron" data-bump data-act="tab" data-tab="truhen" data-sub="shop" aria-label="Kronen kaufen">${FR.icon('krone')}<b data-n="kronen"></b><span class="add">${FR.icon('plus')}</span></button>
       <button class="iconbtn" data-act="settings" aria-label="Einstellungen">${FR.icon('zahnrad')}</button>`;
+    }
+    const v = { pw: FR.teamPower(S), gold: S.gold, kronen: S.kronen };
+    for (const k in v) FR.countTo($(`[data-n=${k}]`, t), v[k], fmt);
   }
-  const TABS = [['kampf', 'Kampf', 'kampf'], ['held', 'Held', 'held'], ['festung', 'Festung', 'festung'], ['truhen', 'Truhen', 'truhe'], ['gemeinschaft', 'Gemeinschaft', 'team'], ['arena', 'Arena', 'arena']];
+  const TABS = [['kampf', 'Kampf', 'kampf'], ['held', 'Held', 'held'], ['festung', 'Festung', 'festung'], ['truhen', 'Truhen', 'truhe'], ['gemeinschaft', 'Sozial', 'team'], ['arena', 'Arena', 'arena']];
   // Gesehen-Liste: Hinweise in der Leiste nur für wirklich Neues
   const buildSum = () => Object.values(S.buildings).reduce((a, b) => a + b.lvl, 0);
   const starReady = () => Object.keys(S.heroes).filter((id) => S.heroes[id].stars < 5 && S.heroes[id].shards >= FR.starCost(S, id));
@@ -104,13 +115,14 @@
     if (!sn.tabs.includes(t)) sn.tabs.push(t);
     sn.day[t] = S.day;
   }
+  const eggWaiting = () => FR.isUnlocked(S, 'stall') && !S.hatch && S.eggs.length > 0;
   function navBadge(t) {
     const sn = S.seen;
     if (!sn.tabs.includes(t)) return '!';
-    if (t === 'held') return Object.keys(S.heroes).some((id) => !sn.heroes.includes(id)) || starReady().some((id) => !sn.stars.includes(id)) ? '!' : '';
+    if (t === 'held') return Object.keys(S.heroes).some((id) => !sn.heroes.includes(id)) || starReady().some((id) => !sn.stars.includes(id)) || (eggWaiting() && sn.day.held !== S.day) ? '!' : '';
     if (t === 'festung') return buildSum() > sn.built ? '!' : '';
-    if (t === 'held' && FR.isUnlocked(S, 'stall') && !S.hatch && S.eggs.length) return '!';
     if (t === 'truhen') return S.chests.kampf + (FR.freeChestReady(S) ? 1 : 0) + (FR.isUnlocked(S, 'stall') ? FR.eggTokens(S) : 0) || '';
+    if (t === 'kampf') return tab === 'kampf' ? '' : questBadge() || '';
     if (sn.day[t] === S.day) return '';
     if (t === 'gemeinschaft') { const c = FR.comm(S); const g = c.friends.filter((f) => f.giftIn).length; return g || (S.alliance && S.alliance.attempts) || ''; }
     if (t === 'arena') return S.arena.tickets || '';
@@ -125,9 +137,10 @@
       const b = navBadge(id);
       return `<button data-act="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}><span class="ni">${FR.icon(ic)}</span><span class="nl">${label}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`;
     }).join('');
-    if (nu) html += `<button class="locked" data-act="lockinfo" data-u="${nu.id}" aria-label="${esc(nu.name)}: nach Stufe ${nu.stage}"><span class="ni">${FR.icon('schloss')}</span><span class="nl">Stufe ${nu.stage}</span></button>`;
-    $('#nav').style.setProperty('--n', list.length + (nu ? 1 : 0));
-    $('#nav').innerHTML = html;
+    // Nur Bereiche mit eigenem Reiter kündigen sich hier an; der Rest steht auf der Kampfseite
+    if (nu && VIEWS[nu.id]) html += `<button class="locked" data-act="lockinfo" data-u="${nu.id}" aria-label="${esc(nu.name)}: nach Stufe ${nu.stage}"><span class="ni">${FR.icon('schloss')}</span><span class="nl">Stufe ${nu.stage}</span></button>`;
+    $('#nav').style.setProperty('--n', list.length + (nu && VIEWS[nu.id] ? 1 : 0));
+    FR.morph($('#nav'), html);
   }
 
   function render() {
@@ -135,19 +148,38 @@
     if (!FR.isUnlocked(S, tab) || !VIEWS[tab]) tab = 'kampf';
     renderTop();
     renderNav();
-    main.innerHTML = VIEWS[tab]();
+    paint();
+  }
+  // Ansicht zeichnen. Im selben Reiter wird nur Geändertes ersetzt, beim Wechsel gleitet die neue Seite herein.
+  let shown = '';
+  function paint() {
+    const id = tab + (tab === 'held' ? ':' + heldSub : tab === 'truhen' ? ':' + shopSub : tab === 'gemeinschaft' ? ':' + commSub : '');
+    const html = VIEWS[tab]();
+    if (id === shown) FR.morph(main, html);
+    else {
+      const old = shown.split(':')[0], at = (t) => TABS.findIndex((x) => x[0] === t);
+      const dir = !old || old === tab ? 0 : Math.sign(at(tab) - at(old));
+      shown = id;
+      app.dataset.tab = tab;
+      main.innerHTML = html; // neue Seite
+      main.scrollTop = 0;
+      if (!FR.calm()) main.animate([{ opacity: 0, transform: dir ? `translateX(${dir * 28}px)` : 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 230, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      alignCarousel(false);
+    }
     updateTimers();
   }
 
   // ---------- Kampf (Kampagne) mit Ausrüstung und Amboss ----------
+  // Nächster sinnvoller Schritt: Text und das Ziel beim Antippen
   function nextHint() {
-    if (lastLoss) return FR.advice(S)[0];
+    if (lastLoss) return [FR.advice(S)[0], 'data-act="tab" data-tab="held"'];
     const empty = FR.SLOTS.filter((sl) => !S.gear[sl.id]).length;
-    if (empty && S.hammers > 0) return `Noch ${empty} Ausrüstungsplätze frei. Tippe auf den Amboss und schmiede Ausrüstung.`;
-    if (S.chests.kampf > 0) return `Du hast ${S.chests.kampf} Kampftruhe${S.chests.kampf > 1 ? 'n' : ''}. Neue Helden stärken deine Sammlung und können Champion werden.`;
-    if (FR.canUpgradeAnvil(S)) return 'Verbessere den Amboss: Er schmiedet dann seltenere Gegenstände.';
-    if (FR.canLevel(S, S.champ)) return 'Du hast genug Gold, um deinen Champion zu verbessern.';
-    return 'Weiter so! Jede 10. Stufe wartet ein Anführer mit Extra-Belohnung.';
+    if (empty && S.hammers > 0) return [`Noch ${empty} Ausrüstungsplätze frei. Tippe auf den Amboss und schmiede Ausrüstung.`, 'data-act="forge"'];
+    if (S.chests.kampf > 0) return [`Du hast ${S.chests.kampf} Kampftruhe${S.chests.kampf > 1 ? 'n' : ''}. Neue Helden stärken deine Sammlung und können Champion werden.`, 'data-act="tab" data-tab="truhen" data-sub="helden"'];
+    if (FR.canUpgradeAnvil(S)) return ['Verbessere den Amboss: Er schmiedet dann seltenere Gegenstände.', 'data-act="anvil"'];
+    if (FR.canLevel(S, S.champ)) return ['Du hast genug Gold, um deinen Champion zu verbessern.', 'data-act="tab" data-tab="held" data-sub="champion"'];
+    if (!FR.isUnlocked(S, 'buendnis') && FR.isUnlocked(S, 'arena')) return ['Nächstes Ziel: Bündnisse öffnen nach Stufe ' + FR.UNLOCKS.find((u) => u.id === 'buendnis').stage + '.', ''];
+    return ['Weiter so! Jede 10. Stufe wartet ein Anführer mit Extra-Belohnung.', ''];
   }
   const champLook = () => FR.gearLook(S.gear);
   const fig = (id, foe, i, len, look, tier) => { const pet = String(id).startsWith('pet_');
@@ -167,7 +199,7 @@
     autoForge = null;
     if (af && af.n) toast(`Auto-Schmieden: ${af.n}× geschmiedet, ${af.eq} angelegt${af.gold ? ', +' + fmt(af.gold) + ' Gold' : ''}${why ? ' · ' + why : ''}`);
     af = null;
-    if (!battleOpen) { renderTop(); if (tab === 'kampf' && !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
+    if (!battleOpen) { renderTop(); if (tab === 'kampf' && !$('#sheet')) paint(); updateTimers(); }
   }
   function startAutoForge() {
     if (S.pending) { forgeSheet(false); return; }
@@ -195,35 +227,66 @@
     save();
     renderTop();
     if (tab === 'kampf') {
-      main.innerHTML = VIEWS[tab]();
+      paint();
       updateTimers();
       const b = $('.forgebtn');
       if (b) { b.style.setProperty('--tc', tierColor(it.tier)); b.classList.add('strike'); }
     }
-    FR.sfx && FR.sfx.play('hit', 0);
+    FR.sfx && FR.sfx.play('anvil');
   }
 
   function forgePanel() {
-    const look = champLook(), h = FR.HERO[S.champ];
     const left = FR.SLOTS.slice(0, 4).map(slotBtn).join(''), right = FR.SLOTS.slice(4).map(slotBtn).join('');
     const up = S.anvil.until > now();
     const nextH = S.hammers < FR.BAL.hammerCap ? S.hammerAt + FR.BAL.hammerRegenMin * 60000 : 0;
-    return `<section class="forge sec">
-      <div class="doll">
-        <div class="gcol">${left}</div>
-        <button class="champ g${FR.lookFx(look)}" data-act="hero" data-id="${S.champ}" style="--tc:${tierColor(h.tier)}" aria-label="Champion ${esc(h.name)}">
-          <span class="aura"></span><img src="art/sprites/${FR.lookId(S.champ, look)}.webp" alt="">
-          <span class="cname">${esc(h.name)} <small>${tierName(h.tier)} · Lv ${S.heroes[S.champ].lvl}</small></span></button>
-        <div class="gcol">${right}</div>
-      </div>
-      ${setLine()}
-      <div class="anvilrow">
-        <button class="anvilinfo" data-act="anvil"><b>Amboss</b><span>Stufe ${S.anvil.lvl}</span>${up ? '<small data-until="' + S.anvil.until + '"></small>' : FR.canUpgradeAnvil(S) ? '<small class="up">Verbessern!</small>' : '<small>Chancen</small>'}</button>
-        <button class="forgebtn" data-act="forge" ${S.hammers > 0 ? '' : 'disabled'}><img src="art/ui/amboss.webp" alt=""><span class="hc">${FR.icon('hammer')}${fmt(S.hammers)}</span><b>Schmieden</b></button>
+    return `<section class="forge">
+      <div class="fbar">
+        <button class="anvilinfo" data-act="anvil"><b>Amboss</b><small>Lv ${S.anvil.lvl}</small>${up ? '<small class="up" data-until="' + S.anvil.until + '"></small>' : FR.canUpgradeAnvil(S) ? '<i class="upmark">▲</i>' : ''}</button>
+        ${setLine()}
         <button class="autobtn${autoForge ? ' on' : ''}" data-act="forgeauto" ${S.hammers > 0 || autoForge ? '' : 'disabled'}><b>${autoForge ? 'Stopp' : 'Auto'}</b><small>${autoForge ? af.n + '× geschmiedet' : 'Halt ab ' + stopLabel()}</small></button>
       </div>
-      <p class="small muted center">${nextH ? 'Nächster Hammer in <b data-until="' + nextH + '"></b> · ' : ''}Hämmer gibt es für jeden Sieg (Anführer: ${FR.BAL.hammerBoss}).</p>
+      <div class="fgrid">
+        <div class="gcol">${left}</div>
+        <button class="forgebtn" data-act="forge" ${S.hammers > 0 ? '' : 'disabled'}><img src="art/ui/amboss.webp" alt=""><span class="hc">${FR.icon('hammer')}${fmt(S.hammers)}</span><b>Schmieden</b>${nextH ? '<small>+1 in <span data-until="' + nextH + '"></span></small>' : ''}</button>
+        <div class="gcol">${right}</div>
+      </div>
     </section>`;
+  }
+
+  // Runde Knöpfe am Rand der Kampfseite, mit Fortschrittsring und Hinweis
+  const orb = (act, img, label, o = {}) => `<button class="orb${o.cls ? ' ' + o.cls : ''}" data-key="${act}" data-act="${act}" style="--p:${Math.round(Math.min(1, o.p || 0) * 100)}%${o.nc ? ';--nc:' + o.nc : ''}" aria-label="${esc(o.aria || label)}" ${o.off ? 'disabled' : ''}><span class="oi">${img}</span><b>${esc(label)}</b>${o.badge ? `<span class="badge">${o.badge}</span>` : ''}</button>`;
+  // Freischaltungen ohne eigenen Reiter kündigen sich als gesperrte Kugel an
+  const LOCK_ORB = { pass: ['Pass', FR.icon('stern')], ereignis: ['Ereignis', FR.icon('uhr')], tagesboss: ['Boss', FR.icon('krone')], stall: ['Stall', '<img src="art/ui/ei.webp" alt="">'] };
+  function unlockSheet(id) {
+    const u = FR.UNLOCKS.find((x) => x.id === id);
+    sheet(`<h2>${FR.icon('schloss')} ${esc(u.name)}</h2><p style="margin:10px 0">${esc(u.text)}</p><p class="muted">Öffnet, sobald du Stufe ${u.stage} schaffst.</p>
+      <span class="tbar" style="height:10px;border-radius:5px;margin:12px 0"><i style="width:${Math.min(100, ((S.stage - 1) / u.stage) * 100)}%"></i></span><p class="small muted center">${S.stage - 1} / ${u.stage}</p>`);
+  }
+  function hubOrbs() {
+    const left = [], right = [];
+    if (FR.isUnlocked(S, 'pass')) {
+      const p = FR.pass(S), l = FR.passLevel(S);
+      left.push(orb('pass', FR.icon('stern'), 'Pass', { aria: 'Saison-Pass', p: l >= FR.PASS_LEVELS ? 1 : (p.xp % FR.PASS_XP) / FR.PASS_XP, badge: FR.passClaimable(S) }));
+    }
+    if (FR.isUnlocked(S, 'ereignis')) {
+      const ev = FR.eventOf(S), e = FR.event(S);
+      left.push(orb('event', `<img src="art/ui/ev_${ev.mod.id}.webp" alt="">`, 'Ereignis', { aria: 'Wochen-Ereignis', nc: FR.NATIONS[ev.realm].color, p: Object.keys(e.c).filter((k) => e.c[k]).length / FR.EVENT_TASKS.length, badge: FR.eventClaimable(S) ? '!' : '' }));
+    }
+    if (FR.isUnlocked(S, 'tagesboss')) {
+      const d = FR.daily(S), day = FR.dailyOf(now());
+      left.push(orb('daily', `<img src="art/bosses/${day.boss.nation}.webp" alt="" class="fill">`, 'Boss', { aria: 'Boss des Tages', nc: FR.NATIONS[day.boss.nation].color, p: 1 - d.tries / FR.DAILY_TRIES, badge: d.prev && !d.prev.claimed ? '!' : d.tries }));
+    }
+    const nu = FR.UNLOCKS.find((u) => !FR.isUnlocked(S, u.id));
+    if (nu && LOCK_ORB[nu.id]) left.push(`<button class="orb locked" data-act="unlockinfo" data-id="${nu.id}" aria-label="${esc(nu.name)}"><span class="oi">${LOCK_ORB[nu.id][1]}<em>${FR.icon('schloss')}</em></span><b>${LOCK_ORB[nu.id][0]}</b><small>Stufe ${nu.stage}</small></button>`);
+    const qs = FR.activeQuests(S);
+    right.push(orb('quests', FR.icon('aufgaben'), 'Aufgaben', { p: qs.filter((q) => S.questClaimed[q.id]).length / qs.length, badge: questBadge() }));
+    const all = FR.achVisible(S), got = all.reduce((a, x) => a + FR.achLevel(S, x), 0), max = all.reduce((a, x) => a + x.goals.length, 0);
+    right.push(orb('ach', FR.icon('krone'), 'Erfolge', { p: got / max, badge: FR.achClaimable(S) }));
+    if (FR.isUnlocked(S, 'festung')) {
+      const g = Math.floor(S.mineStored), cap = FR.mineCap(S);
+      if (g >= cap * 0.05) right.push(orb('collect', '<img src="art/buildings/mine.webp" alt="">', fmt(g), { aria: 'Goldmine', p: g / cap, badge: g >= cap ? '!' : '' }));
+    }
+    return `<div class="rail l">${left.join('')}</div><div class="rail r">${right.join('')}</div>`;
   }
 
   function viewKampf() {
@@ -234,39 +297,36 @@
       const st = ch * 10 + i + 1;
       return `<i class="${st < n ? 'done' : st === n ? 'now' : ''}${st % 10 === 0 ? ' boss' : ''}">${st % 10 === 0 ? FR.icon('krone') : ''}</i>`;
     }).join('');
-    const r = FR.stageReward(n);
-    const mineG = Math.floor(S.mineStored), cap = FR.mineCap(S);
-    const qs = FR.activeQuests(S), done = qs.filter((q) => S.questClaimed[q.id]).length;
-    const nu = FR.UNLOCKS.find((u) => !FR.isUnlocked(S, u.id));
-    const me = FR.buildSide(S).units;
-    return `
-    <section class="scene sec" style="background-image:url(art/bg/${BG_OF_CHAPTER(n)}.webp)">
+    const r = FR.stageReward(n), boss = FR.isBossStage(n);
+    const me = FR.buildSide(S).units, look = champLook(), h = FR.HERO[S.champ];
+    const [hint, go] = nextHint();
+    return `<div class="hub">
+    <section class="scene${boss ? ' bossday' : ''}">
+      <div class="sbg" style="background-image:url(art/bg/${BG_OF_CHAPTER(n)}.webp)"></div>
       <div class="scene-top">
         <span class="chap">Kapitel ${ch + 1} · ${FR.chapterName(n)}</span>
         <h2>Stufe ${n}</h2>
-        ${FR.isBossStage(n) ? '<span class="bosstag">Anführer</span>' : ''}
+        ${boss ? '<span class="bosstag">Anführer</span>' : `<div class="path">${dots}</div>`}
       </div>
-      <div class="path">${dots}</div>
-      <div class="lineup"><div class="side me">${me.map((u, i) => fig(u.heroId, false, i, me.length, u.look, u.tier)).join('')}</div><div class="side foe">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div></div>
-      <div class="vsbar"><div><small>Dein Champion</small><b class="${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</b></div><span class="vs">VS</span><div class="r"><small>Gegner</small><b>${fmt(enP)}</b></div></div>
+      ${hubOrbs()}
+      <div class="lineup">
+        <div class="side me"><button class="champ g${FR.lookFx(look)}" data-act="hero" data-id="${S.champ}" aria-label="Champion ${esc(h.name)}"><span class="aura"></span><img src="art/sprites/${FR.lookId(S.champ, look)}.webp" alt=""></button>${me.slice(1).map((u, i) => fig(u.heroId, false, i, me.length - 1, u.look, u.tier)).join('')}</div>
+        <div class="side foe n${enemy.units.length}">${enemy.units.map((u, i) => fig(u.heroId, true, i, enemy.units.length)).join('')}</div>
+      </div>
+      <div class="vsbar"><div><small>${esc(h.name)} · Lv ${S.heroes[S.champ].lvl}</small><b class="${myP >= enP ? 'hi' : 'lo'}">${fmt(myP)}</b></div><span class="vs">VS</span><div class="r"><small>Gegner</small><b>${fmt(enP)}</b></div></div>
     </section>
-    ${enemy.trait ? `<div class="trait sec"><b>Anführer: ${esc(enemy.trait.name)}</b><p class="small">${esc(enemy.trait.text)}</p><p class="small"><b>Konter:</b> ${esc(enemy.trait.counter)}</p></div>` : ''}
-    <div class="fightrow"><button class="btn main big fight" data-act="fight">${FR.icon('schwert')}Kämpfen</button>
-      <button class="autofight${autoFight ? ' on' : ''}" data-act="autofight" aria-pressed="${autoFight}"><span class="ai">${FR.icon('schwert')}</span><b>Auto</b><small>${autoFight ? 'an' : 'aus'}</small></button></div>
-    <p class="reward">Belohnung ${gold(r.gold)}<span class="price">${FR.icon('hammer')}+${r.hammers}</span>${r.kronen ? kron(r.kronen) : ''}${r.chests ? `<span class="price">${FR.icon('truhe')}+${r.chests}</span>` : ''}${r.eggs ? `<span class="price">${FR.icon('ei')}+${r.eggs}</span>` : ''}</p>
-    ${forgePanel()}
-    <div class="hint sec">${FR.icon('stern')}<span>${esc(nextHint())}</span></div>
-    <div class="quick sec">
-      <button class="tile" data-act="tab" data-tab="truhen">${FR.chestImg('kampf')}<b>Truhen</b><small>${S.chests.kampf ? S.chests.kampf + ' bereit' : FR.freeChestReady(S) ? 'Gratis bereit' : 'Gratis in <span data-until="' + S.freeChestAt + '"></span>'}</small>${S.chests.kampf || FR.freeChestReady(S) ? '<span class="badge">!</span>' : ''}</button>
-      <button class="tile" data-act="quests"><span class="ti">${FR.icon('aufgaben')}</span><b>Aufgaben</b><small>${done} von ${qs.length} erledigt</small><span class="tbar"><i style="width:${(done / qs.length) * 100}%"></i></span></button>
-      ${FR.isUnlocked(S, 'pass') ? passTile() : ''}
-      ${FR.isUnlocked(S, 'ereignis') ? eventTile() : ''}
-      ${FR.isUnlocked(S, 'tagesboss') ? dailyTile() : ''}
-      ${achTile()}
-      ${FR.isUnlocked(S, 'festung') ? `<button class="tile" data-act="collect" ${mineG >= 1 ? '' : 'disabled'}><span class="ti">${FR.icon('gold')}</span><b>Goldmine</b><small>${fmt(mineG)} / ${fmt(cap)}</small><span class="tbar"><i style="width:${Math.min(100, (mineG / cap) * 100)}%"></i></span></button>` : ''}
-      ${FR.isUnlocked(S, 'arena') ? `<button class="tile" data-act="tab" data-tab="arena"><span class="ti">${FR.icon('arena')}</span><b>Arena</b><small>${FR.arenaRank(S.arena.rating)} · ${S.arena.tickets} Kämpfe</small></button>` : ''}
-      ${nu ? `<div class="tile teaser"><span class="ti">${FR.icon('schloss')}</span><b>${esc(nu.name)}</b><small>Nach Stufe ${nu.stage} · noch ${Math.max(0, nu.stage - (n - 1))}</small><span class="tbar"><i style="width:${Math.min(100, ((n - 1) / nu.stage) * 100)}%"></i></span></div>` : ''}
-    </div>`;
+    <div class="dock">
+      ${enemy.trait ? `<button class="trait" data-act="trait"><b>${esc(enemy.trait.name)}</b><span>Konter: ${esc(enemy.trait.counter)}</span></button>` : `<button class="hint" ${go || 'disabled'}>${FR.icon('stern')}<span>${esc(hint)}</span></button>`}
+      ${forgePanel()}
+      <div class="fightrow"><button class="btn main big fight" data-act="fight"><span class="fl">${FR.icon('schwert')}Kämpfen</span><span class="reward">${gold(r.gold)}<span class="price">${FR.icon('hammer')}+${r.hammers}</span>${r.kronen ? kron(r.kronen) : ''}${r.chests ? `<span class="price">${FR.icon('truhe')}+${r.chests}</span>` : ''}${r.eggs ? `<span class="price">${FR.icon('ei')}+${r.eggs}</span>` : ''}</span></button>
+        <button class="autofight${autoFight ? ' on' : ''}" data-act="autofight" aria-pressed="${autoFight}"><span class="ai">${FR.icon('schwert')}</span><b>Auto</b><small>${autoFight ? 'an' : 'aus'}</small></button></div>
+    </div></div>`;
+  }
+  function traitSheet() {
+    const t = FR.stageEnemies(S.stage).trait;
+    if (!t) return;
+    sheet(`<h2>Anführer: ${esc(t.name)}</h2><p style="margin:10px 0">${esc(t.text)}</p><p><b>Konter:</b> ${esc(t.counter)}</p>
+      <button class="btn main big" style="margin-top:14px" data-act="tab" data-tab="held" data-sub="helden">Helden ansehen</button>`);
   }
 
   // ---------- Gegenstände: Anzeige, Schmieden, Vergleich ----------
@@ -287,9 +347,9 @@
       <h2 style="color:${tierColor(it.tier)}">${tierName(it.tier)}</h2>
       <div class="cmp">${itemCard(it, 'Neu')}${cur ? itemCard(cur, 'Angelegt') : `<div class="icard empty"><small class="ilab">Angelegt</small><p class="muted">Platz frei</p></div>`}</div>
       <p class="delta ${d >= 0 ? 'hi' : 'lo'}">Kampfkraft ${d >= 0 ? '+' : ''}${fmt(Math.abs(d)) === '0' ? '0' : (d < 0 ? '−' : '') + fmt(Math.abs(d))}</p>
-      <div class="row" style="justify-content:center;gap:10px">
-        <button class="btn ${d >= 0 ? 'go' : ''}" data-act="equip">Anlegen</button>
-        <button class="btn ${d < 0 ? 'main' : ''}" data-act="sell">Verkaufen ${gold(FR.sellValue(it))}</button></div>
+      <div class="cmpbtns">
+        <button class="btn big ${d >= 0 ? 'go' : ''}" data-act="equip">Anlegen</button>
+        <button class="btn big ${d < 0 ? 'main' : ''}" data-act="sell">Verkaufen ${gold(FR.sellValue(it))}</button></div>
       ${cur ? `<p class="small muted center" style="margin-top:6px">Beim Anlegen wird das alte Teil für ${fmt(FR.sellValue(cur))} Gold verkauft.</p>` : ''}
       ${S.hammers > 0 ? '<p class="small muted center" style="margin-top:8px">Nach der Entscheidung kannst du weiterschmieden.</p>' : ''}</div>`, { forge: true });
   }
@@ -299,15 +359,16 @@
     if (!it) { toast('Keine Hämmer mehr. Gewinne Kämpfe oder warte kurz.'); return; }
     save();
     const ti = FR.tierIdx(it.tier);
-    FR.sfx && FR.sfx.play(ti >= 3 ? 'reveal' : 'hit', Math.max(0, ti - 2));
+    FR.sfx && FR.sfx.play('anvil');
+    FR.buzz(ti >= 4 ? [25, 60, 40] : 25);
     const b = $('.forgebtn');
     if (b) { b.classList.remove('strike'); void b.offsetWidth; b.classList.add('strike'); b.style.setProperty('--tc', tierColor(it.tier)); }
-    setTimeout(() => { forgeSheet(true); renderTop(); }, ti >= 4 ? 520 : 260);
+    setTimeout(() => { if (ti >= 3 && FR.sfx) FR.sfx.play('reveal', ti - 2); forgeSheet(true); renderTop(); }, ti >= 4 ? 520 : 260);
   }
   function slotSheet(sid) {
     const it = S.gear[sid], sl = FR.SLOT[sid];
     sheet(`<h2>${esc(sl.name)}</h2>${it ? `<div class="cmp one">${itemCard(it)}</div>` : '<p class="muted" style="margin:10px 0">Noch nichts angelegt. Schmiede am Amboss.</p>'}
-      ${FR.canReroll(it) ? `<button class="btn main" style="margin-top:10px" data-act="reroll" data-s="${sid}">${FR.icon('hammer')} Umschmieden</button>` : ''}
+      ${FR.canReroll(it) ? `<button class="btn main big" style="margin-top:12px" data-act="reroll" data-s="${sid}">${FR.icon('hammer')} Umschmieden</button>` : ''}
       <p class="small muted" style="margin-top:10px">${sl.main === 'atk' ? 'Hauptwert: Angriff' : 'Hauptwert: Leben'}. Seltenere Gegenstände haben mehr Zusatzwerte und sehen prächtiger aus. Die Gegenstandsstufe folgt deiner Kampagnenstufe.${it && !FR.canReroll(it) ? ' C-Teile haben keine Zusatzwerte und lassen sich nicht umschmieden.' : ''}</p>`);
   }
   // Umschmieden: Zusatzwerte neu würfeln, optional einen festhalten
@@ -374,11 +435,6 @@
   }
 
   // ---------- Saison-Pass ----------
-  function passTile() {
-    const p = FR.pass(S), l = FR.passLevel(S), n = FR.passClaimable(S);
-    const inL = l >= FR.PASS_LEVELS ? 1 : (p.xp % FR.PASS_XP) / FR.PASS_XP;
-    return `<button class="tile" data-act="pass"><span class="ti">${FR.icon('stern')}</span><b>Saison-Pass</b><small>Stufe ${l} / ${FR.PASS_LEVELS}${p.premium ? ' · König' : ''}</small><span class="tbar"><i style="width:${inL * 100}%"></i></span>${n ? `<span class="badge">${n}</span>` : ''}</button>`;
-  }
   function passSheet() {
     const p = FR.pass(S), l = FR.passLevel(S), max = l >= FR.PASS_LEVELS;
     const cell = (tr, lv) => {
@@ -402,10 +458,6 @@
   }
 
   // ---------- Wochen-Ereignis ----------
-  function eventTile() {
-    const ev = FR.eventOf(S), nat = FR.NATIONS[ev.realm];
-    return `<button class="tile evtile" data-act="event" style="--nc:${nat.color}"><span class="ti"><img src="art/ui/ev_${ev.mod.id}.webp" alt=""></span><b>${esc(ev.mod.name)}</b><small>Reich der Woche: ${nat.name}</small>${FR.eventClaimable(S) ? '<span class="badge">!</span>' : ''}</button>`;
-  }
   function eventSheet() {
     const ev = FR.eventOf(S), nat = FR.NATIONS[ev.realm], e = FR.event(S), my = FR.HERO[S.champ].nation === ev.realm;
     const rows = FR.EVENT_TASKS.map((t) => { const pr = Math.min(t.goal, e.p[t.id] || 0), done = pr >= t.goal, got = e.c[t.id];
@@ -424,11 +476,6 @@
   }
 
   // ---------- Boss des Tages ----------
-  function dailyTile() {
-    const d = FR.daily(S), day = FR.dailyOf(now()), nat = FR.NATIONS[day.boss.nation];
-    const ready = d.prev && !d.prev.claimed;
-    return `<button class="tile evtile" data-act="daily" style="--nc:${nat.color}"><span class="ti">${FR.icon('schwert')}</span><b>Boss des Tages</b><small>${esc(day.boss.name)} · ${d.tries} von ${FR.DAILY_TRIES} Versuchen</small>${d.tries || ready ? `<span class="badge">${ready ? '!' : d.tries}</span>` : ''}</button>`;
-  }
   function dailySheet() {
     const d = FR.daily(S), day = FR.dailyOf(now()), nat = FR.NATIONS[day.boss.nation], wk = FR.NATIONS[day.weak];
     const board = FR.dailyBoard(S), me = board.find((x) => x.me);
@@ -437,7 +484,7 @@
     const rows = show.map((x, i) => `${i && x.rank - show[i - 1].rank > 1 ? '<div class="lbgap">…</div>' : ''}<div class="lrow${x.me ? ' me' : ''}${x.rank <= 3 ? ' top' + x.rank : ''}"><b>${x.rank}</b><span class="n">${esc(x.name)}</span><span>${x.dmg ? fmt(x.dmg) : '–'}</span></div>`).join('');
     const p = d.prev;
     const rw = FR.dailyReward(me.rank, board.length);
-    sheet(`<div class="banner" style="background-image:url(art/bg/${day.boss.nation}.webp)"><h2>Boss des Tages</h2></div>
+    sheet(`<div class="banner bossban" style="background-image:url(art/bg/${day.boss.nation}.webp)"><img src="art/bosses/${day.boss.nation}.webp" alt=""><h2>Boss des Tages</h2></div>
       <p class="small muted">Neuer Boss in <b data-until="${day.end}"></b></p>
       ${p && !p.claimed ? `<div class="qrow" style="margin:10px 0;background:#ffd23f22"><div><b>Gestern: Platz ${p.rank} von ${p.of}</b><p class="small muted">${fmt(p.best)} Schaden · ${esc(FR.rewardText(p.reward))}</p></div><button class="btn main" data-act="dailyclaim">Abholen</button></div>` : ''}
       <div class="evhead" style="--nc:${nat.color}">${FR.sealImg(day.boss.nation, 'lg')}<div><small>Heute im Subreddit</small><b>${esc(day.boss.name)}</b>
@@ -463,10 +510,6 @@
   }
 
   // ---------- Erfolge ----------
-  function achTile() {
-    const n = FR.achClaimable(S), all = FR.achVisible(S), got = all.reduce((a, x) => a + FR.achLevel(S, x), 0), max = all.reduce((a, x) => a + x.goals.length, 0);
-    return `<button class="tile" data-act="ach"><span class="ti">${FR.icon('krone')}</span><b>Erfolge</b><small>${got} von ${max} Stufen</small><span class="tbar"><i style="width:${(got / max) * 100}%"></i></span>${n ? `<span class="badge">${n}</span>` : ''}</button>`;
-  }
   function achSheet() {
     const rows = FR.achVisible(S).map((a) => {
       const lv = FR.achLevel(S, a), reach = FR.achReached(S, a), v = a.val(S), done = lv >= a.goals.length;
@@ -504,7 +547,7 @@
         : `<p class="small muted" style="margin:8px 0">${FR.icon('uhr')} ${fmtTime(FR.anvilTime(L))}</p><button class="btn go big" data-act="anvilup" ${FR.canUpgradeAnvil(S) ? '' : 'disabled'}>Verbessern ${gold(FR.anvilCost(L))}</button>`}
       <div class="autostop"><b>Auto-Schmieden hält an ab</b><div class="row wrap">${STOP_OPTS.map(([t, l]) => `<button class="chip${(S.autoStop || 'SS') === t ? ' on' : ''}" data-act="autostop" data-t="${t}" style="${t !== 'nie' ? '--tc:' + tierColor(t) : ''}">${l}</button>`).join('')}</div>
         <p class="small muted">Bessere Teile legt Auto-Schmieden selbst an, schwächere verkauft es. Ab dieser Seltenheit hält es an, damit du den Fund siehst.</p></div>
-      <p class="note" style="margin-top:10px">Jeder Hammerschlag schmiedet einen zufälligen Gegenstand. Die Stufe des Ambosses bestimmt, wie selten er ist. Die Gegenstandsstufe hängt von deiner Kampagne ab.</p></div>`, { anvil: true });
+      <p class="note" style="margin-top:10px">Jeder Hammerschlag schmiedet einen zufälligen Gegenstand. Die Stufe des Ambosses bestimmt, wie selten er ist. Die Gegenstandsstufe hängt von deiner Kampagne ab. Hämmer gibt es für jeden Sieg (Anführer: ${FR.BAL.hammerBoss}).</p></div>`, { anvil: true });
   }
 
   function petSheet(id) {
@@ -552,7 +595,7 @@
       ${S.hatch ? `<div class="hatch" style="--tc:${tierColor(S.hatch.tier)}"><img src="art/ui/ei.webp" alt="" class="wob"><div class="grow"><b>Brütet: ${tierName(S.hatch.tier)}-Ei</b><div class="bar" style="margin:6px 0"><i data-prog="hatch" style="width:0"></i></div><span class="small">Schlüpft in <b data-until="${S.hatch.until}"></b></span></div><button class="btn main" data-act="hatchspeed"><span data-speed="hatch"></span></button></div>` : ''}
       ${S.eggs.length ? `<p class="small muted" style="margin:10px 0 6px">Eier (${S.eggs.length}) – tippe zum Ausbrüten oder Verkaufen:</p><div class="eggs">${eggs}</div>
         ${S.eggs.some((e) => FR.tierIdx(e.tier) <= 1) ? `<button class="btn sm" style="margin-top:8px" data-act="sellweak">C- und B-Eier verkaufen</button>` : ''}` : '<p class="small muted" style="margin-top:8px">Eier gibt es aus Ei-Truhen im Truhen-Tab: Kampf-Eier bekommst du bei jedem Anführer und manchmal nach einem Sieg, wenn dir ein wildes Tier folgt.</p>'}
-      ${FR.eggTokens(S) ? `<button class="btn go" style="margin-top:8px" data-act="tab" data-tab="truhen">${FR.eggTokens(S)} Kampf-Ei${FR.eggTokens(S) > 1 ? 'er' : ''} öffnen</button>` : ''}
+      ${FR.eggTokens(S) ? `<button class="btn go" style="margin-top:8px" data-act="tab" data-tab="truhen" data-sub="eier">${FR.eggTokens(S)} Kampf-Ei${FR.eggTokens(S) > 1 ? 'er' : ''} öffnen</button>` : ''}
       ${S.pets.length ? `<p class="small muted" style="margin:10px 0 6px">Deine Tiere – tippe, um den Begleiter zu wechseln oder gleiche Tiere zu verschmelzen:</p><div class="petlist">${pets}</div>` : ''}
     </section>${petBookSection()}`;
   }
@@ -564,37 +607,46 @@
       <div class="pbook">${rows}</div>
       <p class="small" style="margin-top:8px">Jeder neue Eintrag stärkt deinen Champion dauerhaft: zurzeit <b>+${(FR.petBookBonus(S) * 100).toFixed(1).replace('.', ',')} %</b> Leben und Angriff (seltene zählen mehr). Der Eintrag bleibt, auch wenn du das Tier freilässt.</p></section>`;
   }
+  // Umschalter für Unterseiten: [Kennung, Name, Hinweis]
+  const seg = (act, list, cur) => `<div class="seg" role="tablist">${list.map(([id, l, b]) => `<button data-act="${act}" data-s="${id}" role="tab" aria-selected="${cur === id}">${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('')}</div>`;
+  const statCells = (st) => `<div><span>Leben</span><b>${fmt(st.maxHp)}</b></div><div><span>Angriff</span><b>${fmt(st.atk)}</b></div>
+        <div><span>Tempo</span><b>${st.spd.toFixed(2).replace('.', ',')}/s</b></div><div><span>Krit</span><b>${Math.round(st.crit * 100)} %</b></div>
+        <div><span>Ausweichen</span><b>${Math.round(st.dodge * 100)} %</b></div><div><span>Rüstung</span><b>${Math.round(st.dr * 100)} %</b></div>`;
   function viewHeld() {
+    const newH = Object.keys(S.heroes).filter((id) => freshHeroes.has(id)).length;
+    const tabs = [['champion', 'Champion'], ['helden', 'Helden', heldSub === 'helden' ? '' : newH || '']];
+    tabs.push(['begleiter', 'Begleiter', heldSub !== 'begleiter' && eggWaiting() ? '!' : '']);
+    return seg('hsub', tabs, heldSub) + { champion: heldChampion, helden: heldHeroes, begleiter: petSection }[heldSub]();
+  }
+  function heldChampion() {
     const id = S.champ, h = FR.HERO[id], o = S.heroes[id], nat = FR.NATIONS[h.nation];
     const st = FR.heroStats(S, id), syn = FR.synergy(S, id), c = syn.counts[h.nation], actT = syn.active[h.nation];
     const pips = [2, 3, 4, 5].map((x) => `<span class="${actT && x <= actT ? 'on' : ''}">${x}</span>`).join('');
-    const look = champLook();
+    const look = champLook(), cap = FR.levelCap(S), can = FR.canLevel(S, id);
+    return `<div class="champpage" style="--tc:${tierColor(h.tier)};--nc:${nat.color}">
+      <section class="herostage">
+        <div class="sbg" style="background-image:url(art/bg/${h.nation}.webp)"></div>
+        <button class="champ g${FR.lookFx(look)}" data-act="hero" data-id="${id}" aria-label="Champion ${esc(h.name)}"><span class="aura"></span><img src="art/sprites/${FR.lookId(id, look)}.webp" alt=""></button>
+        <div class="hs-tags"><span class="tagpill" style="background:${tierColor(h.tier)}">${tierName(h.tier)}</span><span class="hs-nat">${FR.nationBadge(h.nation, 'sm')}${nat.name}</span><span class="hs-nat">${FR.ROLES[h.role].name}</span></div>
+        <button class="hs-info" data-act="hero" data-id="${id}">Details</button>
+        <div class="hs-name"><h2>${esc(h.name)}</h2><p>${esc(h.title)}</p><span class="hs-stars">${Array.from({ length: 5 }, (_, i) => `<i class="${i < o.stars ? 'on' : ''}">${FR.icon('stern')}</i>`).join('')}</span></div>
+      </section>
+      <div class="stats three">${statCells(st)}</div>
+      <div class="synrow${actT ? '' : ' off'}" style="--nc:${nat.color}">${FR.nationBadge(h.nation, 'sm')}<b>${c}×</b><div><b>Reich-Bonus ${nat.name}</b> <span class="small muted">${actT ? esc(bonusTxt(nat.tiers[actT])) : 'ab 2 Helden aus ' + nat.name}</span><div class="pips">${pips}</div></div></div>
+      <p class="small collect"><b>Sammlung:</b> +${(FR.collectionBonus(S) * 100).toFixed(1).replace('.', ',')} % Leben und Angriff aus ${Object.keys(S.heroes).length} Helden${FR.petBookBonus(S) ? ' und dem Begleiter-Buch' : ''} (seltene zählen mehr).</p>
+      <div class="lvldock">
+        <div class="lvlbar"><b>Lv ${o.lvl}</b><span class="bar"><i style="width:${Math.min(100, (o.lvl / cap) * 100)}%"></i></span><small>${cap}</small></div>
+        <div class="row"><button class="btn main grow lvlbtn" data-act="lvl" data-id="${id}" ${can ? '' : 'disabled'}><span>Verbessern</span>${o.lvl >= cap ? '<small>Grenze erreicht</small>' : gold(FR.levelCost(S, id))}</button><button class="btn" data-act="lvlmax" data-id="${id}" ${can ? '' : 'disabled'}>Max</button></div>
+        <p class="small muted center">Heldenstufe bis ${cap}${FR.isUnlocked(S, 'festung') ? ' (Kaserne)' : ''}. Ausrüstung wirkt auf jeden Champion, du kannst jederzeit wechseln.</p>
+      </div>
+    </div>`;
+  }
+  function heldHeroes() {
     let list = FR.HEROES.map((x) => x.id);
     if (rosterFilter !== 'alle') list = list.filter((x) => FR.HERO[x].nation === rosterFilter);
     list.sort((a, b) => (!!S.heroes[b] - !!S.heroes[a]) || FR.tierIdx(FR.HERO[b].tier) - FR.tierIdx(FR.HERO[a].tier) || ((S.heroes[b] || {}).lvl || 0) - ((S.heroes[a] || {}).lvl || 0));
     const filters = [['alle', 'Alle']].concat(FR.NATION_IDS.map((n) => [n, FR.NATIONS[n].name])).map(([k, l]) => `<button data-act="filter" data-f="${k}" aria-pressed="${rosterFilter === k}">${k === 'alle' ? '' : FR.nationBadge(k, 'sm')}${l}</button>`).join('');
-    return `
-    <section class="card sec champcard" style="--tc:${tierColor(h.tier)};--nc:${nat.color}">
-      <div class="cc-top"><div class="cc-art g${FR.lookFx(look)}"><span class="aura"></span><img src="art/heroes/${FR.lookId(id, look)}.webp" alt=""></div>
-        <div class="cc-info"><small>Dein Champion</small><h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)}</p>
-          <p style="margin-top:4px">${FR.nationBadge(h.nation, 'sm')} <b style="color:${nat.color}">${nat.name}</b> · ${FR.ROLES[h.role].name}</p>
-          <p class="small"><span class="tagpill" style="background:${tierColor(h.tier)}">${tierName(h.tier)}</span> Lv ${o.lvl} · ${FR.icon('stern').repeat(o.stars)}</p>
-          <p class="pw" style="margin-top:6px">${fmt(FR.teamPower(S))}</p></div></div>
-      <div class="stats">
-        <div><span>Leben</span><b>${fmt(st.maxHp)}</b></div><div><span>Angriff</span><b>${fmt(st.atk)}</b></div>
-        <div><span>Tempo</span><b>${st.spd.toFixed(2).replace('.', ',')}/s</b></div><div><span>Krit</span><b>${Math.round(st.crit * 100)} %</b></div>
-        <div><span>Ausweichen</span><b>${Math.round(st.dodge * 100)} %</b></div><div><span>Rüstung</span><b>${Math.round(st.dr * 100)} %</b></div>
-      </div>
-      <div class="row wrap" style="margin-top:10px"><button class="btn main grow" data-act="lvl" data-id="${id}" ${FR.canLevel(S, id) ? '' : 'disabled'}>Verbessern ${gold(FR.levelCost(S, id))}</button><button class="btn" data-act="lvlmax" data-id="${id}" ${FR.canLevel(S, id) ? '' : 'disabled'}>Max</button><button class="btn" data-act="hero" data-id="${id}">Details</button></div>
-      <p class="small muted" style="margin-top:6px">Heldenstufe bis ${FR.levelCap(S)}${FR.isUnlocked(S, 'festung') ? ' (Kaserne)' : ''}. Ausrüstung wirkt auf jeden Champion, du kannst jederzeit wechseln.</p>
-    </section>
-    <section class="card sec">
-      <div class="synrow${actT ? '' : ' off'}" style="--nc:${nat.color}">${FR.nationBadge(h.nation, 'sm')}<b>${c}×</b><div><b>Reich-Bonus ${nat.name}</b> <span class="small muted">${actT ? esc(bonusTxt(nat.tiers[actT])) : 'ab 2 Helden aus ' + nat.name}</span><div class="pips">${pips}</div>
-        <p class="small muted" style="margin-top:4px">Zählt alle gesammelten Helden aus dem Reich deines Champions.${actT === 5 ? ' ' + esc(nat.special) : ''}</p></div></div>
-      <p class="small" style="margin-top:8px"><b>Sammlung:</b> +${(FR.collectionBonus(S) * 100).toFixed(1).replace('.', ',')} % Leben und Angriff aus ${Object.keys(S.heroes).length} Helden${FR.petBookBonus(S) ? ' und dem Begleiter-Buch' : ''} (seltene zählen mehr).</p>
-    </section>
-    ${petSection()}
-    <section class="sec">
+    return `<section class="sec">
       <div class="h-row"><h2>Helden</h2><span class="muted">${Object.keys(S.heroes).length} / ${FR.HEROES.length}</span></div>
       <div class="filters">${filters}</div>
       <div class="hgrid">${list.map((x) => heroCard(x)).join('')}</div>
@@ -616,13 +668,9 @@
     const cap = FR.levelCap(S), cost = FR.levelCost(S, id);
     const starNeed = FR.starCost(S, id);
     sheet(`
-      <div class="hero-top">${heroCard(id, { noTeam: true, noUp: true, look: isC ? champLook() : 0 })}
+      <div class="hero-top">${heroCard(id, { noTeam: true, noUp: true, big: true, look: isC ? champLook() : 0 })}
         <div><h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)}</p><p style="margin-top:6px"><b style="color:${nat.color}">${nat.name}</b> · ${role.name}</p><p class="small muted">Stufe ${tierName(h.tier)} · Kampfkraft als Champion ${fmt(pw)}${isC ? '' : ` <b class="${pw >= cur ? 'hi' : 'lo'}">(${pw >= cur ? '+' : '−'}${fmt(Math.abs(pw - cur))})</b>`}</p></div></div>
-      <div class="stats">
-        <div><span>Leben</span><b>${fmt(st.maxHp)}</b></div><div><span>Angriff</span><b>${fmt(st.atk)}</b></div>
-        <div><span>Tempo</span><b>${st.spd.toFixed(2).replace('.', ',')}/s</b></div><div><span>Krit</span><b>${Math.round(st.crit * 100)} %</b></div>
-        <div><span>Ausweichen</span><b>${Math.round(st.dodge * 100)} %</b></div><div><span>Rüstung</span><b>${Math.round(st.dr * 100)} %</b></div>
-      </div>
+      <div class="stats three">${statCells(st)}</div>
       <p class="small muted">Werte mit deiner Ausrüstung${S.pet != null ? ' und deinem Begleiter' : ''}.</p>
       <p><b>${esc(ab.name)}:</b> ${esc(ab.text)}</p>
       <div style="margin-top:12px">${isC ? '<p class="center"><b style="color:var(--gold)">Das ist dein Champion</b></p>' : `<button class="btn go big" data-act="champ" data-id="${id}">Als Champion wählen</button>`}</div>
@@ -656,20 +704,20 @@
       const cost = FR.upgradeCost(b, x.lvl), time = FR.upgradeTime(b, x.lvl);
       let act;
       if (busy) {
-        act = `<div class="bar" style="margin:6px 0"><i data-prog="${b}" style="width:0"></i></div>
+        act = `<div class="b-busy"><div class="bar"><i data-prog="${b}" style="width:0"></i></div>
           <p class="small">Fertig in <b data-until="${x.until}"></b></p>
-          <div class="row wrap" style="margin-top:6px"><button class="btn main" data-act="speed" data-b="${b}"><span data-speed="${b}"></span></button>
-          ${S.alliance && !x.helped ? `<button class="btn blue" data-act="help" data-b="${b}">Bündnis-Hilfe</button>` : S.alliance ? '<span class="small muted">Hilfe angefordert</span>' : ''}</div>`;
-      } else if (max) act = '<p class="small muted">Höchste Stufe erreicht.</p>';
-      else act = `<p class="small muted">${FR.icon('uhr')} ${fmtTime(time)}</p>
-          <button class="btn go" data-act="build" data-b="${b}" ${FR.canUpgrade(S, b) ? '' : 'disabled'} style="margin-top:6px">Ausbauen ${gold(cost)}</button>
-          ${!free && !busy ? '<p class="small muted">Kein Baumeister frei.</p>' : ''}`;
-      return `<div class="card bcard">${FR.buildingImg(b)}<div>
-        <div class="h-row" style="margin-bottom:4px"><h3>${def.name}</h3><b>Stufe ${x.lvl}</b></div>
+          <div class="row"><button class="btn main grow" data-act="speed" data-b="${b}"><span data-speed="${b}"></span></button>
+          ${S.alliance && !x.helped ? `<button class="btn blue" data-act="help" data-b="${b}">Bündnis-Hilfe</button>` : S.alliance ? '<span class="small muted">Hilfe angefordert</span>' : ''}</div></div>`;
+      } else if (max) act = '<p class="small muted b-busy">Höchste Stufe erreicht.</p>';
+      else act = `<button class="btn go b-up" data-act="build" data-b="${b}" ${FR.canUpgrade(S, b) ? '' : 'disabled'}><span>Ausbauen</span><span class="b-cost">${gold(cost)}<small>${FR.icon('uhr')}${fmtTime(time)}</small></span></button>
+          ${!free ? '<p class="small muted center">Kein Baumeister frei.</p>' : ''}`;
+      const full = b === 'mine' ? S.mineStored / FR.mineCap(S) : 0;
+      return `<div class="card bcard${busy ? ' busy' : ''}"><div class="b-art">${FR.buildingImg(b)}<b>Lv ${x.lvl}</b></div><div>
+        <h3>${def.name}</h3>
         <p class="small muted">${def.text}</p>
-        <p class="eff">Jetzt <b>${effectText(b, x.lvl)}</b>${max ? '' : ` → <b>${effectText(b, x.lvl + 1)}</b>`}</p>
-        ${b === 'mine' ? `<div class="row" style="margin:6px 0"><span class="small">${fmt(S.mineStored)} / ${fmt(FR.mineCap(S))}</span><button class="btn" data-act="collect" style="min-height:36px;padding:4px 12px">Einsammeln</button></div>` : ''}
-        ${act}</div></div>`;
+        <p class="eff">Jetzt <b>${effectText(b, x.lvl)}</b>${max ? '' : ` → <b class="hi">${effectText(b, x.lvl + 1)}</b>`}</p></div>
+        ${b === 'mine' ? `<div class="minebar${full >= 1 ? ' full' : ''}"><div class="bar"><i style="width:${Math.min(100, full * 100)}%"></i></div><span>${fmt(S.mineStored)} / ${fmt(FR.mineCap(S))}</span><button class="btn main sm" data-act="collect" ${S.mineStored >= 1 ? '' : 'disabled'}>Einsammeln</button></div>` : ''}
+        <div class="b-act">${act}</div></div>`;
     }).join('');
     return `
     <section class="sec"><div class="h-row"><h2>Festung</h2><span class="muted">Baumeister ${free} / ${S.builders} frei</span></div>
@@ -681,63 +729,91 @@
 
   // ---------- Truhen & Shop ----------
   const TIER_SHORT = (t) => (t === 'E' ? 'Elite' : t);
+  const pc = (x) => (Math.round(x * 100) / 100).toString().replace('.', ',') + ' %';
+  const oddsCells = (odds, min = 0) => `<ul class="tierodds">${FR.TIERS.filter((t) => odds[t.id] > min).map((t) => `<li style="--tc:${t.color};--w:${Math.max(4, odds[t.id])}%"><span>${TIER_SHORT(t.id)}</span><em>${pc(odds[t.id])}</em><i></i></li>`).join('')}</ul>`;
+  const pityBar = (text, p, left) => `<div class="pity"><p>${text} <b style="color:${tierColor(p.min)}">${TIER_SHORT(p.min)}</b></p><div><span class="tbar"><i style="width:${((p.n - left) / p.n) * 100}%"></i></span><small>noch ${left}</small></div></div>`;
+  const chestCost = (id) => { const c = FR.CHESTS[id]; return c.cur === 'frei' ? `<small>noch ${S.chests.kampf}</small>` : c.cur === 'gold' ? gold(FR.chestPrice(S, id)) : kron(c.price); };
+  const nestCost = (id) => { const n = FR.NESTS[id]; return n.cur === 'frei' ? `<small>noch ${FR.eggTokens(S)}</small>` : n.cur === 'gold' ? gold(FR.nestPrice(S, id)) : kron(n.price); };
   function chestCard(cid) {
-    const c = FR.CHESTS[cid];
-    const color = c.color;
-    const pool = FR.chestPool(cid);
-    const bars = FR.TIERS.filter((t) => c.odds[t.id]).map((t) => `<li style="--tc:${t.color}"><span>${TIER_SHORT(t.id)}</span><i><b style="width:${Math.max(1.5, c.odds[t.id])}%"></b></i><em>${String(c.odds[t.id]).replace('.', ',')} %</em></li>`).join('');
-    const left = FR.pityLeft(S, cid);
-    const pity = c.pity ? `<p class="pity">Garantie: spätestens bei der ${c.pity.n}. Öffnung mindestens <b style="color:${tierColor(c.pity.min)}">${TIER_SHORT(c.pity.min)}</b> · noch <b>${left}</b></p>` : '';
-    const odds = `<details class="odds"><summary>Alle Helden einzeln</summary><ul>${pool.map((e) => `<li><span>${esc(FR.HERO[e.id].name)} <span class="muted">(${tierName(e.tier)}, ${FR.NATIONS[FR.HERO[e.id].nation].name})</span></span><b>${e.p.toFixed(2).replace('.', ',')} %</b></li>`).join('')}</ul></details>`;
-    const can = FR.canOpenChest(S, cid);
+    const c = FR.CHESTS[cid], can = FR.canOpenChest(S, cid);
     const btn = c.cur === 'frei'
-      ? `<button class="btn go" data-act="open" data-c="${cid}" ${can ? '' : 'disabled'}>Öffnen (${S.chests.kampf})</button>`
-      : c.cur === 'gold'
-        ? `<button class="btn main" data-act="open" data-c="${cid}" ${can ? '' : 'disabled'}>${gold(FR.chestPrice(S, cid))}</button>`
-        : `<button class="btn main" data-act="open" data-c="${cid}" ${can ? '' : 'disabled'}>${kron(c.price)}</button>`;
-    return `<div class="chest" style="--tc:${color}"><span class="gt">Elite ${String(c.odds.E).replace('.', ',')} %</span>${FR.chestImg(cid, color)}
-      <b>${esc(c.name)}</b><p class="tagline">${esc(c.text)}</p>${btn}<ul class="tierodds">${bars}</ul>${pity}${odds}</div>`;
+      ? `<button class="btn go big" data-act="open" data-c="${cid}" ${can ? '' : 'disabled'}>Öffnen (${S.chests.kampf})</button>`
+      : `<button class="btn main big" data-act="open" data-c="${cid}" ${can ? '' : 'disabled'}><span>Öffnen</span>${c.cur === 'gold' ? gold(FR.chestPrice(S, cid)) : kron(c.price)}</button>`;
+    return `<article class="chest" data-key="${cid}" style="--tc:${c.color}"><div class="ch-art${can ? ' ready' : ''}"><span class="halo"></span>${FR.chestImg(cid, c.color)}<span class="gt">Elite ${pc(c.odds.E)}</span></div>
+      <h3>${esc(c.name)}</h3><p class="tagline">${esc(c.text)}</p>${oddsCells(c.odds)}
+      ${c.pity ? pityBar(`Garantie: spätestens bei der ${c.pity.n}. Öffnung mindestens`, c.pity, FR.pityLeft(S, cid)) : ''}
+      ${btn}<button class="lnk" data-act="odds" data-c="${cid}">Alle Helden einzeln</button></article>`;
   }
 
   function nestCard(id) {
-    const n = FR.NESTS[id], odds = FR.nestOdds(S, id);
-    const bars = FR.TIERS.filter((t) => odds[t.id] >= 0.05).map((t) => `<li style="--tc:${t.color}"><span>${TIER_SHORT(t.id)}</span><i><b style="width:${Math.max(1.5, odds[t.id])}%"></b></i><em>${(Math.round(odds[t.id] * 10) / 10).toString().replace('.', ',')} %</em></li>`).join('');
-    const left = FR.nestPityLeft(S, id), can = FR.canOpenNest(S, id);
-    const btn = n.cur === 'frei' ? `<button class="btn go" data-act="nest" data-n="${id}" ${can ? '' : 'disabled'}>Öffnen (${FR.eggTokens(S)})</button>`
-      : n.cur === 'gold' ? `<button class="btn main" data-act="nest" data-n="${id}" ${can ? '' : 'disabled'}>${gold(FR.nestPrice(S, id))}</button>`
-        : `<button class="btn main" data-act="nest" data-n="${id}" ${can ? '' : 'disabled'}>${kron(n.price)}</button>`;
-    const e = odds.E || 0;
-    return `<div class="chest nest" style="--tc:${n.color}"><span class="gt">Elite ${(Math.round(e * 10) / 10).toString().replace('.', ',')} %</span><img class="chest-art eggart" src="art/ui/ei.webp" alt="">
-      <b>${esc(n.name)}</b><p class="tagline">${esc(n.text)}</p>${btn}<ul class="tierodds">${bars}</ul>
-      <p class="pity">Garantie: spätestens beim ${n.pity.n}. Ei mindestens <b style="color:${tierColor(n.pity.min)}">${TIER_SHORT(n.pity.min)}</b> · noch <b>${left}</b></p>
-      <details class="odds"><summary>Alle Begleiter</summary><ul>${FR.NATION_IDS.map((sp) => `<li><span>${esc(FR.PETS[sp].name)} <span class="muted">(${FR.NATIONS[sp].name}, ${esc(FR.PETS[sp].text)})</span></span><b>je 20 %</b></li>`).join('')}</ul></details></div>`;
+    const n = FR.NESTS[id], odds = FR.nestOdds(S, id), can = FR.canOpenNest(S, id);
+    const btn = n.cur === 'frei' ? `<button class="btn go big" data-act="nest" data-n="${id}" ${can ? '' : 'disabled'}>Öffnen (${FR.eggTokens(S)})</button>`
+      : `<button class="btn main big" data-act="nest" data-n="${id}" ${can ? '' : 'disabled'}><span>Öffnen</span>${n.cur === 'gold' ? gold(FR.nestPrice(S, id)) : kron(n.price)}</button>`;
+    return `<article class="chest nest" data-key="${id}" style="--tc:${n.color}"><div class="ch-art${can ? ' ready' : ''}"><span class="halo"></span><img class="chest-art eggart" src="art/ui/ei.webp" alt=""><span class="gt">Elite ${(Math.round((odds.E || 0) * 10) / 10).toString().replace('.', ',')} %</span></div>
+      <h3>${esc(n.name)}</h3><p class="tagline">${esc(n.text)}</p>${oddsCells(Object.fromEntries(Object.entries(odds).map(([k, v]) => [k, Math.round(v * 10) / 10])), 0.04)}
+      ${pityBar(`Garantie: spätestens beim ${n.pity.n}. Ei mindestens`, n.pity, FR.nestPityLeft(S, id))}
+      ${btn}<button class="lnk" data-act="nestinfo">Alle Begleiter</button></article>`;
   }
+  // Alle Helden einer Truhe mit ihrer genauen Chance, nach Seltenheit sortiert
+  function oddsSheet(cid) {
+    const c = FR.CHESTS[cid], pool = FR.chestPool(cid);
+    const rows = FR.TIERS.slice().reverse().filter((t) => c.odds[t.id]).map((t) => {
+      const l = pool.filter((e) => e.tier === t.id);
+      return `<div class="oddrow" style="--tc:${t.color}"><div class="h-row"><b>${t.name}</b><span>${pc(c.odds[t.id])}</span></div><div class="oddheroes">${l.map((e) => `<div>${mini(e.id)}<small>${esc(FR.HERO[e.id].name)}</small><em>${e.p.toFixed(2).replace('.', ',')} %</em></div>`).join('')}</div></div>`;
+    }).join('');
+    sheet(`<h2>${esc(c.name)}</h2><p class="small muted" style="margin:6px 0 10px">Innerhalb einer Stufe ist jeder Held gleich wahrscheinlich. Der Garantie-Zähler zählt pro Truhe und beginnt nach jedem Treffer neu. Doppelte Helden werden zu ${FR.DUPE_SHARDS} Splittern für Sterne. Die Goldtruhe wird mit der Kampagne teurer.</p>${rows}`);
+  }
+  function nestInfoSheet() {
+    sheet(`<h2>Ei-Truhen</h2><p class="small muted" style="margin:6px 0 10px">Ei-Truhen funktionieren wie die Helden-Truhen: Die Chancen stehen auf dem Ei, die Garantie zählt pro Ei-Truhe. Jede der 5 Tierarten ist gleich wahrscheinlich. Das Ei kommt in den Stall (Tab Held): dort ausbrüten oder für Gold verkaufen.</p>
+      <div class="gap">${FR.NATION_IDS.map((sp) => `<div class="petact" style="--tc:${FR.NATIONS[sp].color}">${FR.petImg(sp, 'E', 'big')}<div><b>${esc(FR.PETS[sp].name)}</b><p class="small muted">${FR.NATIONS[sp].name} · ${esc(FR.PETS[sp].text)}</p><b class="small">je 20 %</b></div></div>`).join('')}</div>`);
+  }
+  // Karussell: eine große Truhe pro Seite, zum Wischen; oben die Auswahl
+  const carousel = (kind, ids, card, thumb) => `<div class="cpick" role="tablist">${ids.map((id) => `<button data-act="pickchest" data-c="${id}" role="tab" aria-selected="${pick[kind] === id}" style="--tc:${thumb(id)[1]}" aria-label="${esc(thumb(id)[2])}">${thumb(id)[0]}${thumb(id)[3] ? `<span class="badge">${thumb(id)[3]}</span>` : ''}</button>`).join('')}</div>
+      <div class="carousel" data-kind="${kind}">${ids.map(card).join('')}</div>`;
+  function alignCarousel(smooth) {
+    const c = $('.carousel', main);
+    if (!c) return;
+    const i = [...c.children].findIndex((x) => x.dataset.key === pick[c.dataset.kind]);
+    c.scrollTo({ left: Math.max(0, i) * c.clientWidth, behavior: smooth && !FR.calm() ? 'smooth' : 'instant' });
+  }
+  main.addEventListener('scroll', (e) => {
+    const c = e.target;
+    if (!c.classList || !c.classList.contains('carousel') || !c.clientWidth) return;
+    const x = c.children[Math.round(c.scrollLeft / c.clientWidth)], kind = c.dataset.kind;
+    if (!x || pick[kind] === x.dataset.key) return;
+    pick[kind] = x.dataset.key;
+    FR.buzz(6);
+    main.querySelectorAll('.cpick button').forEach((b) => b.setAttribute('aria-selected', b.dataset.c === pick[kind]));
+  }, true);
+
   function viewTruhen() {
-    const freeReady = FR.freeChestReady(S);
-    return `
-    <section class="sec">
-      <div class="h-row"><h2>Truhen</h2></div>
-      <div class="card hint" style="margin-bottom:12px"><span class="grow">${freeReady ? '<b>Gratis-Kampftruhe bereit!</b>' : 'Nächste Gratis-Kampftruhe in <b data-until="' + S.freeChestAt + '"></b>'}</span>
-        <button class="btn go" data-act="freechest" ${freeReady ? '' : 'disabled'}>Abholen</button></div>
-      <div class="chests">${Object.keys(FR.CHESTS).map(chestCard).join('')}</div>
-      ${FR.isUnlocked(S, 'stall') ? `<div class="h-row" style="margin:18px 0 8px"><h2>Ei-Truhen</h2><span class="small muted">für Begleiter</span></div>
-      <div class="chests">${Object.keys(FR.NESTS).map(nestCard).join('')}</div>
-      <p class="note" style="margin-top:12px">Ei-Truhen funktionieren wie die Helden-Truhen: Die Chancen stehen auf dem Ei, die Garantie zählt pro Ei-Truhe. Jede der 5 Tierarten ist gleich wahrscheinlich. Das Ei kommt in den Stall (Tab Held): dort ausbrüten oder für Gold verkaufen.</p>` : ''}
-      <p class="note" style="margin-top:12px">Jede Truhe kann jeden Helden von C bis Elite enthalten, die Chancen stehen auf der Truhe. Innerhalb einer Stufe ist jeder Held gleich wahrscheinlich. Der Garantie-Zähler zählt pro Truhe und beginnt nach jedem Treffer neu. Doppelte Helden werden zu ${FR.DUPE_SHARDS} Splittern für Sterne. Die Goldtruhe wird mit der Kampagne teurer.</p>
-    </section>
-    <section class="sec">
-      <div class="h-row"><h2>Shop</h2></div>
-      ${!S.bought.starter ? `<div class="card starter sec"><div class="row wrap"><div class="grow"><h3>${FR.STARTER.name}</h3><p class="small">${esc(FR.STARTER.text)}</p></div>
-        <button class="btn main" data-act="buy" data-p="starter">${FR.STARTER.gold} Reddit-Gold</button></div></div>` : ''}
-      <div class="packs">${FR.PACKS.map((p) => `<div class="pack"><span class="amt">${FR.icon('krone')}${fmt(p.kronen)}</span><span class="small muted">${esc(p.name)}</span>
-        <button class="btn main" data-act="buy" data-p="${p.id}">${p.gold} Reddit-Gold</button></div>`).join('')}
-        ${FR.GOLD_OFFERS.map((o) => `<div class="pack"><span class="amt">${FR.icon('gold')}${fmt(FR.goldOfferAmount(S, o.id))}</span><span class="small muted">${esc(o.name)} · reicht für ${o.chests} Goldtruhe${o.chests > 1 ? 'n' : ''}</span>
+    const eggs = FR.isUnlocked(S, 'stall');
+    if (shopSub === 'eier' && !eggs) shopSub = 'helden';
+    const tabs = [['helden', 'Helden', shopSub === 'helden' ? '' : S.chests.kampf + (FR.freeChestReady(S) ? 1 : 0) || '']];
+    if (eggs) tabs.push(['eier', 'Eier', shopSub === 'eier' ? '' : FR.eggTokens(S) || '']);
+    tabs.push(['shop', 'Shop', '']);
+    return seg('ssub', tabs, shopSub) + { helden: shopHeroes, eier: shopEggs, shop: shopStore }[shopSub]();
+  }
+  function shopHeroes() {
+    const ready = FR.freeChestReady(S);
+    return `<div class="gacha"><button class="freebar${ready ? ' ready' : ''}" data-act="freechest" ${ready ? '' : 'disabled'}>${FR.chestImg('kampf')}<span class="grow">${ready ? '<b>Gratis-Kampftruhe bereit!</b>' : 'Nächste Gratis-Kampftruhe in <b data-until="' + S.freeChestAt + '"></b>'}</span>${ready ? '<span class="btn go sm">Abholen</span>' : ''}</button>
+      ${carousel('helden', Object.keys(FR.CHESTS), chestCard, (id) => [FR.chestImg(id, FR.CHESTS[id].color), FR.CHESTS[id].color, FR.CHESTS[id].name, id === 'kampf' ? S.chests.kampf : ''])}</div>`;
+  }
+  function shopEggs() {
+    return `<div class="gacha">${carousel('eier', Object.keys(FR.NESTS), nestCard, (id) => ['<img class="chest-art eggart" src="art/ui/ei.webp" alt="">', FR.NESTS[id].color, FR.NESTS[id].name, id === 'ei' ? FR.eggTokens(S) || '' : ''])}</div>`;
+  }
+  function shopStore() {
+    return `<section class="sec">
+      ${!S.bought.starter ? `<div class="card starter sec">${FR.chestImg('gS')}<div><h3>${FR.STARTER.name}</h3><p class="small">${esc(FR.STARTER.text)}</p></div>
+        <button class="btn main" data-act="buy" data-p="starter">${FR.STARTER.gold} Reddit-Gold</button></div>` : ''}
+      <h3 class="shead">Kronen</h3>
+      <div class="packs">${FR.PACKS.map((p, i) => `<div class="pack k${i}"><span class="pile">${FR.icon('krone').repeat(Math.min(5, i + 1))}</span><span class="amt">${fmt(p.kronen)}</span><span class="small muted">${esc(p.name)}</span>
+        <button class="btn main" data-act="buy" data-p="${p.id}"><b>${fmt(p.gold)}</b><small>Reddit-Gold</small></button></div>`).join('')}</div>
+      <h3 class="shead">Gold und Hämmer</h3>
+      <div class="packs two">${FR.GOLD_OFFERS.map((o) => `<div class="pack"><span class="amt">${FR.icon('gold')}${fmt(FR.goldOfferAmount(S, o.id))}</span><span class="small muted">${esc(o.name)} · reicht für ${o.chests} Goldtruhe${o.chests > 1 ? 'n' : ''}</span>
         <button class="btn" data-act="goldsack" data-o="${o.id}" ${S.kronen >= o.kronen ? '' : 'disabled'}>${kron(o.kronen)}</button></div>`).join('')}
         ${FR.HAMMER_OFFERS.map((o) => `<div class="pack"><span class="amt">${FR.icon('hammer')}${fmt(o.hammers)}</span><span class="small muted">${esc(o.name)} · Hämmer für den Amboss</span>
-        <button class="btn" data-act="buyhammer" data-o="${o.id}" ${S.kronen >= o.kronen ? '' : 'disabled'}>${kron(o.kronen)}</button></div>`).join('')}
-        ${FR.isUnlocked(S, 'stall') ? `<div class="pack"><span class="amt"><img src="art/ui/ei.webp" alt="" style="width:30px"> Eier</span><span class="small muted">Ei-Truhen mit Chancen und Garantie</span>
-        <button class="btn" data-act="tab" data-tab="truhen">Zu den Ei-Truhen</button></div>` : ''}
-      </div>
+        <button class="btn" data-act="buyhammer" data-o="${o.id}" ${S.kronen >= o.kronen ? '' : 'disabled'}>${kron(o.kronen)}</button></div>`).join('')}</div>
       <p class="note" style="margin-top:12px">Prototyp: Käufe sind simuliert, es wird kein echtes Geld abgebucht. In der Reddit-Version läuft die Zahlung über Reddit-Gold. Du hast bisher simuliert ${S.spentReal} Reddit-Gold ausgegeben.</p>
     </section>`;
   }
@@ -775,68 +851,63 @@
     const r = FR.openNest(S, id);
     if (!r) { toast('Nicht genug ' + (FR.NESTS[id].cur === 'gold' ? 'Gold' : FR.NESTS[id].cur === 'kronen' ? 'Kronen' : 'Kampf-Eier') + '.'); return; }
     save(); closeSheet();
-    const old = $('#summon'); if (old) old.remove();
-    const e = r.egg, n = FR.NESTS[id], hc = tierColor(e.tier), lvl = Math.max(0, FR.tierIdx(e.tier) - 2);
-    const ov = document.createElement('div');
-    ov.id = 'summon'; ov.className = 'summon lv' + lvl; ov.style.setProperty('--c', hc);
-    ov.innerHTML = `<div class="sm-stage"><div class="sm-pillar"></div><div class="sm-chest"><img class="chest-art eggart wob" src="art/ui/ei.webp" alt=""></div></div><div class="sm-flash"></div><p class="sm-hint">${esc(n.name)}</p>`;
-    app.appendChild(ov);
-    FR.sfx && FR.sfx.play('charge');
-    let shown = false;
-    const show = () => {
-      if (shown || !ov.isConnected) return; shown = true;
-      ov.classList.add('burst', 'shown'); FR.sfx && FR.sfx.play('reveal', lvl);
-      ov.innerHTML = `${lvl ? '<div class="rays"></div>' : ''}<div class="sm-card"><p class="sm-kind">${esc(n.name)}</p><div class="sm-tier" style="color:${hc}">${esc(tierName(e.tier))}</div>
-        <div style="display:grid;place-items:center;margin:8px 0">${FR.petImg(e.species, e.tier, 'huge')}</div>
+    const e = r.egg, n = FR.NESTS[id], hc = tierColor(e.tier);
+    summon({ name: n.name, color: hc, lvl: Math.max(0, FR.tierIdx(e.tier) - 2), art: '<img class="chest-art eggart" src="art/ui/ei.webp" alt="">' }, () => `<p class="sm-kind">${esc(n.name)}</p><div class="sm-tier" style="color:${hc}">${esc(tierName(e.tier))}</div>
+        <div class="sm-pet">${FR.petImg(e.species, e.tier, 'huge')}</div>
         <h2>${esc(FR.PETS[e.species].name)}</h2><p class="muted">${FR.NATIONS[e.species].name} · ${esc(FR.PETS[e.species].text)}</p>
         ${r.isNew ? '<p class="sm-new">Neu fürs Begleiter-Buch!</p>' : ''}${r.pity ? '<p class="small" style="color:var(--gold)">Garantie eingelöst</p>' : ''}
         <p class="small muted">Das Ei liegt jetzt im Stall (Tab Held).</p>
-        <div class="row" style="margin-top:14px;justify-content:center">${FR.canOpenNest(S, id) ? `<button class="btn main" data-act="nest" data-n="${id}">Noch eins</button>` : ''}<button class="btn go" data-act="tab" data-tab="held">Zum Stall</button><button class="btn" data-act="closesummon">Weiter</button></div></div>`;
-    };
-    const t1 = setTimeout(show, 1200);
-    ov.addEventListener('click', () => { if (!shown) { clearTimeout(t1); show(); } });
+        <div class="sm-btns">${FR.canOpenNest(S, id) ? `<button class="btn main big" data-act="nest" data-n="${id}"><span>Noch eins</span>${nestCost(id)}</button>` : ''}<div class="row"><button class="btn go" data-act="tab" data-tab="held" data-sub="begleiter">Zum Stall</button><button class="btn" data-act="closesummon">Weiter</button></div></div>`);
   }
 
   // Beschwörungs-Animation für einen erhaltenen Helden (Truhe oder Login-Belohnung)
   function revealHero(res, o) {
+    const cid = o.again, h = FR.HERO[res.heroId], hc = tierColor(h.tier);
+    const side = [res.stronger ? `<button class="btn go" data-act="champ" data-id="${res.heroId}">Als Champion</button>` : '', FR.tierIdx(h.tier) >= 4 ? `<button class="btn" data-act="share" data-k="hero" data-hero-id="${res.heroId}">Teilen</button>` : '', '<button class="btn" data-act="closesummon">Weiter</button>'].join('');
+    summon({ name: o.name, color: hc, lvl: Math.max(0, FR.tierIdx(h.tier) - 2), art: FR.chestImg(o.art, o.color) }, () => `<p class="sm-kind">${esc(o.name)}</p>
+        <div class="sm-tier" style="color:${hc}">${esc(tierName(h.tier))}</div>
+        ${heroCard(res.heroId, { noTeam: true, noUp: true, big: true })}
+        <h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)} · ${FR.NATIONS[h.nation].name} · ${FR.ROLES[h.role].name}</p>
+        <p class="sm-new">${res.isNew ? 'Neuer Held!' : 'Doppelt: +' + res.shards + ' Splitter'}</p>
+        ${res.pity ? '<p class="small" style="color:var(--gold)">Garantie eingelöst</p>' : ''}
+        ${res.stronger ? '<p class="small" style="color:var(--gold)">Stärker als dein Champion!</p>' : ''}
+        <div class="sm-btns">${cid && FR.canOpenChest(S, cid) ? `<button class="btn main big" data-act="open" data-c="${cid}"><span>Noch eine</span>${chestCost(cid)}</button>` : ''}<div class="row">${side}</div></div>`);
+  }
+  // Gemeinsamer Ablauf: Truhe fällt herein, lädt sich auf (Licht wechselt zur Farbe der Seltenheit), bricht auf, Fund erscheint.
+  // Je seltener der Fund (o.lvl 0 bis 4), desto länger und prächtiger. Antippen überspringt das Aufladen.
+  function summon(o, card) {
     const old = $('#summon');
     if (old) old.remove();
-    const c = { name: o.name }, color = o.color, cid = o.again;
-    const h = FR.HERO[res.heroId];
-    const hc = tierColor(h.tier);
-    const lvl = Math.max(0, FR.tierIdx(h.tier) - 2); // ab S steigt die Pracht
-    const again = !!cid;
-    const ov = document.createElement('div');
+    const ov = document.createElement('div'), wait = 1050 + o.lvl * 170;
     ov.id = 'summon';
-    ov.className = 'summon lv' + lvl;
-    ov.style.setProperty('--c', hc);
-    const shards = Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360) / 14 + Math.random() * 12}deg;--r:${110 + Math.random() * 90}px;--d:${(Math.random() * 0.15).toFixed(2)}s"></i>`).join('');
-    ov.innerHTML = `<div class="sm-stage"><div class="sm-pillar"></div><div class="sm-chest">${FR.chestImg(o.art, color)}</div><div class="sm-shards">${shards}</div></div><div class="sm-flash"></div><p class="sm-hint">${esc(c.name)}</p>`;
+    ov.className = 'summon lv' + o.lvl;
+    ov.style.setProperty('--c', o.color);
+    ov.style.setProperty('--w', wait + 'ms');
+    const n = (c, f) => Array.from({ length: c }, (_, i) => f(i)).join('');
+    const shards = n(14 + o.lvl * 4, (i) => `<i style="--a:${(i * 360) / (14 + o.lvl * 4) + Math.random() * 12}deg;--r:${110 + Math.random() * 90}px;--d:${(Math.random() * 0.15).toFixed(2)}s"></i>`);
+    const pull = n(18, () => `<i style="--a:${(Math.random() * 360).toFixed(0)}deg;--r:${130 + Math.random() * 110}px;--d:${(0.15 + Math.random() * 0.7).toFixed(2)}s"></i>`);
+    ov.innerHTML = `<div class="sm-stage"><div class="sm-glow"></div><div class="sm-pull">${pull}</div><div class="sm-pillar"></div><div class="sm-chest">${o.art}</div><div class="sm-shards">${shards}</div></div><div class="sm-flash"></div><p class="sm-hint">${esc(o.name)}</p>`;
     app.appendChild(ov);
     FR.sfx && FR.sfx.play('charge');
+    FR.buzz([15, 200, 15, 160, 20, 120, 25]);
     let shown = false;
-    const t1 = setTimeout(burst, 1050);
+    const t1 = setTimeout(burst, wait);
     function burst() {
+      if (ov.classList.contains('burst')) return;
       ov.classList.add('burst');
-      FR.sfx && FR.sfx.play('reveal', lvl);
+      FR.sfx && FR.sfx.play('reveal', o.lvl);
+      FR.buzz(o.lvl >= 2 ? [40, 50, 40, 50, 90] : 40);
       setTimeout(show, 420);
     }
     function show() {
       if (shown || !ov.isConnected) return;
       shown = true;
-      clearTimeout(t1);
-      ov.classList.add('burst', 'shown');
-      ov.innerHTML = `${lvl ? '<div class="rays"></div>' : ''}<div class="sm-card">
-        <p class="sm-kind">${esc(c.name)}</p>
-        <div class="sm-tier" style="color:${hc}">${esc(tierName(h.tier))}</div>
-        ${heroCard(res.heroId, { noTeam: true, noUp: true })}
-        <h2>${esc(h.name)}</h2><p class="muted">${esc(h.title)} · ${FR.NATIONS[h.nation].name} · ${FR.ROLES[h.role].name}</p>
-        <p class="sm-new">${res.isNew ? 'Neuer Held!' : 'Doppelt: +' + res.shards + ' Splitter'}</p>
-        ${res.pity ? '<p class="small" style="color:var(--gold)">Garantie eingelöst</p>' : ''}
-        ${res.stronger ? '<p class="small" style="color:var(--gold)">Stärker als dein Champion!</p>' : ''}
-        <div class="row" style="margin-top:14px;justify-content:center">${res.stronger ? `<button class="btn go" data-act="champ" data-id="${res.heroId}">Als Champion</button>` : ''}${again ? `<button class="btn main" data-act="open" data-c="${cid}">Noch eine</button>` : ''}${FR.tierIdx(h.tier) >= 4 ? `<button class="btn" data-act="share" data-k="hero" data-hero-id="${res.heroId}">Teilen</button>` : ''}<button class="btn" data-act="closesummon">Weiter</button></div></div>`;
+      ov.classList.add('shown');
+      ov.innerHTML = `${o.lvl ? '<div class="rays"></div>' : ''}<div class="sm-card">${card()}</div>`;
+      if (ov.dataset.pw) setTimeout(() => ov.isConnected && powerPop(+ov.dataset.pw), 500);
+      if (o.lvl >= 1) { const r = ov.getBoundingClientRect(); FR.sparkle(r.left + r.width / 2, r.top + r.height * 0.42, o.color, 12 + o.lvl * 8, r.width * 0.42, ov); }
     }
-    ov.addEventListener('click', () => { if (!ov.classList.contains('burst')) { clearTimeout(t1); burst(); } });
+    ov.addEventListener('click', () => { clearTimeout(t1); burst(); });
   }
 
   // ---------- Bündnis ----------
@@ -846,13 +917,13 @@
   const ago = (t) => { const m = Math.max(0, Math.round((now() - t) / 60000)); return m < 1 ? 'gerade' : m < 60 ? 'vor ' + m + ' Min' : 'vor ' + Math.round(m / 60) + ' Std'; };
   function viewGemeinschaft() {
     const c = FR.comm(S);
-    const chips = `<div class="lbtabs sec">${COMM_TABS.map(([id, l]) => `<button class="chip${commSub === id ? ' on' : ''}" data-act="csub" data-s="${id}">${l}${id === 'freunde' && c.friends.some((f) => f.giftIn) ? ' •' : ''}</button>`).join('')}</div>`;
+    const chips = seg('csub', COMM_TABS.map(([id, l]) => [id, l, id !== commSub && id === 'freunde' && c.friends.some((f) => f.giftIn) ? '!' : '']), commSub);
     let body = '';
     if (commSub === 'ziel') {
       const g = FR.commGoal(S), tot = FR.commTotal(S), pct = Math.min(100, (tot / FR.COMM_TARGET) * 100), okMin = c.pts >= FR.COMM_MIN;
       const miles = FR.COMM_MILES.map((m, i) => { const got = c.claimed.includes(i), ready = !got && okMin && pct >= m.pct;
-        return `<button class="${got ? 'got' : ready ? 'ready' : ''}" data-act="cmile" data-i="${i}" ${ready ? '' : 'disabled'}>${FR.chestImg(ready ? 'gSS' : 'kampf')}${m.pct} %<span class="small">${esc(m.text)}</span></button>`; }).join('');
-      body = `<section class="bosscard sec"><div class="h-row"><h2>${esc(g.name)}</h2><span class="small muted">Endet in <b data-until="${FR.weekEnd(now())}"></b></span></div>
+        return `<button class="${got ? 'got' : ready ? 'ready' : ''}${pct >= m.pct ? ' hit' : ''}" data-act="cmile" data-i="${i}" ${ready ? '' : 'disabled'}><i></i>${FR.chestImg(['kampf', 'gold', 'gS', 'gSS'][i] || 'kampf')}<b>${m.pct} %</b><span class="small">${got ? 'Abgeholt' : esc(m.text)}</span></button>`; }).join('');
+      body = `<section class="bosscard goal sec"><div class="gbanner" style="background-image:url(art/bg/${g.nation || 'frost'}.webp)"><h2>${esc(g.name)}</h2><span class="small">Endet in <b data-until="${FR.weekEnd(now())}"></b></span></div>
         <p class="muted" style="margin:4px 0 10px">${esc(g.text)} Das ganze Subreddit kämpft gemeinsam. Jeder bekommt die Belohnungen, die die Gemeinschaft erreicht.</p>
         <div class="h-row" style="margin:8px 0 4px"><b>${fmt(tot)} / ${fmt(FR.COMM_TARGET)}</b><b>${pct.toFixed(1).replace('.', ',')} %</b></div>
         <div class="bar hp"><i style="width:${pct}%"></i></div>
@@ -947,16 +1018,15 @@
     const row = (m) => `<div class="lrow${m.me ? ' me' : ''}${m.rank <= 3 ? ' top' + m.rank : ''}"><b>${m.rank}</b><span class="n">${mini(m.champ, true)}${esc(m.name)}</span><span>${kind[2](m.v)}</span></div>`;
     const rows = lb.top.map(row).join('') + (lb.me.rank > 10 ? '<div class="lgap">…</div>' + row(lb.me) : '');
     return `
-    <section class="card sec rank"><span class="medal">${rank}</span><div><h2>${S.arena.rating}</h2><p class="muted">Arena-Wertung · ${S.arena.wins} Siege</p><p class="small">${S.arena.tickets} / ${FR.BAL.arenaTickets} Kämpfe heute</p></div></section>
-    <section class="card sec"><div class="h-row"><h3>Deine Verteidigung</h3><span class="small muted">Kampfkraft ${fmt(def.power)}</span></div>
-      <div class="minis" style="margin:8px 0">${def.side.units.map((u) => mini(u.heroId, true)).join('')}</div>
-      <p class="small muted">Andere Spieler greifen diesen Stand an, auch wenn du nicht online bist. Er wird bei jedem Arena-Kampf aktualisiert.</p>
-      <button class="btn" data-act="defense" style="margin-top:8px">Jetzt aktualisieren</button></section>
-    <section class="sec"><h2 style="margin-bottom:10px">Gegner</h2><div class="gap">
-      ${arenaOpps.map((o, i) => `<div class="card opp"><div><div class="row"><b>${esc(o.name)}</b><span class="small muted">${o.rating}</span></div>
-        <div class="minis" style="margin:6px 0">${o.ids.map((id) => mini(id, true)).join('')}</div><span class="small">Kampfkraft <b class="pw ${o.power <= FR.teamPower(S) ? 'hi' : 'lo'}" style="font-size:15px">${fmt(o.power)}</b></span></div>
-        <button class="btn red" data-act="arena" data-i="${i}" ${S.arena.tickets > 0 ? '' : 'disabled'}>Angreifen</button></div>`).join('')}
+    <section class="rankhead sec"><div class="medal r-${rank.toLowerCase()}">${FR.icon('arena')}</div><div class="grow"><small>${rank}</small><h2>${S.arena.rating}</h2><p class="small muted">${S.arena.wins} Siege</p></div>
+      <div class="tix" aria-label="${S.arena.tickets} / ${FR.BAL.arenaTickets} Kämpfe heute"><span>${Array.from({ length: FR.BAL.arenaTickets }, (_, i) => `<i class="${i < S.arena.tickets ? 'on' : ''}">${FR.icon('kampf')}</i>`).join('')}</span><small>Kämpfe heute</small></div></section>
+    <section class="sec"><div class="gap">
+      ${arenaOpps.map((o, i) => { const d = o.power / FR.teamPower(S), lead = o.ids[0];
+        return `<div class="opp" style="--nc:${(FR.NATIONS[(FR.HERO[lead] || {}).nation] || {}).color || 'var(--gold)'}"><span class="oppart" style="background-image:url(art/bg/${(FR.HERO[lead] || { nation: 'eisen' }).nation}.webp)"><img src="art/sprites/${lead}.webp" alt=""></span>
+        <div class="oppinfo"><b>${esc(o.name)}</b><span class="small muted">Wertung ${o.rating}</span><span class="opw"><b class="pw ${d <= 1 ? 'hi' : 'lo'}">${fmt(o.power)}</b><em class="${d <= 0.85 ? 'hi' : d <= 1.1 ? '' : 'lo'}">${d <= 0.85 ? 'Leicht' : d <= 1.1 ? 'Ebenbürtig' : 'Schwer'}</em></span></div>
+        <button class="btn red" data-act="arena" data-i="${i}" ${S.arena.tickets > 0 ? '' : 'disabled'}>Angreifen</button></div>`; }).join('')}
     </div></section>
+    <section class="card sec defbox">${mini(def.side.units[0].heroId, true)}<div class="grow"><h3>Deine Verteidigung</h3><p class="small muted">Kampfkraft ${fmt(def.power)} · kämpft für dich, auch wenn du offline bist.</p></div><button class="btn sm" data-act="defense">Aktualisieren</button></section>
     <section class="card sec"><h3 style="margin-bottom:8px">Bestenliste im Subreddit</h3>
       <div class="lbtabs">${LB_KINDS.map((k) => `<button class="chip${k[0] === lbKind ? ' on' : ''}" data-act="lb" data-k="${k[0]}">${k[1]}</button>`).join('')}</div>
       <div class="list">${rows}</div>
@@ -992,24 +1062,46 @@
         <div class="row wrap"><button class="btn" data-act="skip" data-h="1">Zeit +1 Std</button><button class="btn" data-act="skip" data-h="8">+8 Std</button><button class="btn" data-act="skip" data-h="24">+1 Tag</button><button class="btn" data-act="testkronen">+99.999 Kronen</button><button class="btn" data-act="testgold">+9.999 Mrd Gold</button></div></div>
       <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Sprache</h3><p class="small muted">Language</p></span><div class="speed" data-notr>${[['de', 'Deutsch'], ['en', 'English']].map(([l, n]) => `<button data-act="lang" data-l="${l}" aria-pressed="${FR.lang === l}">${n}</button>`).join('')}</div></div></div>
       <div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Ton</h3><p class="small muted">Kampfklänge, Fanfare und Truhen</p></span><button class="btn" data-act="sound">${FR.icon(FR.sfx.muted ? 'stumm' : 'ton')} ${FR.sfx.muted ? 'Aus' : 'An'}</button></div></div>
+      ${FR.haptic.can ? `<div class="card" style="margin-top:12px"><div class="row"><span class="grow"><h3>Vibration</h3><p class="small muted">Kurzes Feedback beim Tippen und bei Treffern</p></span><button class="btn" data-act="haptik">${FR.haptic.on ? 'An' : 'Aus'}</button></div></div>` : ''}
       <div class="card" style="margin-top:12px"><h3>Spielstand</h3>
         ${confirmReset ? '<p style="margin:8px 0">Wirklich alles löschen und neu beginnen?</p><div class="row"><button class="btn red" data-act="reset2">Ja, löschen</button><button class="btn" data-act="settings">Abbrechen</button></div>'
-          : '<button class="btn red" style="margin-top:8px" data-act="reset">Neu beginnen</button>'}</div>`);
+          : '<button class="btn red" style="margin-top:8px" data-act="reset">Neu beginnen</button>'}</div>`, { settings: confirmReset ? 2 : 1 });
   }
 
   // ---------- Dialog-Rahmen ----------
   let sheetCtx = null;
   function sheet(html, ctx) {
-    closeSheet();
-    sheetCtx = ctx || {};
+    ctx = ctx || {};
+    const key = JSON.stringify(ctx), old = $('#sheet');
+    // Dasselbe Fenster mit neuem Inhalt: nur ersetzen, Scrollstand bleibt, keine neue Animation
+    if (old && key !== '{}' && old.dataset.k === key) { FR.morph($('.sheet-in', old), html); sheetCtx = ctx; return; }
+    const again = !!old;
+    closeSheet(true);
+    sheetCtx = ctx;
     const bg = document.createElement('div');
-    bg.className = 'sheet-bg';
+    bg.className = 'sheet-bg' + (again ? ' again' : '');
     bg.id = 'sheet';
-    bg.innerHTML = `<div class="sheet${sheetCtx.light ? ' light' : ''}" role="dialog" aria-modal="true"><button class="x" data-act="close" aria-label="Schließen">${FR.icon('schliessen')}</button>${html}</div>`;
+    bg.dataset.k = key;
+    bg.innerHTML = `<div class="sheet${ctx.light ? ' light' : ''}" role="dialog" aria-modal="true"><span class="grip"></span><button class="x" data-act="close" aria-label="Schließen">${FR.icon('schliessen')}</button><div class="sheet-in">${html}</div></div>`;
     bg.addEventListener('click', (e) => { if (e.target === bg) closeSheet(); });
     app.appendChild(bg);
+    const box = bg.firstChild;
+    FR.swipeClose(box, $('.sheet-in', box), () => closeSheet());
+    if (!again && FR.sfx) FR.sfx.play('open');
   }
-  function closeSheet() { const s = $('#sheet'); if (s) s.remove(); sheetCtx = null; }
+  // Schließen: das Fenster gleitet nach unten weg (instant = sofort, z. B. weil ein anderes folgt)
+  function closeSheet(instant) {
+    const s = $('#sheet');
+    sheetCtx = null;
+    if (!s) return;
+    s.removeAttribute('id');
+    if (instant === true || FR.calm()) s.remove();
+    else { s.classList.add('closing'); setTimeout(() => s.remove(), 200); }
+    if (instant !== true && !battleOpen) { renderNav(); paint(); }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !battleOpen) { const o = $('#summon.shown'); if (o) o.remove(); else closeSheet(); }
+  });
   function refreshSheet() {
     if (!sheetCtx) return;
     if (sheetCtx.hero) heroSheet(sheetCtx.hero);
@@ -1025,7 +1117,8 @@
   const BG_OF_CHAPTER = (n) => FR.NATION_IDS[Math.floor((n - 1) / 10) % 5];
   function runBattle(battle, kind, onEnd) {
     battleOpen = true;
-    closeSheet();
+    closeSheet(true);
+    $('#toasts').textContent = '';
     const el = document.createElement('div');
     el.id = 'battle';
     const boss = kind === 'boss' ? FR.bossOf(S) : kind === 'daily' ? FR.dailyOf(now()).boss : null;
@@ -1038,6 +1131,7 @@
         <div class="btitle"><small>${esc(sub)}</small><b>${esc(title)}</b></div>
         <button class="snd" id="bsnd" aria-label="Ton an oder aus">${FR.icon(FR.sfx && FR.sfx.muted ? 'stumm' : 'ton')}</button>
         <span class="timer" id="btime">${battle.bossMode ? battle.maxTime + ' s' : '0:00'}</span>
+        <div class="tug${boss ? ' solo' : ''}"><i class="a"><b></b></i>${boss ? '' : '<i class="b"><b></b></i>'}</div>
       </div>
       <div class="arena">
         <div class="world" style="background-image:url(art/bg/${bgN}.webp)"></div>
@@ -1045,7 +1139,7 @@
         ${kind === 'boss' || kind === 'daily' ? '<div class="bossdmg"><small>Schaden</small><b id="bdmg">0</b></div>' : ''}
       </div>
       <div class="bfoot">
-        <div class="pts">${mine.map((u) => `<div class="pt" data-k="${u.key}" style="--tc:${tierColor(u.tier)}"><span class="face">${faceOf(u)}</span><i class="hp"><b></b></i><i class="en"><b></b></i></div>`).join('')}</div>
+        <div class="pts n${mine.length}">${mine.map((u, i) => `<div class="pt${i ? ' side' : ' lead'}" data-k="${u.key}" style="--tc:${tierColor(u.tier)}"><span class="face">${faceOf(u)}</span><div class="ptb"><b class="ptn">${esc(u.isPet ? u.name : (FR.HERO[u.heroId] || u).name)}</b><i class="hp"><b></b><em></em></i><i class="en"><b></b></i></div></div>`).join('')}</div>
         <div class="bctl"><div class="speed">${[1, 2, 4].map((x) => `<button data-sp="${x}" aria-pressed="${x === battleSpeed}">${x}×</button>`).join('')}</div>
         ${kind === 'stage' ? `<button class="btn ghost bauto${autoFight ? ' on' : ''}" id="bauto" aria-pressed="${autoFight}">Auto ${autoFight ? 'an' : 'aus'}</button>` : ''}
         <button class="btn ghost" id="bskip">Überspringen</button></div>
@@ -1063,15 +1157,21 @@
       battleSpeed = speed;
       view.setSpeed(speed);
       el.querySelectorAll('[data-sp]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      FR.buzz(8);
     }));
     $('#bskip', el).addEventListener('click', () => { if (finished) return; battle.runToEnd(); view.tally(battle.events); battle.events = []; view.settle(); draw(); end(); });
     $('#bsnd', el).addEventListener('click', (e) => { const m = FR.sfx.toggle(); e.currentTarget.innerHTML = FR.icon(m ? 'stumm' : 'ton'); });
 
+    // Gesamtleben beider Seiten oben, wie bei einem Tauziehen
+    const tug = [...el.querySelectorAll('.tug b')];
+    const share = (side) => { const l = battle.sides[side]; return Math.max(0, (l.reduce((a, u) => a + Math.max(0, u.hp), 0) / l.reduce((a, u) => a + u.maxHp, 0)) * 100); };
     function draw() {
       view.draw();
+      tug.forEach((b, i) => (b.style.width = share(i) + '%'));
       for (const u of mine) {
         const p = pts[u.key];
         p.querySelector('.hp b').style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
+        p.querySelector('.hp em').textContent = fmt(Math.max(0, u.hp));
         p.querySelector('.en b').style.width = u.energy + '%';
         p.classList.toggle('full', u.energy >= 100 && u.alive);
         p.classList.toggle('down', !u.alive);
@@ -1099,7 +1199,12 @@
       battle.events = [];
       view.handle(ev);
       draw();
-      if (battle.done) { setTimeout(end, 700 / speed); return; }
+      if (battle.done) {
+        const won = kind === 'boss' || kind === 'daily' || battle.winner === 0;
+        setTimeout(() => { if (!finished) view.cheer(won); }, 330 / Math.min(speed, 2));
+        setTimeout(end, 1050 / Math.min(speed, 2.5));
+        return;
+      }
       raf = requestAnimationFrame(frame);
     }
     function end() {
@@ -1119,16 +1224,17 @@
       const mvp = mine.slice().sort((a, b) => score(b) - score(a))[0];
       const mst = view.stats[mvp.key] || { dmg: 0, heal: 0 };
       const mh = mvp.isPet ? { name: mvp.name, tier: mvp.tier } : FR.HERO[mvp.heroId];
-      const mimg = mvp.isPet ? `art/sprites/${mvp.heroId}.webp` : `art/heroes/${FR.lookId(mvp.heroId, mvp.look)}.webp`;
+      const mimg = mvp.isPet ? `art/sprites/${mvp.heroId}.webp` : `art/thumbs/${FR.lookId(mvp.heroId, mvp.look)}.webp`;
       box.innerHTML = `${win ? '<div class="rays"></div>' : ''}<div class="rbox">
         <div class="rtitle">${res.title}</div>
         <div class="mvp" style="--tc:${tierColor(mh.tier)}"><img src="${mimg}" alt=""><div><small>Bester Kämpfer</small><b>${esc(mh.name)}</b><span>${fmt(mst.dmg)} Schaden${mst.heal ? ' · ' + fmt(mst.heal) + ' Heilung' : ''}</span></div></div>
-        <div class="dbars">${mine.map((u, i) => `<div class="db${u.alive ? '' : ' down'}" style="--d:${0.25 + i * 0.08}s"><span class="face" style="border-color:${tierColor(u.tier)}">${faceOf(u)}</span><i><b style="--w:${((score(u) / top) * 100).toFixed(1)}%"></b></i><em>${fmt(score(u))}</em></div>`).join('')}</div>
+        ${mine.length > 1 ? `<div class="dbars">${mine.map((u, i) => `<div class="db${u.alive ? '' : ' down'}" style="--d:${0.25 + i * 0.08}s"><span class="face" style="border-color:${tierColor(u.tier)}">${faceOf(u)}</span><i><b style="--w:${((score(u) / top) * 100).toFixed(1)}%"></b></i><em>${fmt(score(u))}</em></div>`).join('')}</div>` : ''}
         <div class="rbody">${res.body}</div>
-        <div class="row" style="justify-content:center;margin-top:16px">${res.next ? `<button class="btn main" id="bnext">${res.next}</button>` : ''}${res.share ? '<button class="btn" id="bshare">Teilen</button>' : ''}<button class="btn" id="bclose">Zurück</button></div></div>`;
+        <div class="rbtns">${res.next ? `<button class="btn main big" id="bnext">${res.next}</button>` : ''}<div class="row">${res.share ? '<button class="btn" id="bshare">Teilen</button>' : ''}<button class="btn" id="bclose">Zurück</button></div></div></div>`;
       el.appendChild(box);
       box.querySelectorAll('.loot > *').forEach((n, i) => (n.style.animationDelay = 0.7 + i * 0.18 + 's'));
       FR.sfx && FR.sfx.play(win ? 'win' : 'lose');
+      FR.buzz(win ? [20, 60, 20, 60, 50] : 80);
       const close = () => { el.remove(); battleOpen = false; render(); };
       $('#bclose', box).addEventListener('click', close);
       const bs = $('#bshare', box);
@@ -1141,7 +1247,7 @@
         if (win && res.auto) {
           const p = document.createElement('p');
           p.className = 'autonext';
-          p.innerHTML = 'Auto-Kampf: nächste Stufe gleich … <button class="btn ghost" id="bstop">Stopp</button>';
+          p.innerHTML = '<span>Auto-Kampf: nächste Stufe gleich …</span><button class="btn ghost" id="bstop">Stopp</button><i class="abar"></i>';
           $('.rbox', box).appendChild(p);
           $('#bstop', p).addEventListener('click', () => { autoFight = false; clearTimeout(autoT); p.textContent = 'Auto-Kampf gestoppt.'; });
           autoT = setTimeout(() => { if (!autoFight || !el.isConnected) return; el.remove(); battleOpen = false; render(); fightStage(); }, 1700);
@@ -1182,13 +1288,14 @@
       }
       const tips = FR.advice(S).slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join('');
       return { win: false, title: 'Niederlage', body: `<p class="muted">Die Gegner waren zu stark. Das kannst du jetzt tun:</p><ul class="tips">${tips}</ul>`,
-        next: 'Zum Helden', onNext: () => { tab = 'held'; render(); } };
+        next: 'Zum Helden', onNext: () => { tab = 'held'; heldSub = 'champion'; render(); } };
     });
   }
   // Nach einer Freischaltung zum neuen Bereich: eigener Reiter oder das passende Fenster
   function goUnlock(id) {
     const open = { pass: passSheet, ereignis: eventSheet, tagesboss: dailySheet }[id];
     tab = VIEWS[id] ? id : id === 'stall' ? 'held' : 'kampf';
+    if (id === 'stall') heldSub = 'begleiter';
     render();
     if (open) open();
   }
@@ -1221,20 +1328,34 @@
 
   // ---------- Aktionen ----------
   const ACTIONS = {
-    tab: (d) => { tab = d.tab; closeSheet(); const so = $('#summon'); if (so) so.remove(); main.scrollTop = 0; render(); },
+    tab: (d) => {
+      if (tab === d.tab && !d.sub) main.scrollTo({ top: 0, behavior: 'smooth' }); // noch einmal auf den Reiter: nach oben
+      tab = d.tab;
+      if (d.sub && tab === 'held') heldSub = d.sub;
+      if (d.sub && tab === 'truhen') shopSub = d.sub;
+      closeSheet(); const so = $('#summon'); if (so) so.remove(); render();
+    },
+    hsub: (d) => { heldSub = d.s; },
+    ssub: (d) => { shopSub = d.s; },
+    pickchest: (d) => { pick[shopSub] = d.c; alignCarousel(true); },
+    odds: (d) => oddsSheet(d.c),
+    nestinfo: () => nestInfoSheet(),
+    trait: () => traitSheet(),
+    unlockinfo: (d) => unlockSheet(d.id),
+    haptik: () => { FR.haptic.toggle(); settingsSheet(false); },
     fight: fightStage,
-    collect: () => { const g = FR.collectMine(S); if (g > 0) toast('+' + fmt(g) + ' Gold'); },
+    collect: () => { FR.collectMine(S); },
     hero: (d) => heroSheet(d.id),
-    lvl: (d) => { if (FR.levelUp(S, d.id)) refreshSheet(); },
-    lvlmax: (d) => { let n = 0; while (FR.levelUp(S, d.id)) n++; if (n) toast(FR.HERO[d.id].name + ' +' + n + ' Stufen'); refreshSheet(); },
-    star: (d) => { if (FR.starUp(S, d.id)) { toast('Neuer Stern für ' + FR.HERO[d.id].name + '!'); refreshSheet(); } },
+    lvl: (d) => { if (FR.levelUp(S, d.id)) { levelFx(); refreshSheet(); } },
+    lvlmax: (d) => { let n = 0; while (FR.levelUp(S, d.id)) n++; if (n) { toast(FR.HERO[d.id].name + ' +' + n + ' Stufen'); levelFx(); } refreshSheet(); },
+    star: (d) => { if (FR.starUp(S, d.id)) { levelFx(); toast('Neuer Stern für ' + FR.HERO[d.id].name + '!'); refreshSheet(); } },
     champ: (d) => { if (FR.setChamp(S, d.id)) { toast(FR.HERO[d.id].name + ' ist jetzt dein Champion!'); const o = $('#summon'); if (o) o.remove(); closeSheet(); } },
     forge: () => { stopAutoForge(); doForge(); },
     forgeauto: () => { if (autoForge) stopAutoForge(); else startAutoForge(); },
     autostop: (d) => { S.autoStop = d.t; refreshSheet(); },
     autofight: () => { autoFight = !autoFight; toast(autoFight ? 'Auto-Kampf an: Nach jedem Sieg geht es weiter, bis du verlierst.' : 'Auto-Kampf aus'); if (autoFight) setTimeout(fightStage, 250); },
-    equip: () => { const it = S.pending; const r = FR.equipPending(S); if (r) { closeSheet(); toast(esc(FR.itemName(it)) + ' angelegt' + (r.gold ? ' · +' + fmt(r.gold) + ' Gold' : '')); gearFlash(it); } },
-    sell: () => { const g = FR.sellPending(S); closeSheet(); if (g) toast('+' + fmt(g) + ' Gold'); },
+    equip: () => { const it = S.pending; const r = FR.equipPending(S); if (r) { closeSheet(); gearFlash(it); } },
+    sell: () => { FR.sellPending(S); closeSheet(); },
     slot: (d) => slotSheet(d.s),
     reroll: (d) => { rrLock = null; rerollSheet(d.s); },
     rrlock: (d) => { rrLock = rrLock === +d.i ? null : +d.i; rerollSheet(S.reroll ? S.reroll.slot : sheetCtx && sheetCtx.reroll); },
@@ -1306,7 +1427,7 @@
     kick: (d) => { if (FR.kickMember(S, d.n)) toast(d.n + ' wurde entfernt.'); },
     handover: (d) => { if (FR.handover(S, d.n)) toast(d.n + ' führt jetzt das Bündnis.'); },
     motto: () => { if (FR.editAlliance(S, $('#amotto').value)) toast('Motto geändert.'); },
-    chat: () => { if (FR.chatSend(S, $('#chatin').value)) setTimeout(() => { if (tab === 'gemeinschaft' && commSub === 'buendnis' && !battleOpen) { main.innerHTML = VIEWS[tab](); updateTimers(); } }, 25000); },
+    chat: () => { if (FR.chatSend(S, $('#chatin').value)) setTimeout(() => { if (tab === 'gemeinschaft' && commSub === 'buendnis' && !battleOpen) { paint(); updateTimers(); } }, 25000); },
     helpm: (d) => { if (FR.helpMember(S, +d.i)) toast('Danke für die Hilfe! +1 Hammer'); },
     boss: fightBoss,
     mile: (d) => { if (FR.claimMilestone(S, +d.i)) toast('Bündnis-Belohnung erhalten!'); },
@@ -1317,7 +1438,7 @@
     quests: questSheet,
     claimq: (d) => { if (FR.claimQuest(S, d.q)) refreshSheet(); },
     qbonus: () => { if (FR.claimQuestBonus(S)) { toast('Bonus: Kronen und Kampftruhe!'); refreshSheet(); } },
-    login: () => { const r = FR.claimLogin(S); if (!r) return; toast('+' + r.kronen + ' Kronen' + (r.chest ? ' und eine Kampftruhe' : '')); save();
+    login: () => { const r = FR.claimLogin(S); if (!r) return; if (r.chest) toast('Dazu eine Kampftruhe'); save();
       if (r.hero) { closeSheet(); revealHero(r.hero, { name: 'Treue-Belohnung · Tag ' + (S.login.streak), color: tierColor(FR.HERO[r.hero.heroId].tier), art: 'gS' }); } else refreshSheet(); },
     settings: () => settingsSheet(false),
     skip: (d) => { S.timeOffset = (S.timeOffset || 0) + d.h * 3600e3; tickNow(); toast('Zeit vorgespult: +' + d.h + ' Std'); },
@@ -1326,19 +1447,60 @@
     reset: () => settingsSheet(true),
     reset2: () => { stopAutoForge(); autoFight = false; S = FR.newState(); FR.tick(S); lastLoss = false; tab = 'kampf'; closeSheet(); toast('Neues Spiel gestartet'); },
     close: closeSheet,
-    lockinfo: (d) => { const u = FR.UNLOCKS.find((x) => x.id === d.u); toast(`${u.name} wird nach Stufe ${u.stage} freigeschaltet.`); },
+    lockinfo: (d) => unlockSheet(d.u),
   };
+
+  // Rückmeldung nach jeder Aktion: gewonnene Dinge fliegen zur Anzeige, neue Kampfkraft leuchtet auf
+  const SOUND = { tab: 'tab', hsub: 'tab', ssub: 'tab', csub: 'tab', pickchest: 'tab', filter: 'tab', lb: 'tab', close: 'close', forge: '', open: '', nest: '', sound: '', lvl: '', lvlmax: '', star: '' };
+  const mark = () => ({ gold: S.gold, kronen: S.kronen, hammers: S.hammers, pw: FR.teamPower(S) });
+  function gains(a, from) {
+    const b = mark(), up = (k) => b[k] > a[k];
+    if (up('gold')) FR.fly(FR.icon('gold'), from, '#pgold .ic', 9);
+    if (up('kronen')) FR.fly(FR.icon('krone'), from, '#pkron .ic', 7);
+    if (up('hammers')) FR.fly(FR.icon('hammer'), from, tab === 'kampf' && !$('#sheet') ? '.forgebtn .hc' : '#nav [data-tab=kampf]', 6);
+    if (up('gold') || up('kronen') || up('hammers')) { FR.sfx && FR.sfx.play('coin'); FR.buzz([10, 40, 10]); }
+    const d = b.pw - a.pw;
+    if (Math.abs(d) >= 1) { const so = $('#summon'); if (so && !so.classList.contains('shown')) so.dataset.pw = d; else powerPop(d); }
+  }
+  function powerPop(d) {
+    const old = $('#ppop');
+    if (old) old.remove();
+    const e = document.createElement('div');
+    e.id = 'ppop';
+    e.className = d > 0 ? 'hi' : 'lo';
+    e.innerHTML = `<small>Kampfkraft</small><b>${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}</b>`;
+    app.appendChild(e);
+    setTimeout(() => e.remove(), 1500);
+  }
+  function levelFx() {
+    FR.sfx && FR.sfx.play('level');
+    FR.buzz(18);
+    const c = $('#sheet .hcard') || $('.champ');
+    if (!c || FR.calm()) return;
+    c.animate([{ filter: 'none' }, { filter: 'brightness(1.8) drop-shadow(0 0 16px #ffe9a0)', offset: 0.25 }, { filter: 'none' }], { duration: 620, easing: 'ease-out' });
+    const r = c.getBoundingClientRect();
+    FR.sparkle(r.left + r.width / 2, r.top + r.height * 0.6, '#ffe08a', 16, r.width * 0.45);
+  }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled || battleOpen) return;
-    const fn = ACTIONS[b.dataset.act];
+    const act = b.dataset.act, fn = ACTIONS[act];
     if (!fn) return;
-    if (FR.sfx && !['open', 'sound'].includes(b.dataset.act)) FR.sfx.play('click');
+    const r = b.getBoundingClientRect(), from = { x: r.left + r.width / 2, y: r.top + r.height / 2 }, a = mark();
+    const snd = act in SOUND ? SOUND[act] : 'click';
+    if (FR.sfx && snd) FR.sfx.play(snd);
+    FR.buzz(8);
     fn(b.dataset);
     save();
-    if (!battleOpen) { renderTop(); renderNav(); if (!['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight', 'sets', 'pass', 'passclaim', 'passall', 'event', 'evclaim', 'evbonus', 'daily', 'dailyclaim', 'ach', 'achclaim'].includes(b.dataset.act) || !$('#sheet')) main.innerHTML = VIEWS[tab](); updateTimers(); }
+    if (battleOpen) return;
+    if (act !== 'reset2') gains(a, from);
+    renderTop(); renderNav();
+    if (!SHEET_ONLY.has(act) || !$('#sheet')) paint();
+    updateTimers();
   });
+  // Diese Aktionen ändern nur das offene Fenster; die Seite dahinter wird beim Schließen aktualisiert
+  const SHEET_ONLY = new Set(['quests', 'settings', 'hero', 'buy', 'close', 'reset', 'open', 'forge', 'forgeauto', 'slot', 'reroll', 'rrlock', 'rrgo', 'rrok', 'rrno', 'anvil', 'anvilup', 'anvilspeed', 'autostop', 'pet', 'autofight', 'sets', 'pass', 'passclaim', 'passall', 'event', 'evclaim', 'evbonus', 'daily', 'dailyclaim', 'ach', 'achclaim', 'odds', 'nestinfo', 'trait', 'unlockinfo', 'lockinfo', 'haptik']);
 
   // ---------- Uhr ----------
   function updateTimers() {
@@ -1364,7 +1526,7 @@
     const dayChanged = lastDay !== S.day;
     lastDay = S.day;
     if (!battleOpen) {
-      if (ev.length || dayChanged) { renderTop(); renderNav(); if (!$('#sheet')) main.innerHTML = VIEWS[tab](); }
+      if (ev.length || dayChanged) { renderTop(); renderNav(); if (!$('#sheet')) paint(); }
       else renderTop();
       updateTimers();
     }
@@ -1403,9 +1565,16 @@
     t.innerHTML = `<div class="t-art"></div><div class="t-veil"></div>
       <div class="t-logo"><div class="t-gems">${FR.NATION_IDS.map((n, i) => `<span style="--i:${i}">${gem(FR.NATIONS[n].color)}</span>`).join('')}</div>
         <h1>Fünf Reiche</h1><p>Helden · Kristalle · Bündnisse</p></div>
+      <div class="t-load"><i></i></div>
       <button class="t-start">Tippe, um zu beginnen</button>
       <small class="t-foot">Prototyp · Spielstand wird im Browser gespeichert</small>`;
     app.appendChild(t);
+    // Die Bilder der ersten Seite laden, solange das Titelbild steht; Antippen geht trotzdem jederzeit
+    const look = champLook(), foes = FR.stageEnemies(S.stage).units.map((u) => `art/sprites/${u.heroId}.webp`);
+    const first = [`art/bg/${BG_OF_CHAPTER(S.stage)}.webp`, `art/sprites/${FR.lookId(S.champ, look)}.webp`, 'art/ui/amboss.webp', 'art/bg/menu.webp', ...foes, ...Object.values(S.gear).filter(Boolean).map((it) => `art/items/${it.slot}_${FR.tierIdx(it.tier)}.webp`)];
+    const ready = () => t.classList.add('ready');
+    FR.preload(first, (k) => { const i = $('.t-load i', t); if (i) i.style.width = k * 100 + '%'; }).then(ready);
+    setTimeout(ready, 6000);
     let gone = false;
     t.addEventListener('click', () => {
       if (gone) return;
