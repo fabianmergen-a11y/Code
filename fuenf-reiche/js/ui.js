@@ -132,7 +132,7 @@
 
   function render() {
     if (tab === 'buendnis') { tab = 'gemeinschaft'; commSub = 'buendnis'; }
-    if (!FR.isUnlocked(S, tab)) tab = 'kampf';
+    if (!FR.isUnlocked(S, tab) || !VIEWS[tab]) tab = 'kampf';
     renderTop();
     renderNav();
     main.innerHTML = VIEWS[tab]();
@@ -1177,13 +1177,20 @@
       if (r.win) {
         const rw = r.reward;
         const nu = FR.UNLOCKS.find((u) => !before.includes(u.id) && FR.isUnlocked(S, u.id));
-        return { win: true, auto: !nu, share: r.stage % 10 === 0 ? { k: 'stage', stage: r.stage } : null, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => { tab = nu.id; render(); } : fightStage,
+        return { win: true, auto: !nu, share: r.stage % 10 === 0 ? { k: 'stage', stage: r.stage } : null, title: 'Sieg', next: nu ? 'Zu: ' + nu.name : 'Nächste Stufe', onNext: nu ? () => goUnlock(nu.id) : fightStage,
           body: `<p class="muted">Stufe ${r.stage} geschafft</p><div class="loot">${gold(rw.gold)}<span class="price">${FR.icon('hammer')}+${rw.hammers}</span>${rw.kronen ? kron(rw.kronen) : ''}${rw.eggs ? '<span class="price">' + FR.icon('ei') + '+' + rw.eggs + '</span>' : ''}${rw.chests ? '<span class="price">' + FR.icon('truhe') + '+' + rw.chests + '</span>' : ''}${r.wildEgg ? '<span class="price">' + FR.icon('ei') + '+1</span>' : ''}</div>${r.wildEgg ? '<p class="small" style="color:var(--gold);margin-top:6px">Ein wildes Tier folgt dir: +1 Kampf-Ei</p>' : ''}${ub}` };
       }
       const tips = FR.advice(S).slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join('');
       return { win: false, title: 'Niederlage', body: `<p class="muted">Die Gegner waren zu stark. Das kannst du jetzt tun:</p><ul class="tips">${tips}</ul>`,
         next: 'Zum Helden', onNext: () => { tab = 'held'; render(); } };
     });
+  }
+  // Nach einer Freischaltung zum neuen Bereich: eigener Reiter oder das passende Fenster
+  function goUnlock(id) {
+    const open = { pass: passSheet, ereignis: eventSheet, tagesboss: dailySheet }[id];
+    tab = VIEWS[id] ? id : id === 'stall' ? 'held' : 'kampf';
+    render();
+    if (open) open();
   }
   function fightBoss() {
     if (!S.alliance || S.alliance.attempts <= 0 || battleOpen) return;
