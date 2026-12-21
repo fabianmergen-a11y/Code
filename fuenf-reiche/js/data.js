@@ -122,7 +122,7 @@
   FR.BUILDINGS = {
     mine:     { name: 'Goldmine',     max: Infinity, costBase: 60,  costGrow: 1.5,  timeMul: 1.0,  text: 'Produziert Gold, auch wenn du offline bist.' },
     kaserne:  { name: 'Kaserne',      max: Infinity, costBase: 90,  costGrow: 1.55, timeMul: 1.1,  text: 'Erhöht die maximale Heldenstufe.' },
-    schmiede: { name: 'Schmiede',     max: Infinity, costBase: 120, costGrow: 1.58, timeMul: 1.2,  text: 'Bessere Waffen: +1,7 % Angriff und Leben pro Stufe für alle Helden.' },
+    stall:    { name: 'Stall',        max: 15, costBase: 400, costGrow: 1.7, timeMul: 1.3, needs: 'stall', text: 'Brütet Eier aus. Höhere Stufe: seltenere Begleiter und kürzere Brutzeit.' },
     schatz:   { name: 'Schatzkammer', max: 8,  costBase: 100, costGrow: 2.2,  timeMul: 1.35, text: 'Die Goldmine speichert länger, wenn du offline bist.' },
   };
 
@@ -156,13 +156,19 @@
     { id: 'p4', name: 'Schatz Kronen',   kronen: 1500, gold: 1000 },
     { id: 'p5', name: 'Königsschatz',    kronen: 4000, gold: 2500 },
   ];
-  FR.STARTER = { id: 'starter', name: 'Starterpaket', gold: 250, kronen: 500, chest: 'gS', builder: true,
-                 text: '500 Kronen, eine Truhe der Helden und ein zweiter Baumeister. Nur einmal.' };
+  FR.STARTER = { id: 'starter', name: 'Starterpaket', gold: 250, kronen: 500, chest: 'gS', builder: true, hammers: 200,
+                 text: '500 Kronen, 200 Hämmer, eine Heldentruhe und ein zweiter Baumeister. Nur einmal.' };
+  FR.HAMMER_OFFERS = [
+    { id: 'h1', name: 'Hammerbündel', kronen: 60, hammers: 60 },
+    { id: 'h2', name: 'Hammerkiste',  kronen: 500, hammers: 600 },
+  ];
+  FR.EGG_PRICE = 150; // Ei im Shop (Kronen), nach Freischaltung des Stalls
   FR.BUILDER_PRICE = 400; // 2. Baumeister für Kronen
 
   FR.QUESTS = [
     { id: 'win',   text: 'Gewinne 3 Kampagnen-Kämpfe', goal: 3, kronen: 10 },
-    { id: 'level', text: 'Verbessere Helden 3-mal',     goal: 3, kronen: 10 },
+    { id: 'forge', text: 'Schmiede 15 Gegenstände',    goal: 15, kronen: 10 },
+    { id: 'level', text: 'Verbessere deinen Champion 3-mal', goal: 3, kronen: 10 },
     { id: 'build', text: 'Starte einen Ausbau',          goal: 1, kronen: 10, needs: 'festung' },
     { id: 'chest', text: 'Öffne eine Truhe',             goal: 1, kronen: 10 },
     { id: 'boss',  text: 'Greife den Bündnis-Boss an',   goal: 1, kronen: 15, needs: 'buendnis' },
@@ -180,6 +186,43 @@
     'Pfeilpaula', 'Ankerjan', 'Glutfuchs', 'Eiswolf_', 'TaktikTina', 'Brummbart', 'Sandsturm7', 'Kronenjäger',
     'Wellenreiter', 'Nebelkatze', 'Hammerhilde', 'Dünenprinz', 'Frostbeule', 'Kanonenkarl', 'Blattläufer',
     'Schmiedin_Uta', 'Mitternachtsfalke', 'Tapferer_Tom'];
+  // ---------- Ausrüstung aus dem Amboss ----------
+  // Jeder Schlag mit einem Hammer schmiedet ein zufälliges Teil. Seltenheit = Heldenstufen (C bis Elite).
+  // main: Hauptwert, w: Gewicht des Hauptwerts. Namen und Bilder je Seltenheit (art/items/<slot>_<stufe>.webp).
+  FR.SLOTS = [
+    { id: 'waffe',      name: 'Waffe',      main: 'atk', w: 1.6, names: ['Rostige Klinge', 'Eisenschwert', 'Stahlklinge', 'Filigranklinge', 'Runenklinge', 'Drachenklinge', 'Klinge der Fünf Kristalle'] },
+    { id: 'helm',       name: 'Helm',       main: 'hp',  w: 1.0, names: ['Rostiger Helm', 'Eisenhelm', 'Stahlhelm', 'Filigranhelm', 'Runenhelm', 'Drachenhelm', 'Krone der Fünf Kristalle'] },
+    { id: 'ruestung',   name: 'Rüstung',    main: 'hp',  w: 1.5, names: ['Flickrüstung', 'Eisenpanzer', 'Stahlharnisch', 'Filigranharnisch', 'Runenharnisch', 'Drachenpanzer', 'Harnisch der Fünf Kristalle'] },
+    { id: 'handschuhe', name: 'Handschuhe', main: 'atk', w: 1.0, names: ['Flickhandschuhe', 'Eisenhandschuhe', 'Stahlhandschuhe', 'Filigranhandschuhe', 'Runenfäuste', 'Drachenklauen', 'Fäuste der Fünf Kristalle'] },
+    { id: 'stiefel',    name: 'Stiefel',    main: 'hp',  w: 1.0, names: ['Löchrige Stiefel', 'Eisenstiefel', 'Stahlstiefel', 'Filigranstiefel', 'Runenstiefel', 'Drachenstiefel', 'Schritte der Fünf Kristalle'] },
+    { id: 'guertel',    name: 'Gürtel',     main: 'hp',  w: 1.0, names: ['Strickgürtel', 'Ledergürtel', 'Stahlgürtel', 'Filigrangürtel', 'Runengürtel', 'Drachengürtel', 'Gurt der Fünf Kristalle'] },
+    { id: 'amulett',    name: 'Amulett',    main: 'atk', w: 1.0, names: ['Holzanhänger', 'Eisenamulett', 'Saphiramulett', 'Amethystamulett', 'Bernsteinamulett', 'Rubinamulett', 'Herz der Fünf Kristalle'] },
+    { id: 'ring',       name: 'Ring',       main: 'atk', w: 1.0, names: ['Rostiger Ring', 'Eisenring', 'Saphirring', 'Amethystring', 'Bernsteinring', 'Rubinring', 'Ring der Fünf Kristalle'] },
+  ];
+  FR.SLOT = Object.fromEntries(FR.SLOTS.map((s) => [s.id, s]));
+  FR.ITEM_MULT = [1, 1.6, 2.5, 4, 6.5, 10.5, 17]; // Hauptwert je Seltenheit
+  FR.ITEM_SUBS = [0, 1, 1, 2, 2, 3, 3];          // Zusatzwerte je Seltenheit
+  FR.SUBSTATS = {
+    crit:  { name: 'Krit',        per: 0.012, pct: true },
+    dodge: { name: 'Ausweichen',  per: 0.008, pct: true },
+    ls:    { name: 'Lebensraub',  per: 0.010, pct: true },
+    spd:   { name: 'Tempo',       per: 0.025, pct: true },
+    dr:    { name: 'Rüstung',     per: 0.010, pct: true },
+  };
+
+  // ---------- Begleiter aus dem Stall ----------
+  // Ein Tier je Reich. Seltenheit wie bei Helden. Kämpft mit (Anteil der Champion-Werte) und gibt einen Dauerbonus.
+  FR.PETS = {
+    eisen: { name: 'Eisenkeiler',     role: 'tank',     bonus: 'hp',   text: 'Mehr Leben' },
+    glut:  { name: 'Glutsalamander',  role: 'magier',   bonus: 'atk',  text: 'Mehr Angriff' },
+    nebel: { name: 'Moosfuchs',       role: 'krieger',  bonus: 'crit', text: 'Mehr kritische Treffer' },
+    frost: { name: 'Schneewolf',      role: 'krieger',  bonus: 'ls',   text: 'Lebensraub' },
+    sturm: { name: 'Sturmgreif',      role: 'schuetze', bonus: 'spd',  text: 'Mehr Tempo' },
+  };
+  FR.PET_SHARE = [0.10, 0.14, 0.19, 0.25, 0.33, 0.43, 0.55];   // Anteil der Champion-Werte im Kampf
+  FR.PET_BONUS = { hp: 0.03, atk: 0.03, crit: 0.012, ls: 0.012, spd: 0.025 }; // × (Seltenheit + 1)
+  FR.HATCH_MIN = [20, 60, 120, 240, 480, 720, 1440];             // Brutzeit in Minuten je Seltenheit
+
   FR.BOSSES = [
     { name: 'Weltenschlange Ormr', nation: 'frost' },
     { name: 'Aschedrache Vulkor', nation: 'glut' },

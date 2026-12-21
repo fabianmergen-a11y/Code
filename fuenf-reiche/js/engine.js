@@ -8,7 +8,10 @@
     lvlCost: 1.13,       // Goldkosten pro Heldenstufe
     lvlCostBase: 25,
     starStat: 0.07,      // +7 % pro Stern
-    forgeStat: 0.017,    // +1,7 % pro Schmiede-Stufe
+    collect: 0.005,      // Sammlung: +0,5 % Leben und Angriff je Held × (Stufe + 1)
+    itemAtk: 5, itemHp: 50, itemGrow: 1.05, // Ausrüstung: Grundwerte und Wachstum je Gegenstandsstufe
+    hammerWin: 5, hammerBoss: 20, hammerRegenMin: 4, hammerCap: 60, // Hämmer
+    anvilCost: 150, anvilCostGrow: 1.85, anvilTime: 60, anvilTimeGrow: 2.0, anvilMax: 30,
     capBase: 10, capPer: 5,
     enemyBase: 0.5, enemyGrowEarly: 1.06, earlyStages: 20, enemyGrow: 1.05, enemyGrowLate: 1.0002, // Gegnerstärke pro Kampagnenstufe
     stageGoldBase: 70, stageGoldGrow: 1.12,
@@ -34,12 +37,18 @@
   FR.newState = function () {
     const t = FR.clock();
     return {
-      v: 1, created: t, lastTick: t, timeOffset: 0,
-      gold: 150, kronen: 50,
+      created: t, lastTick: t, timeOffset: 0,
+      v: 2,
+      gold: 150, kronen: 50, hammers: 40, hammerAt: t,
       heroes: { wendel: { lvl: 1, stars: 1, shards: 0 }, fenn: { lvl: 1, stars: 1, shards: 0 }, amir: { lvl: 1, stars: 1, shards: 0 } },
-      team: ['wendel', null, 'fenn', 'amir', null],
+      champ: 'wendel',
+      gear: {},          // Platz -> Gegenstand {slot, tier, lvl, subs:{}}
+      pending: null,     // frisch geschmiedeter Gegenstand, der auf eine Entscheidung wartet
+      anvil: { lvl: 1, until: 0, start: 0 },
+      autoSell: true,
+      eggs: [], hatch: null, pets: [], pet: null, petSeq: 0,
       stage: 1,
-      buildings: { mine: { lvl: 1, until: 0, start: 0 }, kaserne: { lvl: 1, until: 0, start: 0 }, schmiede: { lvl: 1, until: 0, start: 0 }, schatz: { lvl: 1, until: 0, start: 0 } },
+      buildings: { mine: { lvl: 1, until: 0, start: 0 }, kaserne: { lvl: 1, until: 0, start: 0 }, stall: { lvl: 1, until: 0, start: 0 }, schatz: { lvl: 1, until: 0, start: 0 } },
       builders: 1,
       mineStored: 0,
       chests: { kampf: 1 },
@@ -58,23 +67,23 @@
   // ---------- Helden-Werte ----------
   FR.levelCap = (S) => FR.BAL.capBase + FR.BAL.capPer * (S.buildings.kaserne.lvl - 1);
 
-  FR.baseStats = function (heroId, lvl, stars, forgeLvl) {
-    const h = FR.HERO[heroId], r = FR.ROLES[h.role], t = FR.tier(h.tier);
-    const m = t.mult * Math.pow(FR.BAL.lvlStat, lvl - 1) * (1 + FR.BAL.starStat * (stars - 1)) * (1 + FR.BAL.forgeStat * (forgeLvl - 1));
+  FR.baseStats = function (heroId, lvl, stars) {
+    const h = FR.HERO[heroId], r = FR.ROLES[h.role];
+    const m = Math.pow(FR.BAL.lvlStat, lvl - 1) * (1 + FR.BAL.starStat * (stars - 1));
     return { maxHp: r.hp * m, atk: r.atk * m, spd: r.spd, crit: r.crit, dodge: r.dodge, ls: 0, dr: r.dr };
   };
 
-  FR.synergy = function (teamIds) {
-    const counts = {};
-    teamIds.filter(Boolean).forEach((id) => { const n = FR.HERO[id].nation; counts[n] = (counts[n] || 0) + 1; });
-    const active = {}, specials = {};
-    for (const n in counts) {
-      const th = [5, 4, 3, 2].find((x) => counts[n] >= x);
-      if (th) active[n] = th;
-      if (th === 5) specials[{ eisen: 'bollwerk', glut: 'inferno', nebel: 'schatten', frost: 'raserei', sturm: 'breitseite' }[n]] = true;
-    }
-    return { counts, active, specials };
+  // Reich-Bonus: Anzahl gesammelter Helden aus dem Reich des Champions (2/3/4/5 Schwellen)
+  FR.realmCount = (S, nation) => Object.keys(S.heroes).filter((id) => FR.HERO[id].nation === nation).length;
+  FR.synergy = function (S, champId) {
+    const n = FR.HERO[champId].nation, c = FR.realmCount(S, n);
+    const th = [5, 4, 3, 2].find((x) => c >= x);
+    const active = th ? { [n]: th } : {}, specials = {};
+    if (th === 5) specials[{ eisen: 'bollwerk', glut: 'inferno', nebel: 'schatten', frost: 'raserei', sturm: 'breitseite' }[n]] = true;
+    return { counts: { [n]: c }, active, specials, nation: n };
   };
+  // Sammlung: jeder Held gibt einen kleinen Dauerbonus, seltene mehr
+  FR.collectionBonus = (S) => Object.keys(S.heroes).reduce((a, id) => a + FR.BAL.collect * (FR.tierIdx(FR.HERO[id].tier) + 1), 0);
 
   FR.applyBonus = function (st, bonus) {
     if (!bonus) return st;
@@ -90,33 +99,70 @@
     };
   };
 
-  FR.heroStats = function (S, id, teamIds) {
-    const o = S.heroes[id];
-    let st = FR.baseStats(id, o.lvl, o.stars, S.buildings.schmiede.lvl);
-    if (teamIds) {
-      const syn = FR.synergy(teamIds), n = FR.HERO[id].nation;
-      if (syn.active[n]) st = FR.applyBonus(st, FR.NATIONS[n].tiers[syn.active[n]]);
+  // ---------- Gegenstände ----------
+  FR.itemMain = (it) => { const sl = FR.SLOT[it.slot]; return sl.w * FR.ITEM_MULT[FR.tierIdx(it.tier)] * Math.pow(FR.BAL.itemGrow, it.lvl - 1) * (sl.main === 'atk' ? FR.BAL.itemAtk : FR.BAL.itemHp); };
+  FR.itemName = (it) => FR.SLOT[it.slot].names[FR.tierIdx(it.tier)];
+  FR.gearTotals = function (gear) {
+    const t = { hp: 0, atk: 0, crit: 0, dodge: 0, ls: 0, spd: 0, dr: 0 };
+    for (const k in gear) {
+      const it = gear[k];
+      if (!it) continue;
+      t[FR.SLOT[it.slot].main] += FR.itemMain(it);
+      for (const sk in it.subs || {}) t[sk] += it.subs[sk];
     }
+    return t;
+  };
+  // Aussehen des Champions: Durchschnitt der Seltenheit aller 8 Plätze (leer = -1) -> 0..3
+  FR.gearLook = function (gear) {
+    let sum = 0;
+    for (const sl of FR.SLOTS) sum += gear[sl.id] ? FR.tierIdx(gear[sl.id].tier) : -1;
+    const avg = sum / FR.SLOTS.length;
+    return avg >= 5.5 ? 3 : avg >= 3.5 ? 2 : avg >= 2 ? 1 : 0;
+  };
+
+  // Champion-Werte: (Grundwerte + Ausrüstung) × Heldenstufe(C..Elite) × Boni
+  FR.heroStats = function (S, id, gear) {
+    const o = S.heroes[id] || { lvl: 1, stars: 1 };
+    const b = FR.baseStats(id, o.lvl, o.stars);
+    const g = FR.gearTotals(gear === undefined ? (id === S.champ ? S.gear : {}) : gear);
+    const tm = FR.tier(FR.HERO[id].tier).mult;
+    const col = 1 + FR.collectionBonus(S);
+    let st = { maxHp: (b.maxHp + g.hp) * tm * col, atk: (b.atk + g.atk) * tm * col, spd: b.spd * (1 + g.spd), crit: b.crit + g.crit, dodge: b.dodge + g.dodge, ls: g.ls, dr: b.dr + g.dr };
+    const syn = FR.synergy(S, id), n = FR.HERO[id].nation;
+    if (syn.active[n]) st = FR.applyBonus(st, FR.NATIONS[n].tiers[syn.active[n]]);
+    const pet = FR.activePet(S);
+    if (pet) st = FR.applyBonus(st, FR.petBonus(pet, n));
     return st;
   };
 
   // Kampfkraft: Wurzel aus Haltbarkeit × Schaden pro Sekunde, damit Zahlen ungefähr linear mit der Stärke wachsen
   FR.unitPower = (st) => Math.round(2 * Math.sqrt(st.maxHp / (1 - Math.min(0.5, st.dodge)) / (1 - Math.min(0.6, st.dr)) * st.atk * st.spd * (1 + st.crit * 0.5) * (1 + st.ls)));
 
-  FR.buildSide = function (S, teamIds) {
-    const ids = teamIds.filter(Boolean);
-    const syn = FR.synergy(teamIds);
-    // Reihenfolge der Plätze bleibt; Ziel-Logik nimmt zuerst Frontrollen
-    const units = ids.map((id) => {
-      const h = FR.HERO[id];
-      return { ...FR.heroStats(S, id, teamIds), heroId: id, name: h.name, role: h.role, nation: h.nation, tier: h.tier };
-    });
-    return { units, specials: syn.specials };
+  // Kampfseite: Champion plus Begleiter
+  FR.buildSide = function (S, champId, gear) {
+    champId = champId || S.champ;
+    const h = FR.HERO[champId];
+    const st = FR.heroStats(S, champId, gear === undefined ? S.gear : gear);
+    const units = [{ ...st, heroId: champId, name: h.name, role: h.role, nation: h.nation, tier: h.tier, look: FR.gearLook(gear === undefined ? S.gear : gear), weapon: (S.gear.waffe && S.gear.waffe.tier) || null }];
+    const pet = FR.activePet(S);
+    if (pet) units.push(FR.petUnit(pet, st));
+    return { units, specials: FR.synergy(S, champId).specials };
+  };
+  FR.teamPower = function (S, champId, gear) {
+    return FR.buildSide(S, champId, gear).units.reduce((a, u) => a + FR.unitPower(u), 0);
   };
 
-  FR.teamPower = function (S, teamIds) {
-    teamIds = teamIds || S.team;
-    return FR.buildSide(S, teamIds).units.reduce((a, u) => a + FR.unitPower(u), 0);
+  // ---------- Begleiter ----------
+  FR.activePet = (S) => (S.pet != null && S.pets ? S.pets.find((p) => p.id === S.pet) : null);
+  FR.petBonus = function (pet, champNation) {
+    const def = FR.PETS[pet.species], k = def.bonus;
+    const v = FR.PET_BONUS[k] * (FR.tierIdx(pet.tier) + 1) * (pet.species === champNation ? 1.5 : 1);
+    return { [k]: v };
+  };
+  FR.petUnit = function (pet, champSt) {
+    const def = FR.PETS[pet.species], share = FR.PET_SHARE[FR.tierIdx(pet.tier)], r = FR.ROLES[def.role];
+    return { heroId: 'pet_' + pet.species, isPet: true, name: def.name, role: def.role, nation: pet.species, tier: pet.tier,
+      maxHp: champSt.maxHp * share, atk: champSt.atk * share, spd: r.spd, crit: r.crit, dodge: r.dodge, ls: 0, dr: r.dr };
   };
 
   // ---------- Kampagne ----------
@@ -126,12 +172,13 @@
     const late = Math.max(0, n - 1 - FR.BAL.earlyStages);
     return FR.BAL.enemyBase * Math.pow(FR.BAL.enemyGrowEarly, early) * Math.pow(FR.BAL.enemyGrow, late) * Math.pow(FR.BAL.enemyGrowLate, late * late / 2);
   };
-  FR.enemyCount = (n) => Math.min(5, 1 + Math.floor((n + 1) / 2));
+  FR.enemyCount = (n) => (n < 4 ? 1 : n < 15 ? 2 : 3);
   FR.isBossStage = (n) => n % 10 === 0;
 
   // Freischaltungen: neue Bereiche erst nach geschafften Stufen, damit der Einstieg übersichtlich bleibt
   FR.UNLOCKS = [
-    { id: 'festung', stage: 20, name: 'Festung', text: 'Baue Goldmine, Kaserne und Schmiede aus. Die Kaserne hebt die Heldenstufen-Grenze an.' },
+    { id: 'festung', stage: 20, name: 'Festung', text: 'Baue Goldmine, Kaserne und Schatzkammer aus. Die Kaserne hebt die Heldenstufen-Grenze an.' },
+    { id: 'stall', stage: 30, name: 'Stall', icon: 'ei', text: 'Brüte Eier aus und wähle ein Tier als Begleiter. Es kämpft an deiner Seite.' },
     { id: 'arena', stage: 50, name: 'Arena', text: 'Kämpfe täglich gegen Teams anderer Spieler und steige in der Rangliste auf.' },
     { id: 'buendnis', stage: 80, name: 'Bündnis', text: 'Schließe dich einem Bündnis an: Wochenboss, Bauhilfe und +10 % Gold.' },
   ];
@@ -181,15 +228,15 @@
   };
 
   FR.stageReward = function (n) {
-    const r = { gold: Math.round(FR.BAL.stageGoldBase * Math.pow(FR.BAL.stageGoldGrow, n - 1)), kronen: 0, chests: 0 };
+    const r = { gold: Math.round(FR.BAL.stageGoldBase * Math.pow(FR.BAL.stageGoldGrow, n - 1)), kronen: 0, chests: 0, hammers: FR.isBossStage(n) ? FR.BAL.hammerBoss : FR.BAL.hammerWin, eggs: 0 };
     if (n % FR.BAL.chestEvery === 0) r.chests = 1;
     if (n % 5 === 0) r.kronen += 10;
-    if (FR.isBossStage(n)) { r.kronen += 20; r.chests += 1; }
+    if (FR.isBossStage(n)) { r.kronen += 20; r.chests += 1; if (n >= FR.UNLOCKS.find((u) => u.id === 'stall').stage) r.eggs = 1; }
     return r;
   };
 
   FR.fightStage = function (S, seed) {
-    const b = new FR.Battle(FR.buildSide(S, S.team), FR.stageEnemies(S.stage), { seed: seed || (S.stage * 31 + FR.now(S)) });
+    const b = new FR.Battle(FR.buildSide(S), FR.stageEnemies(S.stage), { seed: seed || (S.stage * 31 + FR.now(S)) });
     return b;
   };
 
@@ -197,7 +244,8 @@
     const res = { win: battle.winner === 0, stage: S.stage };
     if (res.win) {
       const r = FR.stageReward(S.stage);
-      S.gold += r.gold; S.kronen += r.kronen; S.chests.kampf += r.chests;
+      S.gold += r.gold; S.kronen += r.kronen; S.chests.kampf += r.chests; S.hammers += r.hammers;
+      for (let i = 0; i < r.eggs; i++) FR.addEgg(S);
       res.reward = r;
       S.stage++;
       FR.quest(S, 'win');
@@ -208,35 +256,30 @@
   // ---------- Ratschläge nach einer Niederlage ----------
   FR.advice = function (S) {
     const tips = [];
-    const team = S.team.filter(Boolean);
     const tr = FR.stageTrait(S.stage);
+    const id = S.champ, h = FR.HERO[id];
     if (tr) {
-      const fits = (id) => tr.roles.includes(FR.HERO[id].role) || FR.HERO[id].nation === tr.nation;
-      const have = Object.keys(S.heroes).filter(fits).length;
-      const inT = team.filter(fits).length;
-      tips.push('Anführer „' + tr.name + '“: ' + tr.counter + (have > inT ? ' Du hast ' + have + ' passende Helden, im Team sind ' + inT + '.' : ''));
+      const fits = (x) => tr.roles.includes(FR.HERO[x].role) || FR.HERO[x].nation === tr.nation;
+      const alt = Object.keys(S.heroes).filter((x) => x !== id && fits(x)).sort((a, b) => FR.teamPower(S, b) - FR.teamPower(S, a))[0];
+      tips.push('Anführer „' + tr.name + '“: ' + tr.counter + (!fits(id) && alt ? ' Probiere ' + FR.HERO[alt].name + ' als Champion.' : ''));
     }
-    for (const n of FR.NATION_IDS) {
-      const own = Object.keys(S.heroes).filter((id) => FR.HERO[id].nation === n).length;
-      const inT = team.filter((id) => FR.HERO[id].nation === n).length;
-      if (own >= 3 && inT < 3 && own > inT) { tips.push('Du hast ' + own + ' Helden aus ' + FR.NATIONS[n].name + ', im Team sind ' + inT + '. Ab 3 gibt es einen starken Bonus (' + FR.NATIONS[n].bonusText + ').'); break; }
-    }
-    const cap = FR.levelCap(S);
-    const lvlable = team.filter((id) => FR.canLevel(S, id));
-    if (lvlable.length) tips.push(lvlable.length + ' Helden im Team können mit deinem Gold aufsteigen.');
-    else if (team.length && team.every((id) => S.heroes[id].lvl >= cap)) tips.push(FR.isUnlocked(S, 'festung') ? 'Alle Helden sind auf der Höchststufe ' + cap + '. Baue die Kaserne aus (+' + FR.BAL.capPer + ' Stufen).' : 'Alle Helden sind auf der Höchststufe ' + cap + '. Öffne Truhen für stärkere Helden. Nach Stufe ' + FR.UNLOCKS[0].stage + ' kommt die Festung dazu.');
-    const stars = Object.keys(S.heroes).filter((id) => S.heroes[id].stars < 5 && S.heroes[id].shards >= FR.starCost(S, id));
-    if (stars.length) tips.push(FR.HERO[stars[0]].name + ' kann einen Stern aufwerten (+7 % Werte).');
-    if (S.chests.kampf > 0) tips.push('Du hast ' + S.chests.kampf + ' ungeöffnete Kampftruhe(n).');
-    if (S.mineStored >= 1 && team.some((id) => S.heroes[id].lvl < cap)) tips.push('In der Goldmine liegen ' + Math.floor(S.mineStored) + ' Gold bereit.');
-    if (FR.busyBuilders(S) < S.builders && FR.canUpgrade(S, 'schmiede')) tips.push('Die Schmiede kann ausgebaut werden: +1,7 % Werte für alle Helden.');
-    if (team.length < 5 && Object.keys(S.heroes).length > team.length) tips.push('Im Team ist noch ein Platz frei.');
-    if (!tips.length) tips.push(FR.isUnlocked(S, 'festung') ? 'Sammle Gold und warte auf den nächsten Ausbau.' + (S.alliance ? ' Die Bündnis-Hilfe verkürzt Bauzeiten.' : '') : 'Öffne Truhen und verbessere deine Helden.');
+    const empty = FR.SLOTS.filter((sl) => !S.gear[sl.id]).length;
+    if (S.hammers > 0) tips.push((empty ? empty + ' Ausrüstungsplätze sind leer. ' : '') + 'Du hast ' + S.hammers + ' Hämmer: Schmiede am Amboss neue Ausrüstung.');
+    if (FR.canUpgradeAnvil(S)) tips.push('Der Amboss kann auf Stufe ' + (S.anvil.lvl + 1) + ' verbessert werden: seltenere Gegenstände.');
+    if (FR.canLevel(S, id)) tips.push(h.name + ' kann mit deinem Gold aufsteigen.');
+    else if (S.heroes[id].lvl >= FR.levelCap(S)) tips.push(FR.isUnlocked(S, 'festung') ? h.name + ' ist auf der Höchststufe ' + FR.levelCap(S) + '. Baue die Kaserne aus.' : h.name + ' ist auf der Höchststufe. Nach Stufe ' + FR.UNLOCKS[0].stage + ' kommt die Festung mit der Kaserne.');
+    const better = Object.keys(S.heroes).filter((x) => x !== id).sort((a, b) => FR.teamPower(S, b) - FR.teamPower(S, a))[0];
+    if (better && FR.teamPower(S, better) > FR.teamPower(S) * 1.03) tips.push(FR.HERO[better].name + ' wäre als Champion stärker.');
+    const stars = Object.keys(S.heroes).filter((x) => S.heroes[x].stars < 5 && S.heroes[x].shards >= FR.starCost(S, x));
+    if (stars.includes(id)) tips.push(h.name + ' kann einen Stern aufwerten (+7 % Werte).');
+    if (S.chests.kampf > 0) tips.push('Du hast ' + S.chests.kampf + ' ungeöffnete Kampftruhe(n). Jeder Held verstärkt deine Sammlung.');
+    if (!tips.length) tips.push('Sammle Hämmer und Gold, verbessere den Amboss und versuche es erneut.');
     return tips.slice(0, 3);
   };
 
   // ---------- Helden verbessern ----------
   FR.levelCost = (S, id) => Math.round(FR.BAL.lvlCostBase * FR.tier(FR.HERO[id].tier).cost * Math.pow(FR.BAL.lvlCost, S.heroes[id].lvl - 1));
+  FR.setChamp = function (S, id) { if (!S.heroes[id]) return false; S.champ = id; return true; };
   FR.canLevel = (S, id) => S.heroes[id].lvl < FR.levelCap(S) && S.gold >= FR.levelCost(S, id);
   FR.levelUp = function (S, id) {
     if (!FR.canLevel(S, id)) return false;
@@ -260,7 +303,7 @@
   FR.busyBuilders = (S) => Object.values(S.buildings).filter((x) => x.until > FR.now(S)).length;
   FR.canUpgrade = (S, b) => {
     const x = S.buildings[b];
-    return FR.isUnlocked(S, 'festung') && x.lvl < FR.BUILDINGS[b].max && !(x.until > FR.now(S)) && FR.busyBuilders(S) < S.builders && S.gold >= FR.upgradeCost(b, x.lvl);
+    return FR.isUnlocked(S, 'festung') && (!FR.BUILDINGS[b].needs || FR.isUnlocked(S, FR.BUILDINGS[b].needs)) && x.lvl < FR.BUILDINGS[b].max && !(x.until > FR.now(S)) && FR.busyBuilders(S) < S.builders && S.gold >= FR.upgradeCost(b, x.lvl);
   };
   FR.startUpgrade = function (S, b) {
     if (!FR.canUpgrade(S, b)) return false;
@@ -324,6 +367,12 @@
         done.push({ type: 'built', b, lvl: x.lvl });
       }
     }
+    // Hämmer laden sich langsam nach (bis zur Obergrenze)
+    const per = FR.BAL.hammerRegenMin * 60000;
+    if (S.hammers >= FR.BAL.hammerCap) S.hammerAt = t;
+    else { const n = Math.floor((t - S.hammerAt) / per); if (n > 0) { const add = Math.min(n, FR.BAL.hammerCap - S.hammers); S.hammers += add; S.hammerAt = add < n ? t : S.hammerAt + n * per; } }
+    if (S.anvil.until && S.anvil.until <= t) { S.anvil.lvl++; S.anvil.until = 0; done.push({ type: 'anvil', lvl: S.anvil.lvl }); }
+    if (S.hatch && S.hatch.until <= t) { const p = FR.hatchDone(S); done.push({ type: 'hatched', pet: p }); }
     if (S.day !== FR.dayId(t)) FR.newDay(S, t);
     if (S.alliance && S.alliance.week !== FR.weekId(t)) FR.newWeek(S);
     return done;
@@ -431,7 +480,7 @@
     if (res.isNew) S.heroes[pick.id] = { lvl: 1, stars: 1, shards: 0 };
     else { S.heroes[pick.id].shards += FR.DUPE_SHARDS; res.shards = FR.DUPE_SHARDS; }
     // Neuer Held kommt automatisch ins Team, wenn ein Platz frei ist
-    if (res.isNew) { const i = S.team.indexOf(null); if (i >= 0) { S.team[i] = pick.id; res.autoTeam = true; } }
+    if (res.isNew && FR.teamPower(S, pick.id) > FR.teamPower(S)) res.stronger = true;
     FR.quest(S, 'chest');
     return res;
   };
@@ -443,6 +492,7 @@
       S.bought.starter = true;
       S.kronen += FR.STARTER.kronen;
       S.builders = Math.max(S.builders, 2);
+      S.hammers += FR.STARTER.hammers;
       S.spentReal += FR.STARTER.gold;
       return FR.openChestFree(S, FR.STARTER.chest);
     }
@@ -473,6 +523,17 @@
     S.gold += g;
     return g;
   };
+  FR.buyHammers = function (S, id) {
+    const o = FR.HAMMER_OFFERS.find((x) => x.id === id);
+    if (!o || S.kronen < o.kronen) return false;
+    S.kronen -= o.kronen; S.hammers += o.hammers;
+    return o.hammers;
+  };
+  FR.buyEgg = function (S) {
+    if (!FR.isUnlocked(S, 'stall') || S.kronen < FR.EGG_PRICE) return false;
+    S.kronen -= FR.EGG_PRICE;
+    return FR.addEgg(S, 2);
+  };
   FR.buyBuilder = function (S) {
     if (S.builders >= 2 || S.kronen < FR.BUILDER_PRICE) return false;
     S.kronen -= FR.BUILDER_PRICE;
@@ -497,13 +558,13 @@
     a.bossHp = Math.round(Math.max(20000, FR.estimateBossDamage(S) * 30));
   };
   FR.bossSide = function (S) {
-    const side = FR.buildSide(S, S.team);
+    const side = FR.buildSide(S);
     const avgHp = side.units.reduce((s, u) => s + u.maxHp, 0) / Math.max(1, side.units.length);
     const boss = FR.bossOf(S);
     return { units: [{ heroId: 'boss', name: boss.name, role: 'tank', nation: boss.nation, tier: 'E', isBoss: true, maxHp: 1e12, atk: avgHp * 0.16, spd: 0.7, crit: 0.05, dodge: 0, ls: 0, dr: 0 }], specials: {} };
   };
-  FR.bossBattle = (S, seed) => new FR.Battle(FR.buildSide(S, S.team), FR.bossSide(S), { seed: seed || FR.now(S), maxTime: 30, bossMode: true });
-  FR.estimateBossDamage = (S) => (S.team.some(Boolean) ? FR.bossBattle(S, 7).runToEnd().damageDealt[0] : 1000);
+  FR.bossBattle = (S, seed) => new FR.Battle(FR.buildSide(S), FR.bossSide(S), { seed: seed || FR.now(S), maxTime: 30, bossMode: true });
+  FR.estimateBossDamage = (S) => FR.bossBattle(S, 7).runToEnd().damageDealt[0];
   // Schaden der anderen Mitglieder: wächst über die Woche, je nach Aktivität des Bündnisses
   FR.othersDamage = function (S) {
     const a = S.alliance, info = FR.allianceInfo(S);
@@ -574,17 +635,18 @@
   FR.arenaOpponents = function (S) {
     const power = Math.max(50, FR.teamPower(S));
     const rand = FR.rng(FR.weekId(FR.now(S)) * 31 + S.arena.wins * 7 + 3);
-    return [0.82, 1.0, 1.18].map((f, i) => {
-      const ids = [];
+    return [0.82, 1.0, 1.18].map((f) => {
       const pool = FR.HEROES.filter((h) => h.tier !== 'E' || rand() < 0.3);
-      while (ids.length < 5) { const h = pool[Math.floor(rand() * pool.length)]; if (!ids.includes(h.id)) ids.push(h.id); }
-      ids.sort((a, b) => (FR.ROLES[FR.HERO[b].role].front ? 1 : 0) - (FR.ROLES[FR.HERO[a].role].front ? 1 : 0));
-      const units = ids.map((id) => { const h = FR.HERO[id]; return { ...FR.baseStats(id, 1, 1, 1), heroId: id, name: h.name, role: h.role, nation: h.nation, tier: h.tier }; });
-      const raw = units.reduce((a, u) => a + FR.unitPower(u), 0);
+      const h = pool[Math.floor(rand() * pool.length)];
+      const look = Math.min(3, Math.floor(rand() * 4));
+      const u = { ...FR.baseStats(h.id, 1, 1), heroId: h.id, name: h.name, role: h.role, nation: h.nation, tier: h.tier, look };
+      const units = [u];
+      if (rand() < 0.6) { const sp = FR.NATION_IDS[Math.floor(rand() * 5)]; units.push(FR.petUnit({ species: sp, tier: FR.TIERS[Math.floor(rand() * 5)].id }, u)); }
+      const raw = units.reduce((a, x) => a + FR.unitPower(x), 0);
       const k = (power * f) / raw;
-      units.forEach((u) => { u.maxHp *= k; u.atk *= k; });
+      units.forEach((x) => { x.maxHp *= k; x.atk *= k; });
       const name = FR.NPC_NAMES[Math.floor(rand() * FR.NPC_NAMES.length)];
-      return { name, factor: f, power: Math.round(power * f), rating: Math.round(S.arena.rating + (f - 1) * 400 + (rand() - 0.5) * 60), side: { units, specials: {} }, ids };
+      return { name, factor: f, power: Math.round(power * f), rating: Math.round(S.arena.rating + (f - 1) * 400 + (rand() - 0.5) * 60), side: { units, specials: {} }, ids: units.map((x) => x.heroId) };
     });
   };
   FR.arenaResult = function (S, opp, win) {
@@ -605,9 +667,26 @@
 
   // ---------- Speichern ----------
   FR.KEY = 'fuenfReiche.v1';
+  // Alter Spielstand (Team aus 5 Helden) -> ein Champion; stärkster Held wird Champion
+  FR.migrate = function (S) {
+    const t = FR.clock();
+    const ids = Object.keys(S.heroes);
+    S.champ = ids.sort((a, b) => FR.tierIdx(FR.HERO[b].tier) - FR.tierIdx(FR.HERO[a].tier) || S.heroes[b].lvl - S.heroes[a].lvl)[0];
+    delete S.team;
+    S.gear = {}; S.pending = null; S.autoSell = true;
+    S.hammers = 60 + 3 * S.stage; S.hammerAt = t;
+    const old = S.buildings.schmiede;
+    S.anvil = { lvl: Math.min(10, old ? old.lvl : 1), until: 0, start: 0 };
+    delete S.buildings.schmiede;
+    S.buildings.stall = { lvl: 1, until: 0, start: 0 };
+    S.eggs = []; S.hatch = null; S.pets = []; S.pet = null; S.petSeq = 0;
+    if (S.seen) S.seen.tabs = S.seen.tabs.map((x) => (x === 'team' ? 'held' : x));
+    S.v = 2;
+    return S;
+  };
   FR.save = function (S) { try { localStorage.setItem(FR.KEY, JSON.stringify(S)); } catch (e) { /* ohne Speicher spielbar */ } };
   FR.load = function () {
-    try { const s = JSON.parse(localStorage.getItem(FR.KEY)); if (s && s.v === 1) return s; } catch (e) { /* neu starten */ }
+    try { const s = JSON.parse(localStorage.getItem(FR.KEY)); if (s && s.v === 1) FR.migrate(s); if (s && s.v === 2) return s; } catch (e) { /* neu starten */ }
     return null;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
