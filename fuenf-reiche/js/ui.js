@@ -179,13 +179,13 @@
     paint();
     warm();
   }
-  // Figuren des nächsten Kampfs in Ruhe vorladen, damit er sofort losgehen kann
+  // Bilder des nächsten Kampfs in Ruhe vorladen, damit er sofort losgehen kann
   let warmed = '';
   function warm() {
     const k = [S.stage, S.champ, champLook(), S.pet].join();
-    if (k === warmed || !FR.puppenVor) return;
+    if (k === warmed || !FR.bilderVor) return;
     warmed = k;
-    (window.requestIdleCallback || setTimeout)(() => FR.puppenVor(FR.fightStage(S).all()), window.requestIdleCallback ? { timeout: 1500 } : 400);
+    (window.requestIdleCallback || setTimeout)(() => FR.bilderVor(FR.fightStage(S).all()), window.requestIdleCallback ? { timeout: 1500 } : 400);
   }
   // Ansicht zeichnen. Im selben Reiter wird nur Geändertes ersetzt, beim Wechsel gleitet die neue Seite herein.
   let shown = '';
@@ -1230,7 +1230,6 @@
     const lead = kind === 'stage' && FR.isBossStage(S.stage) ? FR.stageEnemies(S.stage) : null;
     FR.music.set(boss || lead ? 'boss' : 'kampf', bgN);
     const view = FR.battleStage($('.arena', el), battle);
-    const lazy = (ms) => { if (view.puppen) view.puppen.lazy = ms; }; // verdeckte Kämpfer seltener zeichnen: Mindestabstand zweier Bilder
     const pts = {};
     mine.forEach((u) => (pts[u.key] = el.querySelector(`.pt[data-k="${u.key}"]`)));
     let speed = battleSpeed, last = 0, acc = 0, finished = false, raf = 0;
@@ -1289,8 +1288,8 @@
         const won = kind === 'boss' || kind === 'daily' || battle.winner === 0;
         // Erst den letzten Schlag und den Sturz zeigen, dann jubeln, dann das Ergebnis
         const rest = view.rest(), t0 = performance.now();
-        setTimeout(() => { if (!finished) view.cheer(won); }, rest + 480 / Math.min(speed, 2));
-        setTimeout(end, rest + 1500 / Math.min(speed, 2.5));
+        setTimeout(() => { if (!finished) view.cheer(won); }, rest + 330 / Math.min(speed, 2));
+        setTimeout(end, rest + 1050 / Math.min(speed, 2.5));
         const tail = () => { if (finished || !el.isConnected) return; draw(); if (performance.now() - t0 < rest + 400) requestAnimationFrame(tail); };
         tail();
         return;
@@ -1309,7 +1308,6 @@
     }
     function showResult(res) {
       const win = res.win;
-      lazy(48);
       const box = document.createElement('div');
       box.className = 'result ' + (win ? 'win' : 'lose');
       const score = (u) => { const st = view.stats[u.key] || { dmg: 0, heal: 0 }; return st.dmg + st.heal; };
@@ -1357,7 +1355,7 @@
     }
     draw();
     const go = () => { if (!finished) view.intro(() => { if (!finished) raf = requestAnimationFrame(frame); }); };
-    if (lead) { lazy(300); leaderIntro($('.arena', el), lead, speed, () => { lazy(0); go(); }); } else go();
+    if (lead) leaderIntro($('.arena', el), lead, speed, go); else go();
   }
   // Auftritt eines Anführers: großes Bild, Name, Eigenschaft und Konter. Antippen überspringt ihn.
   function leaderIntro(arena, side, speed, done) {

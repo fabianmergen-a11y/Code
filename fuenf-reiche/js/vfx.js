@@ -38,7 +38,7 @@
     const P = [], S = [];
     const api = { quality: 1 };
     function size() {
-      dpr = Math.min(2, window.devicePixelRatio || 1) * (FR.fein || 1);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
       W = arena.clientWidth; H = arena.clientHeight;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -208,40 +208,6 @@
     });
     // Partikel über eine Dauer ausstoßen
     api.emit = (dur, fn, delay = 0) => shape(dur, (k, dt) => fn(dt, k), delay);
-
-    // ---------- Bewegung: Staub, Kraft sammeln, Mündungsfeuer, Atem, Bodenwelle ----------
-    // Staub an den Füßen (Anlauf, Landung, Sturz)
-    api.dust = (x, y, cnt = 6, w = 16) => {
-      for (let i = 0; i < n(cnt); i++) { const d = Math.random() < 0.5 ? -1 : 1, r = rnd(5, 10), life = rnd(0.35, 0.6), x0 = x + rnd(-w, w) * 0.5, v = d * rnd(15, 60), up = rnd(6, 26); shape(life, (k) => { const s = r * (0.6 + k * 1.3), e = 1 - (1 - k) ** 2; g.globalAlpha = 0.3 * (1 - k); g.fillStyle = '#cbb999'; g.beginPath(); g.arc(x0 + v * e * life, y - up * e * life - s * 0.3, s, 0, Math.PI * 2); g.fill(); }, 0, 'solid'); }
-    };
-    // Kraft sammelt sich an der Waffe: Funken fliegen auf einen bewegten Punkt zu
-    api.charge = (pos, color, dur, p = 0) => shape(dur, (k) => {
-      const q = pos(); if (!q) return; const s = (10 + p * 4) * (0.35 + k * 0.9) * (0.9 + 0.1 * Math.sin(k * 60));
-      g.globalAlpha = 0.35 + k * 0.6; g.drawImage(glow(color), q[0] - s * 1.6, q[1] - s * 1.6, s * 3.2, s * 3.2); g.globalAlpha = Math.min(1, k * 1.3); g.drawImage(glow('#ffffff'), q[0] - s * 0.6, q[1] - s * 0.6, s * 1.2, s * 1.2);
-      if (k < 0.85 && Math.random() < 0.55 + p * 0.07) for (let i = 0; i < n(1 + p * 0.4); i++) { const a = rnd(0, Math.PI * 2), r = rnd(26, 46 + p * 6), l = 0.26; part({ kind: 'streak', x: q[0] + Math.cos(a) * r, y: q[1] + Math.sin(a) * r, vx: (-Math.cos(a) * r) / l, vy: (-Math.sin(a) * r) / l, drag: 1, life: l, size: rnd(1.4, 2.6), color }); }
-    });
-    // Mündungsfeuer mit Rauch in Schussrichtung
-    api.muzzle = (x, y, a, color, big) => {
-      const l = big ? 46 : 30;
-      shape(0.12, (k) => { g.translate(x, y); g.rotate(a); g.globalAlpha = 1 - k; g.fillStyle = color; for (const [r, t] of [[1, 0], [0.62, 0.5], [0.62, -0.5]]) { g.save(); g.rotate(t); g.beginPath(); g.moveTo(0, -l * 0.13); g.lineTo(l * r * (0.7 + k * 0.5), 0); g.lineTo(0, l * 0.13); g.fill(); g.restore(); } g.drawImage(glow('#fff2c0'), -l * 0.5, -l * 0.5, l, l); });
-      for (let i = 0; i < n(big ? 6 : 4); i++) { const v = rnd(20, 90), r = rnd(4, 9), b = a + rnd(-0.35, 0.35), life = rnd(0.4, 0.75); shape(life, (k) => { const e = 1 - (1 - k) ** 2, s = r * (0.7 + k * 1.6); g.globalAlpha = 0.26 * (1 - k); g.fillStyle = '#d8d4cc'; g.beginPath(); g.arc(x + Math.cos(b) * v * e * life, y + Math.sin(b) * v * e * life - 14 * k, s, 0, Math.PI * 2); g.fill(); }, 0, 'solid'); }
-      for (let i = 0; i < n(5); i++) { const b = a + rnd(-0.3, 0.3), v = rnd(160, 380); part({ kind: 'streak', x, y, vx: Math.cos(b) * v, vy: Math.sin(b) * v, drag: 0.9, life: rnd(0.12, 0.26), size: rnd(1.4, 2.4), color }); }
-    };
-    // Atemstoß vom Maul zum Ziel
-    api.breath = (pos, to, el, dur, p = 0) => {
-      const E = ELEM[el] || ELEM.eisen;
-      shape(dur, (k, dt) => { const q = pos(); if (!q) return; const dx = to.x - q[0], dy = to.y - q[1], l = 0.34; for (let i = 0; i < n(dt * (110 + p * 40)); i++) part({ kind: el === 'frost' ? pick(['flake', 'dot']) : 'dot', x: q[0], y: q[1], vx: dx / l * rnd(0.75, 1.1) + rnd(-30, 30), vy: dy / l * rnd(0.75, 1.1) + rnd(-50, 50), drag: 0.985, life: l * rnd(0.8, 1.2), size: rnd(3, 7 + p), rot: rnd(0, 6), color: pick([E.c, E.c2, E.c3]) }); });
-    };
-    // Schlag auf den Boden: Welle, Brocken und Staub
-    api.quake = (x, y, color, r = 90) => {
-      api.ring(x, y, color, 8, r, 0.45, 5, 0.26); api.ring(x, y, '#ffffff', 4, r * 0.65, 0.35, 2.5, 0.26); api.dust(x, y, 12, r * 0.9);
-      for (let i = 0; i < n(12); i++) { const a = -Math.PI / 2 + rnd(-1.1, 1.1), v = rnd(140, 380); part({ kind: 'shard', x: x + rnd(-r, r) * 0.4, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, ay: 900, drag: 0.99, life: rnd(0.4, 0.7), size: rnd(2, 5), rot: rnd(0, 6), vr: rnd(-12, 12), color: pick(['#8d7a60', '#6b5a48', color]) }); }
-    };
-    // Schnittwunde aus Licht quer über das Ziel
-    api.cut = (x, y, a, len, color, delay = 0) => shape(0.24, (k) => {
-      const e = 1 - (1 - Math.min(1, k * 2.4)) ** 3, w = (1 - k) * len * 0.1; g.translate(x, y); g.rotate(a);
-      for (const [c, m, o] of [[color, 1.9, 0.6], ['#fff', 0.8, 1]]) { g.globalAlpha = (1 - k) * o; g.fillStyle = c; g.beginPath(); g.moveTo(-len / 2, 0); g.quadraticCurveTo(0, -w * m - len * 0.05, -len / 2 + len * e, 0); g.quadraticCurveTo(0, w * m - len * 0.05, -len / 2, 0); g.fill(); }
-    }, delay);
 
     // ---------- Element-Einschläge ----------
     // x, y = Fußpunkt des Ziels; h = Höhe der Figur; p = Stufe 0…6; s = Größe

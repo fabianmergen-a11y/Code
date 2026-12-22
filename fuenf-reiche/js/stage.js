@@ -1,5 +1,4 @@
-// Fünf Reiche – animierte Kampfbühne: Teams laufen ein, Nahkämpfer stürmen vor und schlagen zu, Schützen und Magier schießen.
-// Mit WebGL bewegen sich die Kämpfer als Puppen mit Gelenken (puppe.js, puppengl.js), sonst als einfache Bilder.
+// Fünf Reiche – animierte Kampfbühne: Teams laufen ein, Nahkämpfer stürmen vor, Schützen und Magier schießen
 {
   const FR = window.FR;
   const FX_COLOR = { eisen: '#ffd76a', glut: '#ff7a2a', nebel: '#7dffa0', frost: '#9fe8ff', sturm: '#c29bff' };
@@ -16,15 +15,17 @@
     return `<img src="art/sprites/${id}.webp" alt="" draggable="false" onerror="this.onerror=null;this.src='art/heroes/${id}.webp'">`;
   }
 
+  // Bilder des nächsten Kampfs vorladen, damit beim Einmarsch niemand fehlt
+  FR.bilderVor = (units) => { for (const u of units) { const m = spriteHtml(u).match(/src="([^"]+)"/); if (m) new Image().src = m[1]; } };
+
   // Aufstellung: Nahkämpfer vorne, Fernkämpfer dahinter, versetzt in der Tiefe, damit sich niemand verdeckt.
   // x = Abstand vom eigenen Rand in %, y = Tiefe (0.7 hinten bis 0.95 vorne). Kleine Gruppen stehen größer im Bild.
-  // Zwischen den Reihen bleibt Platz: Wer zuschlägt, soll sichtbar ein paar Schritte hinübergehen.
   const SPOTS = {
-    1: [[22, 0.86]],
-    2: [[27, 0.78], [17, 0.94]],
-    3: [[31, 0.73], [26, 0.94], [13, 0.83]],
-    4: [[32, 0.72], [29, 0.94], [15, 0.77], [12, 0.93]],
-    5: [[34, 0.71], [32, 0.94], [24, 0.82], [11, 0.72], [11, 0.94]],
+    1: [[31, 0.86]],
+    2: [[34, 0.79], [18, 0.93]],
+    3: [[37, 0.74], [33, 0.94], [14, 0.83]],
+    4: [[38, 0.72], [36, 0.94], [18, 0.75], [15, 0.93]],
+    5: [[40, 0.71], [38, 0.94], [27, 0.82], [12, 0.72], [12, 0.94]],
   };
   const BIG = [0, 1.24, 1.12, 1, 0.92, 0.86];
   function formation(units) {
@@ -33,14 +34,14 @@
     // Champion mit Begleiter: der Champion steht immer im Vordergrund, das Tier neben ihm
     if (n === 2 && list.some((u) => u.isPet)) {
       const pet = list.find((u) => u.isPet), hero = list.find((u) => u !== pet);
-      pos.set(hero, { x: 23, y: 0.83 }); pos.set(pet, { x: 12, y: 0.95 });
+      pos.set(hero, { x: 32, y: 0.84 }); pos.set(pet, { x: 13, y: 0.93 });
       return { pos, big: 1.2 };
     }
     // Anführer: groß in der Mitte vorn, sein Gefolge versetzt dahinter
     const chief = list.find((u) => FR.isLeader(u.heroId));
     if (chief) {
-      const rest = list.filter((u) => u !== chief), back = [[14, 0.77], [39, 0.74], [17, 0.71], [31, 0.7]];
-      pos.set(chief, { x: 26, y: 0.92 });
+      const rest = list.filter((u) => u !== chief), back = [[16, 0.77], [46, 0.74], [20, 0.71], [36, 0.7]];
+      pos.set(chief, { x: 30, y: 0.92 });
       rest.forEach((u, i) => { const [x, y] = back[rest.length === 1 ? 0 : i % 4]; pos.set(u, { x, y }); });
       return { pos, big: 1.04, chief };
     }
@@ -50,20 +51,6 @@
 
   // Farbe der Ausrüstungs-Aura (Durchschnitt der Gegenstände) und der Waffe
   const GEAR_COLOR = ['transparent', '#b98cff', '#ff7a3a', '#ffe9a0'];
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-
-  // Bild, Gelenke, Leuchtrand und Schatten eines Kämpfers für die Puppen-Engine
-  function puppet(u) {
-    const col = rgb((FR.NATIONS[u.nation] || {}).color || '#ffffff'), t = u.isBoss ? 0 : FR.tierIdx(u.tier), g = FR.lookFx(u.look || 0), gc = g ? rgb(GEAR_COLOR[g]) : null;
-    const o = { side: u.side, boss: !!u.isBoss, glow: g ? [...gc, [0, 0.7, 0.9, 1][g], [0, 4, 7, 10][g]] : t >= 3 ? [...col, [0.5, 0.8, 0.9, 1][t - 3], [3, 5, 6, 6][t - 3]] : null, shadow: g >= 2 ? [...gc, 0.6] : t >= 5 ? [...col, 0.7] : null };
-    if (u.isBoss) { const rig = FR.BOSSRIG[u.nation]; return Object.assign(o, { id: 'boss_' + u.nation, src: `art/bosses/${u.nation}.webp`, rig, flip: !rig.rechts }); }
-    if (u.isPet) { const src = FR.petSrc(u.nation, u.tier); return Object.assign(o, { id: src, src, rig: { wing: u.nation === 'sturm' && t > 0 ? 3 : 0 }, flip: FR.petLeft(u.nation, u.tier) }); }
-    const id = FR.lookId(u.heroId, u.look);
-    return Object.assign(o, { id, src: `art/sprites/${id}.webp`, rig: FR.RIGS[id] });
-  }
-  // Schon vor dem Kampf laden, damit beim Einmarsch alle Puppen bereit sind
-  FR.puppenVor = (units) => { if (FR.puppenLaden && !FR.calm()) for (const u of units) { const o = puppet(u); if (o.rig) FR.puppenLaden(o.id, o.src, o.rig, o.flip).catch(() => {}); } };
-
   FR.battleStage = function (arena, battle) {
     const units = arena.querySelector('.units'), fx = arena.querySelector('.fx'), world = arena.querySelector('.world');
     const node = {}, unitOf = {};
@@ -82,10 +69,7 @@
     const now = () => performance.now();
     const ms = (x) => Math.max(70, x / Math.min(speed, 4));
     const later = (d, fn) => (d > 0 ? setTimeout(() => { if (arena.isConnected) fn(); }, d) : fn());
-    const C = FR.PUPPE && FR.PUPPE.clips, G = C && FR.puppen && !FR.calm() ? FR.puppen(arena, units) : null;
-    api.puppen = G;
-    const live = (u) => !!(G && G.has(u.key));
-    const move = {}, pend = {}, shown = {}, due = {}; // laufende Bewegungen, noch nicht gelandeter Schaden, gezeigtes Leben, letzter Treffer
+    const hitAt = {}, pend = {}, shown = {}, due = {}; // Augenblick des laufenden Schlags, noch nicht gelandeter Schaden, gezeigtes Leben, letzter Treffer
     let lastDue = 0;
 
     battle.sides.forEach((list, side) => {
@@ -107,14 +91,10 @@
         shown[u.key] = u.hp;
       }
     });
-    // Puppen laden; wer beim Einmarsch noch fehlt, läuft als Bild ein und wird danach ausgetauscht
-    const marching = {};
-    const ready = G ? Promise.all(battle.all().map((u) => { const o = puppet(u); if (!o.rig) return null; const n = node[u.key]; return FR.puppenLaden(o.id, o.src, o.rig, o.flip).then(() => marching[u.key]).then(() => (u.alive && n.isConnected ? G.add(u.key, Object.assign(o, { el: n, mv: n.querySelector('.mv') })) : 0)).catch(() => {}); })) : null;
-
     // Mittelpunkt eines Kämpfers in Bühnen-Koordinaten (fy: 0 = Kopf, 1 = Füße)
     function at(key, fy = 0.45) {
-      const r = node[key].getBoundingClientRect(), a = arena.getBoundingClientRect(), o = G ? G.off(key) : [0, 0];
-      return { x: r.left - a.left + r.width / 2 + o[0], y: r.top - a.top + r.height * fy + o[1], w: r.width, h: r.height };
+      const r = node[key].getBoundingClientRect(), a = arena.getBoundingClientRect();
+      return { x: r.left - a.left + r.width / 2, y: r.top - a.top + r.height * fy, w: r.width, h: r.height };
     }
     function fxEl(cls, x, y, html) {
       const e = document.createElement('div');
@@ -160,10 +140,9 @@
       kill(e, e.animate([{ transform: `translate(-50%,-50%) scaleX(${sx}) rotate(-50deg) scale(.6)`, opacity: 1 }, { transform: `translate(-50%,-50%) scaleX(${sx}) rotate(25deg) scale(1.1)`, opacity: 0 }], { duration: ms(300), easing: 'ease-out' }));
     }
     const lastFlash = {};
-    function flash(key, color, k) {
+    function flash(key) {
       if (now() - (lastFlash[key] || 0) < 300) return; // häufige Treffer (Boss) nicht dauerhaft aufblitzen lassen
       lastFlash[key] = now();
-      if (G && G.has(key)) { G.flash(key, color || (unitOf[key].isBoss ? [1, 0.75, 0.6] : [1, 1, 1]), k); return; }
       const b = node[key].querySelector('.body');
       b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
       setTimeout(() => b.classList.remove('hit'), 110);
@@ -173,69 +152,14 @@
       units.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${power}px,${-power / 2}px)` }, { transform: `translate(${-power}px,${power / 2}px)` }, { transform: 'translate(0,0)' }], { duration: 200 });
     }
 
-    // Bewegung einer Puppe starten; liefert die Millisekunden bis zum Treffer
-    function play(u, clip, o, wait = 0) {
-      const d = ms(clip.d), hit = wait + d * clip.hit;
-      move[u.key] = now() + hit; busyUntil[u.key] = now() + wait + d * 0.8;
-      later(wait, () => G.play(u.key, clip, d, o));
-      return hit;
-    }
-    const striking = (u) => Math.max(0, (move[u.key] || 0) - now()); // holt gerade aus: weitere Treffer landen mit demselben Schlag
-    const foot = (key) => { const e = node[key]; return { x: e.offsetLeft, y: e.offsetTop, w: Math.min(e.offsetWidth, e.offsetHeight * 0.62) }; };
-    // Wer im Nahkampf steht, bleibt beim Gegner, bis er eine Weile nicht mehr zuschlägt; dann geht er rückwärts nach Hause
-    const nah = {}, heim = {};
-    function bleib(u, t) { clearTimeout(heim[u.key]); heim[u.key] = setTimeout(() => { if (!arena.isConnected || !u.alive) return; nah[u.key] = null; G.heim(u.key, 1 / Math.min(speed, 4)); }, t); }
-    // Nahkampf: hingehen, ausholen, zuschlagen, stehen bleiben
-    function blow(src, tgt, power, wait = 0) {
-      const left = striking(src); if (left) return left;
-      const r = G.rig(src.key), k = G.unit(src.key), a = foot(src.key), b = foot(tgt.key), dir = src.side === 0 ? 1 : -1, thrust = !!(r && r.k === 'stich'), geht = !!(r && r.q);
-      if (live(tgt)) { const z = G.ziel(tgt.key); b.x += z[0]; b.y += z[1]; } // dort, wo der Gegner gleich steht
-      // Schlagen mehrere auf denselben ein, stellen sie sich in der Tiefe versetzt auf
-      nah[src.key] = tgt.key; const platz = geht ? battle.sides[src.side].filter((u) => u.alive && u !== src && nah[u.key] === tgt.key).length : 0, tief = [3, -15, 17, -26][Math.min(platz, 3)];
-      let dx = Math.max(geht ? -60 : 6, (dir * (b.x - a.x) - b.w * (tgt.isBoss ? 0.3 : geht ? 0.2 : 0.12)) / k - G.reach(src.key, thrust) - (geht && platz ? 6 + platz * 3 : 0)), dy = (b.y - a.y) / k + (geht ? tief / k : 1.5);
-      if (geht) { const z = G.stand(src.key); if (Math.abs(dx - z.X) < 12 && Math.abs(dy - z.Y) < 10) { dx = z.X; dy = z.Y; } }
-      const jump = power || Math.random() < 0.06, color = src.isBoss ? '#ff5a4a' : src.weapon && FR.tierIdx(src.weapon) >= 2 ? FR.tier(src.weapon).color : FX_COLOR[src.nation] || '#ffe2a0';
-      const st = geht ? G.stand(src.key) : null, clip = src.isBoss ? (r ? C.stampf(r, dx, dy) : C.biss(dx * 0.8, dy, 'boss')) : !r ? C.biss(dx, dy) : thrust ? C.stich(r, st, dx, dy, jump ? 'sprung' : '') : C.hieb(r, st, dx, dy, jump ? 'sprung' : Math.random() < 0.64 ? 'hoch' : 'unten');
-      const hit = play(src, clip, { dx, dy, color: rgb(color), trail: power ? 0.95 : 0.7, ghost: power ? rgb(color) : null }, wait);
-      if (geht) bleib(src, hit + 1250 / Math.min(speed, 4));
-      later(wait + ms(60), () => vx.dust(a.x - dir * 6, a.y, 3, 8));
-      later(Math.max(0, hit - 110), () => sfx('swing'));
-      if (jump || src.isBoss) later(hit, () => { const f = at(src.key, 1); if (src.isBoss) { vx.quake(b.x - dir * b.w * 0.2, b.y, '#ff6a4a', 80); sfx('quake'); } else vx.dust(f.x, f.y, 6, 22); });
-      return hit;
-    }
-    // Schuss oder kleiner Zauber; liefert die Millisekunden bis zum Abschuss
-    function release(src, power, wait = 0) {
-      const left = striking(src); if (left) return left;
-      const r = G.rig(src.key), orb = src.role !== 'schuetze' && src.nation !== undefined && kindOf(src) === 'orb';
-      const clip = src.isBoss ? (r ? C.stampf(r, 40, 0, 'gross') : C.speien('gross')) : !r ? C.speien(power ? 'gross' : '') : orb ? C.zauber(r, power ? 'gross' : 'klein') : C.schuss(r, power ? 'sprung' : '');
-      const hit = play(src, clip, {}, wait), p = pw(src), c = EL(src).c;
-      if (orb || !r || power) later(wait + (hit - wait) * 0.15, () => vx.charge(() => (arena.isConnected ? G.tip(src.key) : null), c, ((hit - wait) * 0.9) / 1000, power ? p + 1 : p * 0.4));
-      return hit;
-    }
-    // Schützen und Heilen; liefert die Millisekunden bis zur Wirkung
-    function support(src, kind, wait = 0) {
-      const r = G.rig(src.key), p = pw(src), hit = play(src, kind === 'guard' ? (r ? C.block(r) : C.speien('gross')) : r ? C.zauber(r, 'heil') : C.speien('gross'), {}, wait);
-      if (kind === 'heal') later(wait, () => vx.charge(() => (arena.isConnected ? G.tip(src.key) : null), '#8dffa8', (hit - wait) / 1000, p));
-      return hit;
-    }
-    // Getroffen: zucken, aufblitzen, einen Augenblick stehen bleiben
-    function wince(src, tgt, e, melee, strong) {
-      flash(tgt.key, null, e.crit ? 0.85 : strong ? 0.7 : 0.45);
-      if (!live(tgt)) return;
-      const f = (tgt.isBoss ? 0.35 : e.crit ? 1.5 : strong ? 1.2 : 0.8) * (tgt.shield > 0 ? 0.5 : 1), r = G.rig(tgt.key);
-      G.over(tgt.key, r ? C.treffer(r, f) : C.tierTreffer(f), 330 / Math.min(speed, 2));
-      if (speed > 2) return;
-      const hold = (e.crit ? 115 : strong ? 95 : 55) / speed; G.freeze(tgt.key, hold); if (melee && live(src)) G.freeze(src.key, hold);
-    }
     function dodge(t) {
       const dir = t.side === 0 ? -1 : 1;
-      if (live(t)) { if (!t.isBoss) { const r = G.rig(t.key); if (r) G.over(t.key, C.ausweichen(r), ms(420)); else G.over(t.key, C.tierTreffer(1.4), ms(330)); const f = at(t.key, 1); vx.dust(f.x, f.y, 3, 8); } } else node[t.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: `translateX(${dir * 16}px)`, offset: 0.4 }, { transform: 'none' }], { duration: ms(300) });
+      node[t.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: `translateX(${dir * 16}px)`, offset: 0.4 }, { transform: 'none' }], { duration: ms(300) });
       float(t.key, 'Verfehlt', 'miss');
       sfx('miss');
     }
 
-    function lunge(src, tgt, power, wait) {
-      if (live(src)) return blow(src, tgt, power, wait);
+    function lunge(src, tgt, power) {
       const a = at(src.key), b = at(tgt.key), dir = src.side === 0 ? 1 : -1;
       const gap = (a.w + b.w) * 0.28;
       const dx = b.x - a.x - dir * gap, dy = (b.y - a.y) * 0.6;
@@ -249,6 +173,7 @@
         { transform: `translate(${dx * 0.9}px,${dy}px)`, offset: 0.68 },
         { transform: 'none' },
       ], { duration: d, easing: 'ease-in-out' });
+      hitAt[src.key] = now() + d * 0.5;
       return d * 0.5;
     }
     function recoil(src, d) {
@@ -262,7 +187,7 @@
     }
     const flight = (src, tgt, kind) => { const a = at(src.key, 0.38), b = at(tgt.key, 0.45); return ms(Math.min(520, 160 + Math.hypot(b.x - a.x, b.y - a.y) * (kind === 'orb' ? 1.0 : 0.6))); };
     function projectile(src, tgt, kind, color, big, p = 0, d = flight(src, tgt, kind)) {
-      const q = live(src) && G.tip(src.key), a = q ? { x: q[0], y: q[1] } : at(src.key, 0.38), b = at(tgt.key, 0.45);
+      const a = at(src.key, 0.38), b = at(tgt.key, 0.45);
       const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
       const e = fxEl('proj ' + kind + (big ? ' big' : ''), a.x, a.y);
       e.style.setProperty('--c', color);
@@ -273,10 +198,8 @@
         { transform: `translate(-50%,-50%) translate(${dx / 2}px,${dy / 2 - arc}px) rotate(${ang}deg)`, offset: 0.5 },
         { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) rotate(${ang + (arc ? 18 * Math.sign(dx) : 0)}deg)` },
       ], { duration: d, easing: 'linear' }));
-      if (kind === 'orb' || p >= 3 || big) vx.trail(a, b, d / 1000, kind === 'bullet' ? '#ffcf6a' : color, arc, big || p >= 5);
-      if (q && kind === 'bullet') vx.muzzle(a.x, a.y, Math.atan2(dy, dx), '#ffc94a', big || (G.rig(src.key) || {}).k === 'kanone');
-      else if (q && kind === 'orb') vx.glowBall(a.x, a.y, color, 20 + p * 3, 0.22);
-      if (!q && kind === 'bullet') { const m = fxEl('burst', a.x, a.y); m.style.setProperty('--c', '#ffe08a'); kill(m, m.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.7)', opacity: 0 }], { duration: 160 })); }
+      if (kind === 'orb' || p >= 3 || big) vx.trail(a, b, d / 1000, color, arc, big || p >= 5);
+      if (kind === 'bullet') { const m = fxEl('burst', a.x, a.y); m.style.setProperty('--c', '#ffe08a'); kill(m, m.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(.7)', opacity: 0 }], { duration: 160 })); }
       return d;
     }
     function ring(key, color) {
@@ -295,13 +218,6 @@
     function fall(u) {
       const n = node[u.key], mv = n.querySelector('.mv');
       if (n.classList.contains('dead')) return;
-      if (live(u)) {
-        const r = G.rig(u.key), clip = r ? C.sturz(r) : u.isBoss ? C.sinken() : C.tierSturz(), d = ms(clip.d), last = !battle.alive(u.side).length && speed <= 2;
-        n.classList.add('dead'); G.die(u.key, clip, d);
-        if (last) G.slow(0.4, 420 / speed); // der letzte Treffer in Zeitlupe
-        later(d * 0.8 + (last ? 250 / speed : 0), () => { const f = at(u.key, 1); vx.dust(f.x, f.y, u.isBoss ? 16 : 8, u.isBoss ? f.w * 0.5 : 26); });
-        return;
-      }
       mv.getAnimations().forEach((a) => a.cancel());
       n.classList.add('dead');
       const dir = u.side === 0 ? -1 : 1;
@@ -409,36 +325,31 @@
       if (sk && (sk.kind === 'nova' || sk.kind === 'strike')) {
         // Fähigkeit: Element-Einschlag am Ziel (Magier ohne Geschoss, Nahkämpfer nach dem Sprung)
         const melee = k === 'melee' && sk.kind === 'strike';
-        if (melee && sk.i === 0 && (free || live(src))) delay = lunge(src, tgt, true, sk.wait);
-        else delay = (sk.t0 == null ? ms(260) : sk.t0) + sk.i * ms(80);
+        if (melee && sk.i === 0 && free) delay = lunge(src, tgt, true);
+        else delay = ms(260) + sk.i * ms(80);
         sk.i++;
         const swift = ms(120);
         later(Math.max(0, delay - swift), () => { if (e.type !== 'dmg') return; const f = at(tgt.key, 0.97); vx.strike(elOf(src), f.x, f.y, f.h, p, swift / 1000); });
         land(tgt, e, delay, () => {
-          const c = at(tgt.key, 0.45);
-          if (melee && live(src)) vx.cut(c.x, c.y, (src.side === 0 ? 1 : -1) * 0.9, c.h * 0.95, color);
-          wince(src, tgt, e, melee, true); amount(tgt, e);
+          flash(tgt.key); amount(tgt, e);
           shake(Math.min(9, 2 + p)); if (FR.buzz) FR.buzz(16);
           sfx(e.crit ? 'crit' : 'hit');
         });
         return;
       }
-      let launch = 0;
-      if (k === 'melee') delay = live(src) ? blow(src, tgt, false) : free ? lunge(src, tgt, big) : 0;
+      if (k === 'melee') delay = free ? lunge(src, tgt, big) : Math.max(0, (hitAt[src.key] || 0) - now()); // holt er gerade aus, landet auch dieser Treffer mit demselben Schlag
       else {
-        const own = live(src) && e.label !== 'Breitseite';
-        if (sk) launch = (sk.t0 || 0) + sk.i++ * ms(own ? 85 : 0); // Salve: Schuss auf Schuss
-        else if (own) launch = release(src, false);
-        else if (free) recoil(src, ms(260));
-        const d = flight(src, tgt, k); delay = launch + d;
-        later(launch, () => { projectile(src, tgt, k, sk ? EL(src).c : color, big, p, d); sfx(k === 'bullet' ? 'shot' : k); });
+        if (free && !sk) recoil(src, ms(260));
+        delay = projectile(src, tgt, k, sk ? EL(src).c : color, big, p);
+        if (sk) sk.i++;
+        sfx(k === 'bullet' ? 'shot' : k);
       }
       land(tgt, e, delay, () => {
         const cut = src.isBoss ? '#ff5a4a' : src.weapon && FR.tierIdx(src.weapon) >= 2 ? FR.tier(src.weapon).color : color, dir = src.side === 0 ? 1 : -1;
-        if (k === 'melee') { if (live(src)) { const c = at(tgt.key, 0.42); vx.cut(c.x, c.y, dir * (0.5 + Math.random() * 0.7), c.h * (e.crit ? 0.95 : 0.7), cut); vx.sparks(c.x, c.y, '#ffe9b0', 5, 260); } else slash(tgt.key, dir, cut); }
+        if (k === 'melee') slash(tgt.key, dir, cut);
         burst(tgt.key, k === 'melee' ? '#fff3d0' : color, big);
         impactFx(src, tgt, p, k, e.crit, sk);
-        wince(src, tgt, e, k === 'melee', src.isBoss); amount(tgt, e);
+        flash(tgt.key); amount(tgt, e);
         if (e.crit || src.isBoss) shake(e.crit ? 5 : 3);
         if (e.crit && FR.buzz) FR.buzz(12);
         sfx(e.crit ? 'crit' : k === 'melee' ? 'slash' : 'hit');
@@ -447,20 +358,11 @@
 
     // Eine Fähigkeit beginnt: Einblendung, Zauberkreis und die Bewegung des Kämpfers
     function cast(u, text) {
-      const p = pw(u), kind = skillKind(u), sk = { p, kind, i: 0, wait: 0 };
+      const p = pw(u), kind = skillKind(u), sk = { p, kind, i: 0 };
       const cut = (u.side === 0 && p >= 4 || u.isBoss) && cutin(u, text);
       if (!cut) sfx('cast');
       float(u.key, text, 'cast', 0);
-      if (live(u)) {
-        if (cut) sk.wait = 560 / speed; // erst die Einblendung, dann der Auftritt
-        if (kind === 'heal' || kind === 'guard') sk.t0 = support(u, kind, sk.wait);
-        else if (kind !== 'strike' || kindOf(u) !== 'melee') sk.t0 = release(u, true, sk.wait);
-        later(sk.wait, () => { ring(u.key, FX_COLOR[u.nation] || '#fff'); castFx(u, p); });
-        if (u.isBoss) {
-          const el = u.nation, foe = battle.alive(1 - u.side)[0], b = foe && foot(foe.key);
-          if (b) later(sk.t0, () => { if (G.rig(u.key)) { vx.quake(b.x + 30, b.y, EL(u).c, 130); shake(9); } else vx.breath(() => (arena.isConnected ? G.tip(u.key) : null), { x: b.x, y: b.y - 40 }, el, 0.5, 4); sfx('quake'); });
-        }
-      } else { ring(u.key, FX_COLOR[u.nation] || '#fff'); castPose(u, ms(420)); castFx(u, p); }
+      ring(u.key, FX_COLOR[u.nation] || '#fff'); castPose(u, ms(420)); castFx(u, p);
       return sk;
     }
 
@@ -479,21 +381,20 @@
         } else if (e.type === 'heal') {
           if (fxCount++ < MAX_FX) {
             const sk = casting[e.src], src = unitOf[e.src];
-            later((sk && sk.t0) || 0, () => {
-              sparkle(e.target); float(e.target, '+' + num(e.amount), 'heal'); sfx('heal');
-              const f = at(e.target, 0.97), hh = f.h;
-              if (src && sk) { const p = pw(src); vx.pillar(f.x, f.y, '#8dffa8', 22 + p * 5, hh * 1.25, 0.6 + p * 0.06); vx.motes(f.x, f.y - hh * 0.3, '#c8ffb0', 5 + p * 2, 18, 110, 1); if (p >= 3) vx.ring(f.x, f.y, '#8dffa8', 6, 40 + p * 6, 0.6, 2.5); }
-              else vx.motes(f.x, f.y - hh * 0.3, '#8dffa8', 3, 12, 70, 0.7);
-            });
+            sparkle(e.target); float(e.target, '+' + num(e.amount), 'heal'); sfx('heal');
+            const f = at(e.target, 0.97), hh = f.h;
+            if (src && sk) { const p = pw(src); vx.pillar(f.x, f.y, '#8dffa8', 22 + p * 5, hh * 1.25, 0.6 + p * 0.06); vx.motes(f.x, f.y - hh * 0.3, '#c8ffb0', 5 + p * 2, 18, 110, 1); if (p >= 3) vx.ring(f.x, f.y, '#8dffa8', 6, 40 + p * 6, 0.6, 2.5); }
+            else vx.motes(f.x, f.y - hh * 0.3, '#8dffa8', 3, 12, 70, 0.7);
           }
         } else if (e.type === 'shield') {
-          const t = unitOf[e.target], sk = Object.values(casting)[0];
-          if (t) later((sk && sk.t0) || 0, () => { sfx('shield'); const f = at(e.target, 0.97); vx.dome(f.x, f.y, EL(t).c, f.h * 0.42, 1.1); });
+          const t = unitOf[e.target];
+          sfx('shield');
+          if (t) { const f = at(e.target, 0.97); vx.dome(f.x, f.y, EL(t).c, f.h * 0.42, 1.1); }
         } else if (e.type === 'down') deaths.push(unitOf[e.target]);
         else if (e.type === 'special') banner(e.text);
       }
       // Fallen, sobald der letzte Treffer sitzt
-      deaths.forEach((u) => { const d = G ? Math.max(ms(120), Math.max(due[u.key] || 0, move[u.key] || 0) - now() + 30) : ms(320); lastDue = Math.max(lastDue, now() + d); setTimeout(() => { if (!arena.isConnected) return; fall(u); sfx('down'); }, d); });
+      deaths.forEach((u) => { const d = Math.max(ms(120), (due[u.key] || 0) - now() + 30); lastDue = Math.max(lastDue, now() + d); setTimeout(() => { if (!arena.isConnected) return; fall(u); sfx('down'); }, d); });
     }
 
     function banner(text) {
@@ -519,27 +420,16 @@
 
     // Einmarsch: beide Teams laufen von den Rändern auf ihre Positionen
     function intro(done) {
-      let begun = false;
-      const go = () => {
-        if (begun || !arena.isConnected) return;
-        begun = true;
-        const w = arena.clientWidth;
-        let longest = 0;
-        for (const u of battle.all()) {
-          const n = node[u.key], dir = u.side === 0 ? -1 : 1, d = 1150 + Math.random() * 250;
-          longest = Math.max(longest, d);
-          if (live(u)) { G.walk(u.key, w * 0.62, d); continue; }
-          n.classList.add('walk');
-          marching[u.key] = n.animate([{ transform: `translateX(${dir * w * 0.62}px)` }, { transform: 'none' }], { duration: d, easing: 'cubic-bezier(.25,.6,.35,1)' })
-            .finished.then(() => n.classList.remove('walk'), () => {});
-        }
-        setTimeout(() => { banner('Kampf!'); sfx('horn'); setTimeout(done, 450); }, longest);
-      };
-      // Kurz auf die Puppen warten; bis dahin stehen alle außerhalb des Bildes
-      if (!ready) { go(); return; }
-      units.style.visibility = 'hidden';
-      const show = () => { units.style.visibility = ''; go(); };
-      ready.then(show); setTimeout(show, 1400);
+      const w = arena.clientWidth;
+      let longest = 0;
+      for (const u of battle.all()) {
+        const n = node[u.key], dir = u.side === 0 ? -1 : 1, d = 1150 + Math.random() * 250;
+        longest = Math.max(longest, d);
+        n.classList.add('walk');
+        n.animate([{ transform: `translateX(${dir * w * 0.62}px)` }, { transform: 'none' }], { duration: d, easing: 'cubic-bezier(.25,.6,.35,1)' })
+          .finished.then(() => n.classList.remove('walk'), () => {});
+      }
+      setTimeout(() => { banner('Kampf!'); sfx('horn'); setTimeout(done, 450); }, longest);
     }
 
     // Ende des Kampfes: kurzer Zoom, die Sieger jubeln
@@ -548,8 +438,7 @@
       if (FR.calm && FR.calm()) return;
       arena.animate([{ transform: 'none' }, { transform: 'scale(1.07)', offset: 0.35 }, { transform: 'scale(1.05)' }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
       battle.sides[side].filter((u) => u.alive).forEach((u, i) => {
-        if (live(u)) later(i * 90, () => { const r = G.rig(u.key), clip = r ? (r.k === 'koloss' ? C.stampf(r, 0, 0, 'gross') : C.jubel(r)) : C.tierJubel(); G.play(u.key, clip, clip.d, {}); });
-        else node[u.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: 'translateY(-9%) scale(1.03)', offset: 0.3, easing: 'ease-in' }, { transform: 'translateY(0) scale(1.02,.97)', offset: 0.55 }, { transform: 'translateY(-5%)', offset: 0.75 }, { transform: 'none' }], { duration: 620, delay: i * 90, easing: 'ease-out' });
+        node[u.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: 'translateY(-9%) scale(1.03)', offset: 0.3, easing: 'ease-in' }, { transform: 'translateY(0) scale(1.02,.97)', offset: 0.55 }, { transform: 'translateY(-5%)', offset: 0.75 }, { transform: 'none' }], { duration: 620, delay: i * 90, easing: 'ease-out' });
         if (won) { const f = at(u.key, 0.95), c = at(u.key); vx.pillar(f.x, f.y, '#ffe08a', 26, c.h * 1.3, 0.8); vx.motes(f.x, f.y - c.h * 0.4, '#ffe9a0', 14, c.w * 0.5, 120, 1.2); }
       });
       if (won) vx.flash('#fff3c8', 0.3, 0.45, 0.1);
@@ -558,7 +447,6 @@
     // Nach „Überspringen“: Endzustand ohne Animationen zeigen
     function settle() {
       for (const k in pend) pend[k] = 0;
-      units.style.visibility = '';
       for (const u of battle.all()) if (!u.alive) fall(u);
       draw();
     }
@@ -566,6 +454,6 @@
     // Millisekunden, bis der letzte Treffer gelandet und der letzte Kämpfer gefallen ist
     const rest = () => Math.max(0, lastDue - now());
 
-    return Object.assign(api, { life, rest, puppen: G, handle, tally, draw, intro, settle, cheer, setSpeed: (s) => { speed = s; vx.quality = s >= 4 ? 0.45 : s >= 2 ? 0.75 : 1; } });
+    return Object.assign(api, { life, rest, handle, tally, draw, intro, settle, cheer, setSpeed: (s) => { speed = s; vx.quality = s >= 4 ? 0.45 : s >= 2 ? 0.75 : 1; } });
   };
 }
