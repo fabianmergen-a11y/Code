@@ -126,9 +126,14 @@
     }
     const kill = (e, anim) => anim.finished.then(() => e.remove(), () => e.remove());
 
+    let nums = []; // noch lesbare Zahlen: eine neue rückt darüber, statt sie zu verdecken
     function float(key, text, cls, fy = 0.08) {
-      const p = at(key, fy);
-      const e = fxEl('num ' + (cls || ''), p.x + (Math.random() * 30 - 15), p.y);
+      const p = at(key, fy), t = now(), x = p.x + (Math.random() * 30 - 15);
+      let y = p.y;
+      nums = nums.filter((n) => t - n.t < 850);
+      for (let i = 0, n; i < 5 && y > 70 && (n = nums.find((n) => Math.abs(n.x - x) < 64 && Math.abs(n.y - y) < 25)); i++) y = n.y - 26;
+      nums.push({ x, y, t });
+      const e = fxEl('num ' + (cls || ''), x, y);
       e.textContent = text;
       const big = cls === 'crit' ? 1.9 : 1.5;
       kill(e, e.animate(cls === 'cast' ? [{ transform: 'translate(-50%,0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-14px) scale(1.1)', opacity: 1, offset: 0.18 }, { transform: 'translate(-50%,-40px) scale(1)', opacity: 0 }] : [
