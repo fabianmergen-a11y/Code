@@ -39,7 +39,11 @@
   const tierColor = (t) => FR.tier(t).color;
   const tierName = (t) => FR.tier(t).name;
   const now = () => FR.now(S);
-  const save = () => FR.save(S);
+  const NOSAVE = 'Achtung: Dein Browser speichert den Fortschritt nicht.';
+  let saves = null; // speichert der Browser überhaupt?
+  const save = () => { const good = FR.save(S); if (saves && !good) toast(NOSAVE); saves = good; };
+  // Hat inzwischen ein anderes Fenster gespeichert, gilt dessen Stand
+  const adopt = () => { const s = FR.foreign() && FR.load(); if (!s) return false; S = s; return true; };
 
   function toast(text) {
     const t = document.createElement('div');
@@ -233,6 +237,7 @@
   function autoForgeStep() {
     if (!autoForge || battleOpen || $('#sheet') || S.pending) return; // pausiert, solange etwas anderes offen ist
     if (S.hammers <= 0) { stopAutoForge('Hämmer aufgebraucht'); return; }
+    adopt();
     const it = FR.forge(S);
     if (!it) { stopAutoForge(); return; }
     af.n++;
@@ -1279,6 +1284,7 @@
       if (finished) return;
       finished = true;
       cancelAnimationFrame(raf);
+      adopt();
       const res = onEnd(battle);
       save();
       setTimeout(() => showResult(res), 350);
@@ -1360,11 +1366,15 @@
   }
   const unlockedIds = () => FR.UNLOCKS.filter((u) => FR.isUnlocked(S, u.id)).map((u) => u.id);
 
+  // Derselbe Kampf wurde inzwischen in einem anderen Fenster gewertet: nicht noch einmal zählen
+  const counted = () => ({ win: false, title: 'Schon gewertet', next: null, body: '<p>Diesen Kampf hast du schon in einem anderen Fenster gemacht.</p>' });
+
   function fightStage() {
     if (battleOpen) return;
-    const b = FR.fightStage(S);
+    const b = FR.fightStage(S), stage = S.stage;
     const before = unlockedIds();
     runBattle(b, 'stage', (battle) => {
+      if (S.stage !== stage) return counted();
       const r = FR.resolveStage(S, battle);
       const ub = r.win ? unlockBox(before) : '';
       lastLoss = !r.win;
@@ -1391,6 +1401,7 @@
     if (!S.alliance || S.alliance.attempts <= 0 || battleOpen) return;
     const b = FR.bossBattle(S);
     runBattle(b, 'boss', (battle) => {
+      if (!S.alliance || S.alliance.attempts <= 0) return counted();
       const r = FR.attackBoss(S, battle);
       return { win: true, title: fmt(r.dmg) + ' Schaden', next: null, body: `<p>Dein Beitrag zum Bündnis-Boss. Noch ${S.alliance.attempts} Angriff${S.alliance.attempts === 1 ? '' : 'e'} heute.</p>` };
     });
@@ -1401,6 +1412,7 @@
     FR.ArenaServer.publish(S);
     const b = new FR.Battle(FR.buildSide(S), FR.snapshotSide(opp.snap), { seed: now() });
     runBattle(b, 'arena', (battle) => {
+      if (S.arena.tickets <= 0) return counted();
       const win = battle.winner === 0;
       const r = FR.arenaResult(S, opp, win);
       return { win, title: win ? 'Sieg' : 'Niederlage', body: `<p>Wertung ${r.gain > 0 ? '+' : ''}${r.gain} → ${S.arena.rating}</p>${win ? '<p class="muted small">+4 Kronen und Gold</p>' : ''}` };
@@ -1581,6 +1593,7 @@
     if (!b || b.disabled || battleOpen) return;
     const act = b.dataset.act, fn = ACTIONS[act];
     if (!fn) return;
+    adopt();
     const r = b.getBoundingClientRect(), from = { x: r.left + r.width / 2, y: r.top + r.height / 2 }, a = mark();
     const snd = act in SOUND ? SOUND[act] : 'click';
     if (FR.sfx && snd) FR.sfx.play(snd);
@@ -1626,7 +1639,7 @@
   let lastDay = null;
   function tickNow() {
     if (document.hidden) return; // im Hintergrund ruht das Spiel; beim Zurückkommen wird alles nachgeholt
-    const { ev, away } = FR.awayTick(S);
+    const other = adopt(), { ev, away } = FR.awayTick(S);
     if (away) awayInfo = !awayInfo ? away : { ...away, min: awayInfo.min + away.min, hammers: awayInfo.hammers + away.hammers, done: awayInfo.done.concat(away.done) };
     if (!away) for (const e of ev) {
       if (e.type === 'built') toast(FR.BUILDINGS[e.b].name + ' ist jetzt Stufe ' + e.lvl + '!');
@@ -1637,7 +1650,7 @@
     const dayChanged = lastDay !== S.day;
     lastDay = S.day;
     if (!battleOpen) {
-      if (ev.length || dayChanged) { renderTop(); renderNav(); if (!$('#sheet')) paint(); }
+      if (ev.length || dayChanged || other) { renderTop(); renderNav(); if (!$('#sheet')) paint(); }
       else renderTop();
       updateTimers();
       showAway();
@@ -1653,10 +1666,11 @@
     if (!S) S = FR.newState();
     awayInfo = FR.awayTick(S).away;
     lastDay = S.day;
+    save();
     window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => S);
     render();
     motes();
-    titleScreen(() => { renderTop(); setTimeout(() => { if (!showAway() && !S.login.claimed && !$('#sheet') && !battleOpen) questSheet(); }, 300); });
+    titleScreen(() => { renderTop(); if (!saves) toast(NOSAVE); setTimeout(() => { if (!showAway() && !S.login.claimed && !$('#sheet') && !battleOpen) questSheet(); }, 300); });
     setInterval(tickNow, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tickNow(); });
   }
@@ -1680,7 +1694,7 @@
         <h1>Fünf Reiche</h1><p>Helden · Kristalle · Bündnisse</p></div>
       <div class="t-load"><i></i></div>
       <button class="t-start">Tippe, um zu beginnen</button>
-      <small class="t-foot">Prototyp · Spielstand wird im Browser gespeichert</small>`;
+      <small class="t-foot">${saves ? 'Prototyp · Spielstand wird im Browser gespeichert' : NOSAVE}</small>`;
     app.appendChild(t);
     // Die Bilder der ersten Seite laden, solange das Titelbild steht; Antippen geht trotzdem jederzeit
     const look = champLook(), foes = FR.stageEnemies(S.stage).units.map((u) => `art/sprites/${u.heroId}.webp`);

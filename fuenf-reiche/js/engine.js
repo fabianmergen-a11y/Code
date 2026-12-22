@@ -868,7 +868,11 @@
     S.v = 2;
     return S;
   };
-  FR.save = function (S) { try { localStorage.setItem(FR.KEY, JSON.stringify(S)); } catch (e) { /* ohne Speicher spielbar */ } };
+  // Neben dem Spielstand steht, welches Fenster zuletzt gespeichert hat. Ist das Spiel doppelt offen, übernimmt das andere
+  // Fenster erst den neueren Stand (FR.foreign), statt ihn zu überschreiben. false = der Browser speichert nicht.
+  const ME = Math.random().toString(36).slice(2);
+  FR.save = function (S) { try { localStorage.setItem(FR.KEY, JSON.stringify(S)); localStorage.setItem(FR.KEY + '.von', ME); return true; } catch (e) { return false; } };
+  FR.foreign = function () { try { const w = localStorage.getItem(FR.KEY + '.von'); return !!w && w !== ME; } catch (e) { return false; } };
   FR.load = function () {
     try { const s = JSON.parse(localStorage.getItem(FR.KEY)); if (s && s.v === 1) FR.migrate(s); if (s && s.v === 2) return s; } catch (e) { /* neu starten */ }
     return null;

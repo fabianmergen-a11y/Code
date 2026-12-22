@@ -827,6 +827,9 @@
     "Amboss Stufe {0} → {1}": "Anvil level {0} → {1}",
     "Neu fürs Begleiter-Buch!": "New for the companion book!",
     "Das Ei liegt jetzt im {0} (Tab Held).": "The egg is now in the {0} (Hero tab).",
+    "Schon gewertet": "Already counted",
+    "Diesen Kampf hast du schon in einem anderen Fenster gemacht.": "You already fought this battle in another window.",
+    "Achtung: Dein Browser speichert den Fortschritt nicht.": "Warning: your browser is not saving your progress.",
     // Rangliste, Profilbild, Musik, Willkommen zurück, Alles abholen, Anführer-Auftritt
     "Rangliste": "Ranking",
     "Alle Spieler, geordnet nach Kampfkraft": "All players, sorted by power",
