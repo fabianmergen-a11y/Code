@@ -18,12 +18,13 @@
 
   // Aufstellung: Nahkämpfer vorne, Fernkämpfer dahinter, versetzt in der Tiefe, damit sich niemand verdeckt.
   // x = Abstand vom eigenen Rand in %, y = Tiefe (0.7 hinten bis 0.95 vorne). Kleine Gruppen stehen größer im Bild.
+  // Zwischen den Reihen bleibt Platz: Wer zuschlägt, soll sichtbar ein paar Schritte hinübergehen.
   const SPOTS = {
-    1: [[31, 0.86]],
-    2: [[34, 0.79], [18, 0.93]],
-    3: [[37, 0.74], [33, 0.94], [14, 0.83]],
-    4: [[38, 0.72], [36, 0.94], [18, 0.75], [15, 0.93]],
-    5: [[40, 0.71], [38, 0.94], [27, 0.82], [12, 0.72], [12, 0.94]],
+    1: [[22, 0.86]],
+    2: [[27, 0.78], [17, 0.94]],
+    3: [[31, 0.73], [26, 0.94], [13, 0.83]],
+    4: [[32, 0.72], [29, 0.94], [15, 0.77], [12, 0.93]],
+    5: [[34, 0.71], [32, 0.94], [24, 0.82], [11, 0.72], [11, 0.94]],
   };
   const BIG = [0, 1.24, 1.12, 1, 0.92, 0.86];
   function formation(units) {
@@ -32,14 +33,14 @@
     // Champion mit Begleiter: der Champion steht immer im Vordergrund, das Tier neben ihm
     if (n === 2 && list.some((u) => u.isPet)) {
       const pet = list.find((u) => u.isPet), hero = list.find((u) => u !== pet);
-      pos.set(hero, { x: 32, y: 0.84 }); pos.set(pet, { x: 13, y: 0.93 });
+      pos.set(hero, { x: 23, y: 0.83 }); pos.set(pet, { x: 12, y: 0.95 });
       return { pos, big: 1.2 };
     }
     // Anführer: groß in der Mitte vorn, sein Gefolge versetzt dahinter
     const chief = list.find((u) => FR.isLeader(u.heroId));
     if (chief) {
-      const rest = list.filter((u) => u !== chief), back = [[16, 0.77], [46, 0.74], [20, 0.71], [36, 0.7]];
-      pos.set(chief, { x: 30, y: 0.92 });
+      const rest = list.filter((u) => u !== chief), back = [[14, 0.77], [39, 0.74], [17, 0.71], [31, 0.7]];
+      pos.set(chief, { x: 26, y: 0.92 });
       rest.forEach((u, i) => { const [x, y] = back[rest.length === 1 ? 0 : i % 4]; pos.set(u, { x, y }); });
       return { pos, big: 1.04, chief };
     }
@@ -181,17 +182,25 @@
     }
     const striking = (u) => Math.max(0, (move[u.key] || 0) - now()); // holt gerade aus: weitere Treffer landen mit demselben Schlag
     const foot = (key) => { const e = node[key]; return { x: e.offsetLeft, y: e.offsetTop, w: Math.min(e.offsetWidth, e.offsetHeight * 0.62) }; };
-    // Nahkampf: hinlaufen, ausholen, zuschlagen, zurückspringen
+    // Wer im Nahkampf steht, bleibt beim Gegner, bis er eine Weile nicht mehr zuschlägt; dann geht er rückwärts nach Hause
+    const nah = {}, heim = {};
+    function bleib(u, t) { clearTimeout(heim[u.key]); heim[u.key] = setTimeout(() => { if (!arena.isConnected || !u.alive) return; nah[u.key] = null; G.heim(u.key, 1 / Math.min(speed, 4)); }, t); }
+    // Nahkampf: hingehen, ausholen, zuschlagen, stehen bleiben
     function blow(src, tgt, power, wait = 0) {
       const left = striking(src); if (left) return left;
-      const r = G.rig(src.key), k = G.unit(src.key), a = foot(src.key), b = foot(tgt.key), dir = src.side === 0 ? 1 : -1, thrust = !!(r && r.k === 'stich');
-      const dx = Math.max(6, (dir * (b.x - a.x) - b.w * (tgt.isBoss ? 0.3 : 0.12)) / k - G.reach(src.key, thrust)), dy = (b.y - a.y) / k + 1.5;
-      const jump = power || (r && r.still) || Math.random() < 0.16, color = src.isBoss ? '#ff5a4a' : src.weapon && FR.tierIdx(src.weapon) >= 2 ? FR.tier(src.weapon).color : FX_COLOR[src.nation] || '#ffe2a0';
-      const clip = src.isBoss ? (r ? C.stampf(r, dx, dy) : C.biss(dx * 0.8, dy, 'boss')) : !r ? C.biss(dx, dy) : thrust ? C.stich(r, dx, dy, jump ? 'sprung' : '') : C.hieb(r, dx, dy, jump ? 'sprung' : Math.random() < 0.62 ? 'hoch' : 'unten');
-      const hit = play(src, clip, { dx, dy, color: rgb(color), trail: power ? 0.95 : 0.7, ghost: power || jump ? rgb(color) : null }, wait);
-      later(wait + ms(60), () => vx.dust(a.x - dir * 6, a.y, 4, 10));
+      const r = G.rig(src.key), k = G.unit(src.key), a = foot(src.key), b = foot(tgt.key), dir = src.side === 0 ? 1 : -1, thrust = !!(r && r.k === 'stich'), geht = !!(r && r.q);
+      if (live(tgt)) { const z = G.ziel(tgt.key); b.x += z[0]; b.y += z[1]; } // dort, wo der Gegner gleich steht
+      // Schlagen mehrere auf denselben ein, stellen sie sich in der Tiefe versetzt auf
+      nah[src.key] = tgt.key; const platz = geht ? battle.sides[src.side].filter((u) => u.alive && u !== src && nah[u.key] === tgt.key).length : 0, tief = [3, -15, 17, -26][Math.min(platz, 3)];
+      let dx = Math.max(geht ? -60 : 6, (dir * (b.x - a.x) - b.w * (tgt.isBoss ? 0.3 : geht ? 0.2 : 0.12)) / k - G.reach(src.key, thrust) - (geht && platz ? 6 + platz * 3 : 0)), dy = (b.y - a.y) / k + (geht ? tief / k : 1.5);
+      if (geht) { const z = G.stand(src.key); if (Math.abs(dx - z.X) < 12 && Math.abs(dy - z.Y) < 10) { dx = z.X; dy = z.Y; } }
+      const jump = power || Math.random() < 0.06, color = src.isBoss ? '#ff5a4a' : src.weapon && FR.tierIdx(src.weapon) >= 2 ? FR.tier(src.weapon).color : FX_COLOR[src.nation] || '#ffe2a0';
+      const st = geht ? G.stand(src.key) : null, clip = src.isBoss ? (r ? C.stampf(r, dx, dy) : C.biss(dx * 0.8, dy, 'boss')) : !r ? C.biss(dx, dy) : thrust ? C.stich(r, st, dx, dy, jump ? 'sprung' : '') : C.hieb(r, st, dx, dy, jump ? 'sprung' : Math.random() < 0.64 ? 'hoch' : 'unten');
+      const hit = play(src, clip, { dx, dy, color: rgb(color), trail: power ? 0.95 : 0.7, ghost: power ? rgb(color) : null }, wait);
+      if (geht) bleib(src, hit + 1250 / Math.min(speed, 4));
+      later(wait + ms(60), () => vx.dust(a.x - dir * 6, a.y, 3, 8));
       later(Math.max(0, hit - 110), () => sfx('swing'));
-      if (jump || src.isBoss) later(hit, () => { const f = at(src.key, 1); if (src.isBoss) { vx.quake(b.x - dir * b.w * 0.2, b.y, '#ff6a4a', 80); sfx('quake'); } else vx.dust(f.x, b.y, 7, 26); });
+      if (jump || src.isBoss) later(hit, () => { const f = at(src.key, 1); if (src.isBoss) { vx.quake(b.x - dir * b.w * 0.2, b.y, '#ff6a4a', 80); sfx('quake'); } else vx.dust(f.x, f.y, 6, 22); });
       return hit;
     }
     // Schuss oder kleiner Zauber; liefert die Millisekunden bis zum Abschuss
@@ -220,7 +229,7 @@
     }
     function dodge(t) {
       const dir = t.side === 0 ? -1 : 1;
-      if (live(t)) { if (!t.isBoss) { G.over(t.key, C.ausweichen(), ms(420)); const f = at(t.key, 1); vx.dust(f.x, f.y, 3, 8); } } else node[t.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: `translateX(${dir * 16}px)`, offset: 0.4 }, { transform: 'none' }], { duration: ms(300) });
+      if (live(t)) { if (!t.isBoss) { const r = G.rig(t.key); if (r) G.over(t.key, C.ausweichen(r), ms(420)); else G.over(t.key, C.tierTreffer(1.4), ms(330)); const f = at(t.key, 1); vx.dust(f.x, f.y, 3, 8); } } else node[t.key].querySelector('.mv').animate([{ transform: 'none' }, { transform: `translateX(${dir * 16}px)`, offset: 0.4 }, { transform: 'none' }], { duration: ms(300) });
       float(t.key, 'Verfehlt', 'miss');
       sfx('miss');
     }

@@ -9,10 +9,10 @@ float seg(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/
 float teil(){float dA=min(seg(vr,a0,a1),seg(vr,a1,a2));if(sr>0.&&dA<7.&&length(vr-a2)>3.6){float e=smoothstep(sr-.3,sr+.3,seg(vr,w0,w1));return pt<1.5?e:1.-e;}float dB=two>.5?min(seg(vr,b0,b1),seg(vr,b1,b2)):99.,dW=min(min(seg(vr,w0,a2),seg(vr,a2,w1))*.9,length(vr-a2)-3.6);if(two>.5)dW=min(dW,length(vr-b2)-3.6);if(two>1.5)dW=99.;
 float m=pt<1.5?min(dB,dW)-dA:pt<2.5?min(dA,dW)-dB:min(dA,dB)-dW;return clamp((m+1.3)*1.6,0.,1.);}
 void main(){
-if(mode>5.5){float s=0.;for(int i=0;i<12;i++){float w=float(i)*.5236;vec2 d=vec2(cos(w),sin(w))*rad;s+=texture2D(tx,vt+d).a+texture2D(tx,vt+d*.55).a*1.3;}s=min(1.,s/15.);if(pt>.5)s*=teil();gl_FragColor=vec4(tint.rgb*s*al,0.);return;}
+if(mode>5.5){float q=pt>.5?teil():texture2D(tx,vt).a>.985?0.:1.;float s=0.;if(q>.004)for(int i=0;i<12;i++){float w=float(i)*.5236;vec2 d=vec2(cos(w),sin(w))*rad;s+=texture2D(tx,vt+d).a+texture2D(tx,vt+d*.55).a*1.3;}s=min(1.,s/15.)*q;gl_FragColor=vec4(tint.rgb*s*al,0.);return;}
 if(mode>4.5){float k=vr.x;gl_FragColor=vec4(mix(tint.rgb,vec3(1.),vr.y*vr.y*vr.y*.9)*al*k*k*smoothstep(0.,.5,vr.y),0.);return;}
 if(mode>3.5){float d=length(vr);float s=1.-smoothstep(0.,1.,d);s*=s;float g=smoothstep(.35,.7,d)*(1.-smoothstep(.7,1.,d));gl_FragColor=vec4(tint.rgb*g*tint.a,s*al);return;}
-vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.rgb,tint.rgb*c.a,tint.a);gl_FragColor=c*al;}`;
+vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.rgb,tint.rgb*c.a,tint.a);gl_FragColor=c*al;}`;
   let gl, cv, U, buf, broken = false;
   const figs = new Map(), files = new Map(); // geladene Figuren und Atlanten
   const N = 6; // Zahlen je Eckpunkt: x, y, u, v, Ruhelage x, y
@@ -78,6 +78,20 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
     return { pts, tri };
   }
 
+  // Netz eines Beins. Jeder Punkt merkt sich seinen Abstand von Knie und Knöchel; am Gelenk wird der Winkel überblendet, nicht der Ort.
+  // So bleibt das Bein überall gleich dick und gleich lang und knickt nur im Knie
+  function beinnetz(b, q, u, uv, keep) {
+    const [, , pw, ph, dx, dy] = q, G = 3, m = grid(dx / u - G, dy / u - G, (dx + pw) / u + G, (dy + ph) / u + G, 2.6, keep), [h, n, a] = b.n, nrm = (x, y) => { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
+    const d1 = nrm(n[0] - h[0], n[1] - h[1]), d2 = nrm(a[0] - n[0], a[1] - n[1]), bs = nrm(d1[0] + d2[0], d1[1] + d2[1]), lang = (x, y, d, k) => { const s = (x * d[0] + y * d[1]) * (k - 1); return [x + d[0] * s, y + d[1] * s]; };
+    m.leg = new Float32Array(m.pts.length * 6);
+    m.pts.forEach(([x, y], i) => {
+      const kx = x - n[0], ky = y - n[1], ax = x - a[0], ay = y - a[1], w1 = sm(-3.4, 3.4, kx * bs[0] + ky * bs[1]), al = ax * d2[0] + ay * d2[1], qu = Math.abs(ax * d2[1] - ay * d2[0]), w2 = w1 < 1 ? 0 : Math.max(sm(-2.2, 1.6, al), sm(4, 6.5, qu) * sm(-10, -5, al));
+      const p1 = lang(kx, ky, d1, b.k1), p2 = lang(kx, ky, d2, b.k2), q2 = lang(ax, ay, d2, b.k2);
+      m.leg.set([w1, w2, mix(p1[0], p2[0], w1), mix(p1[1], p2[1], w1), mix(q2[0], ax, w2), mix(q2[1], ay, w2)], i * 6);
+    });
+    m.uv = m.pts.map(([x, y]) => uv(x, y)); return m;
+  }
+
   // Bild + Ausschnitte laden, zu einer Textur zusammensetzen, Netze bauen
   const loading = new Map();
   function figure(id, src, rig, flip) { // dieselbe Figur nie zweimal gleichzeitig bauen
@@ -89,21 +103,24 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
     const at = rig && rig.f ? load(`art/rig/${rig.f}.webp`) : null; if (at) at.catch(() => {}); const img = await load(src), pack = at && await at;
     if (!gl) throw new Error('kein WebGL');
     const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, u = H / 100, M = Math.ceil(5 * u), p = (rig && rig.p) || [0, 0, 0], arm = p[1], shd = p[2];
-    // Aufbau der Textur: Körper oben links, Waffenarm und Schild rechts daneben
-    const colW = Math.max(arm ? arm[2] : 0, shd ? shd[2] : 0), w = W + 2 * M + (colW ? colW + 2 * M : 0), h = Math.max(H + 2 * M, (arm ? arm[3] + 2 * M : 0) + (shd ? shd[3] + 2 * M : 0));
+    // Aufbau der Textur: Körper oben links, alle anderen Teile in Reihen rechts daneben
+    const all = rig && rig.q ? [...p, ...rig.q] : p, parts = all.map((q, i) => ({ q, i })).filter((e) => e.i && e.q).sort((a, b) => b.q[3] - a.q[3]), colW = Math.max(0, ...parts.map((e) => e.q[2]), parts.length > 2 ? Math.round(W * 0.75) : 0) + 2 * M, spot = []; let cx = 0, cy = 0, row = 0;
+    for (const { q, i } of parts) { const pw = q[2] + 2 * M, ph = q[3] + 2 * M; if (cx + pw > colW) { cx = 0; cy += row; row = 0; } spot[i] = [W + 2 * M + cx + M, cy + M]; cx += pw; row = Math.max(row, ph); }
+    const w = W + 2 * M + (parts.length ? colW : 0), h = Math.max(H + 2 * M, cy + row);
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h;
     // Bilder, die nach links schauen, gespiegelt ablegen: im Netz blicken alle nach rechts
     if (flip) { g.save(); g.translate(W + 2 * M, 0); g.scale(-1, 1); g.drawImage(img, M, M); g.restore(); } else g.drawImage(img, M, M);
     if (p[0]) { const [sx, sy, pw, ph, dx, dy] = p[0]; g.clearRect(M + dx, M + dy, pw, ph); g.drawImage(pack, sx, sy, pw, ph, M + dx, M + dy, pw, ph); }
-    const ax = W + 3 * M, sy0 = (arm ? arm[3] + 2 * M : 0) + M;
-    if (arm) g.drawImage(pack, arm[0], arm[1], arm[2], arm[3], ax, M, arm[2], arm[3]);
-    if (shd) g.drawImage(pack, shd[0], shd[1], shd[2], shd[3], ax, sy0, shd[2], shd[3]);
-    for (const b of [img, pack]) if (b && b.close) b.close();
+    for (const { q, i } of parts) g.drawImage(pack, q[0], q[1], q[2], q[3], spot[i][0], spot[i][1], q[2], q[3]);
+    const uvP = (i) => (x, y) => [(x * u - all[i][4] + spot[i][0]) / w, (y * u - all[i][5] + spot[i][1]) / h];
+    // grobe Sichtbarkeitskarte des Rocks: nur dort liegt er über den Beinen
+    const gw = Math.ceil(W / u), gh = 100, karte = (draw) => { const mc = document.createElement('canvas'), mg = mc.getContext('2d', { willReadFrequently: true }); mc.width = gw; mc.height = gh; draw(mg); return mg.getImageData(0, 0, gw, gh).data; };
+    const sicht = (q, rand) => { const d = karte((mg) => mg.drawImage(pack, q[0], q[1], q[2], q[3], q[4] / u, q[5] / u, q[2] / u, q[3] / u)); return (x0, y0, x1, y1) => { for (let y = Math.max(0, Math.floor(y0 - rand)); y <= Math.min(gh - 1, y1 + rand); y++) for (let x = Math.max(0, Math.floor(x0 - rand)); x <= Math.min(gw - 1, x1 + rand); x++) if (d[(y * gw + x) * 4 + 3] > 8) return true; return false; }; };
+    const starr = (q, i, G) => { const uv = uvP(i), m = grid(q[4] / u - G, q[5] / u - G, (q[4] + q[2]) / u + G, (q[5] + q[3]) / u + G, 6, sicht(q, 3)); m.uv = m.pts.map(([x, y]) => uv(x, y)); return m; }; // starres Teil ohne die leeren Ecken
+    const vorn = all[3] ? sicht(all[3], 1) : null;
     // grobe Sichtbarkeitskarte des Körpers, 1 Feld = 1 Einheit
-    const gw = Math.ceil(W / u), gh = 100, mc = document.createElement('canvas'), mg = mc.getContext('2d', { willReadFrequently: true }); mc.width = gw; mc.height = gh;
-    mg.drawImage(c, M, M, gw * u, H, 0, 0, gw, gh);
-    const px = mg.getImageData(0, 0, gw, gh).data, mask = new Uint8Array(gw * gh); let left = gw, right = 0;
-    for (let i = 0; i < mask.length; i++) if (px[i * 4 + 3] > 40) { mask[i] = 1; if (i > gw * 90) { left = Math.min(left, i % gw); right = Math.max(right, i % gw); } }
+    const px = karte((mg) => mg.drawImage(c, M, M, gw * u, H, 0, 0, gw, gh)), mask = new Uint8Array(gw * gh); let left = gw, right = 0;
+    for (let i = 0; i < mask.length; i++) if (px[i * 4 + 3] > 40) { mask[i] = 1; if (i > gw * 90 && !(rig && rig.q)) { left = Math.min(left, i % gw); right = Math.max(right, i % gw); } }
     const seen = (x0, y0, x1, y1) => { for (let y = Math.max(0, Math.floor(y0 - 3)); y <= Math.min(gh - 1, y1 + 3); y++) for (let x = Math.max(0, Math.floor(x0 - 3)); x <= Math.min(gw - 1, x1 + 3); x++) if (mask[y * gw + x]) return true; return false; };
     const f = { id, W: W / u, u, tw: w, th: h, M, foot: [left, right], rig: rig && rig.k ? P.prep(rig) : null, wild: rig && !rig.k ? rig : {} };
     const uvB = (x, y) => [(x * u + M) / w, (y * u + M) / h];
@@ -111,22 +128,42 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
     const r = f.rig;
     if (r) {
       const own = r.k === 'haende' || (r.k === 'koloss' && !arm) || r.nurhand, kol = r.k === 'koloss', toe = (l) => [l[2][0] + 3, l[2][1] + 4], hand = (q) => { const [, e, k] = q, d = Math.hypot(k[0] - e[0], k[1] - e[1]) || 1; return [k[0] + ((k[0] - e[0]) / d) * 4, k[1] + ((k[1] - e[1]) / d) * 4]; };
-      const bones = [[B.pelvis, r.L[0], r.R[0], 5], [B.chest, r.ch, r.nk, 7], [B.chest, r.A[0], r.B[0], 3], [B.head, r.nk, r.hd, 6], [B.tl, r.L[0], r.L[1], 3], [B.sl, r.L[1], r.L[2], 3], [B.fl, r.L[2], toe(r.L), 2], [B.tr, r.R[0], r.R[1], 3], [B.sr, r.R[1], r.R[2], 3], [B.fr, r.R[2], toe(r.R), 2]];
+      if (r.q) f.foot = [Math.min(r.L[2][0], r.R[2][0]) - 4, Math.max(r.L[2][0], r.R[2][0]) + 7];
+      const bones = [[B.pelvis, r.L[0], r.R[0], 5], [B.chest, r.ch, r.nk, 7], [B.chest, r.A[0], r.B[0], 3], [B.head, r.nk, r.hd, 6]];
+      if (!r.q) bones.push([B.tl, r.L[0], r.L[1], 3], [B.sl, r.L[1], r.L[2], 3], [B.fl, r.L[2], toe(r.L), 2], [B.tr, r.R[0], r.R[1], 3], [B.sr, r.R[1], r.R[2], 3], [B.fr, r.R[2], toe(r.R), 2]);
       if (own) bones.push([B.ua, r.A[0], r.A[1], 2], [B.fa, r.A[1], r.A[2], 2], [B.wp, r.A[2], hand(r.A), 2]);
       if (own || !(r.two || kol)) bones.push([B.ub, r.B[0], r.B[1], 2], [B.fb, r.B[1], r.B[2], 2], [B.hb, r.B[2], hand(r.B), 2]);
       if (shd && r.sc) bones.push([B.sh, r.sc, r.sc, Math.min(shd[2], shd[3]) / u * 0.42]); // was hinter dem Schild liegt, wandert mit ihm
       Object.assign(body, weights(mask, gw, gh, bones, body.pts));
+      if (r.q) {
+        const hy = (r.L[0][1] + r.R[0][1]) / 2, xl = r.L[0][0], xr = Math.max(xl + 4, r.R[0][0]);
+        // Unterhalb der Hüfte hängt der Stoff an beiden Oberschenkeln, links mehr am linken, rechts mehr am rechten
+        body.pts.forEach(([x, y], i) => {
+          const j = i * 4; let own2 = 0; for (let n = j; n < j + 4; n++) if (body.bi[n] <= B.chest) own2 += body.bw[n];
+          const k = sm(hy, hy + 15, y) * 0.92 * own2; if (k < 0.02) return; const q = sm(xl - 3, xr + 3, x);
+          for (let n = j; n < j + 2; n++) body.bw[n] *= 1 - k; const rest = body.bw[j] + body.bw[j + 1] || 1; for (let n = j; n < j + 2; n++) body.bw[n] *= (1 - k) / rest;
+          body.bi[j + 2] = B.tl; body.bw[j + 2] = k * (1 - q); body.bi[j + 3] = B.tr; body.bw[j + 3] = k * q;
+        });
+        // Was am Rand des Schilds noch vom Schild stammt, hängt ganz an ihm
+        if (shd && r.sc) {
+          const d = karte((mg) => mg.drawImage(pack, shd[0], shd[1], shd[2], shd[3], shd[4] / u, shd[5] / u, shd[2] / u, shd[3] / u)), rand = (x, y) => { let m = 9; for (let j = Math.max(0, Math.floor(y - 5)); j <= Math.min(gh - 1, y + 5); j++) for (let i = Math.max(0, Math.floor(x - 5)); i <= Math.min(gw - 1, x + 5); i++) if (d[(j * gw + i) * 4 + 3] > 120) m = Math.min(m, Math.hypot(i + 0.5 - x, j + 0.5 - y)); return m; };
+          body.pts.forEach(([x, y], i) => { const k = 1 - sm(2.5, 5, rand(x, y)), j = i * 4; if (k <= 0) return; let n = 0; for (let q = 1; q < 4; q++) if (body.bw[j + q] < body.bw[j + n]) n = q; for (let q = 0; q < 4; q++) body.bw[j + q] *= 1 - k; body.bi[j + n] = B.sh; body.bw[j + n] = k; let sum = 0; for (let q = 0; q < 4; q++) sum += body.bw[j + q]; for (let q = 0; q < 4; q++) body.bw[j + q] /= sum || 1; });
+        }
+        if (vorn) { const tri = []; for (let i = 0; i < body.tri.length; i += 6) { const a = body.pts[body.tri[i]], e = body.pts[body.tri[i + 5]], d = body.pts[body.tri[i + 4]]; if (vorn(a[0], a[1], d[0], d[1])) for (let n = 0; n < 6; n++) tri.push(body.tri[i + n]); } const uv = uvP(3); f.front = { pts: body.pts, tri, uv: body.pts.map(([x, y]) => uv(x, y)), wie: body }; }
+        f.legs = r.bein.map((b) => beinnetz(b, all[4 + b.von], u, uvP(4 + b.von), sicht(all[4 + b.von], 3)));
+      }
       if (arm) {
-        const [, , pw, ph, dx, dy] = arm, uv = (x, y) => [(x * u - dx + ax) / w, (y * u - dy + M) / h], x0 = dx / u, y0 = dy / u, x1 = (dx + pw) / u, y1 = (dy + ph) / u;
+        const [, , pw, ph, dx, dy] = arm, uv = uvP(1), x0 = dx / u, y0 = dy / u, x1 = (dx + pw) / u, y1 = (dy + ph) / u;
         const seg = (x, y, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1); return Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t); };
         const lim = kol ? 24 : 13, limb = (q, bu, bf) => { const m = grid(x0, y0, x1, y1, 3, (a, b, c2, d) => { const x = (a + c2) / 2, y = (b + d) / 2; return Math.min(seg(x, y, q[0], q[1]), seg(x, y, q[1], q[2])) < lim; }); m.uv = m.pts.map(([x, y]) => uv(x, y)); m.bi = []; m.bw = []; m.loose = m.pts.map(() => 0); for (const [x, y] of m.pts) { const a = 1 / (seg(x, y, q[0], q[1]) + 0.8) ** 4, b = 1 / (seg(x, y, q[1], q[2]) + 0.8) ** 4; m.bi.push(bu, bf, 0, 0); m.bw.push(a / (a + b), b / (a + b), 0, 0); } return m; };
         if (!own) { f.armA = limb(r.A, B.ua, B.fa); if (r.two || kol) f.armB = limb(r.B, B.ub, B.fb); }
         const G = 4; // Rand fürs Leuchten
-        if (!kol) { f.weapon = { pts: [[x0 - G, y0 - G], [x1 + G, y0 - G], [x0 - G, y1 + G], [x1 + G, y1 + G]], tri: [0, 1, 2, 1, 3, 2] }; f.weapon.uv = f.weapon.pts.map(([x, y]) => uv(x, y)); }
+        if (!kol) f.weapon = starr(arm, 1, G);
         f.lines = [r.A[0], r.A[1], r.A[2], r.B[0], r.B[1], r.B[2], ...(r.wl || [r.u || r.A[2], r.t || r.A[2]])];
       }
-      if (shd) { const [, , pw, ph, dx, dy] = shd, G = 4, x0 = dx / u - G, y0 = dy / u - G, x1 = (dx + pw) / u + G, y1 = (dy + ph) / u + G, uv = (x, y) => [(x * u - dx + ax) / w, (y * u - dy + sy0) / h]; f.shield = { pts: [[x0, y0], [x1, y0], [x0, y1], [x1, y1]], tri: [0, 1, 2, 1, 3, 2] }; f.shield.uv = f.shield.pts.map(([x, y]) => uv(x, y)); }
+      if (shd) f.shield = starr(shd, 2, 4);
     }
+    for (const b of [img, pack]) if (b && b.close) b.close();
     f.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, f.tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
     const two = window.WebGL2RenderingContext && gl instanceof WebGL2RenderingContext;
@@ -174,7 +211,7 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
     api.add = async (key, o) => { // o: el, id, src, rig, side, flip, boss, beast, glow, shadow
       const f = await figure(o.id, o.src, o.rig, o.flip);
       if (cur !== api) return;
-      const s = Object.assign({ f, key, pose: P.zero(), clip: null, over: [], t: 0, ph: (n++ * 1.7) % 6.28, dir: o.side === 0 ? 1 : -1, face: o.side === 0 ? 1 : -1, alpha: 1, flash: -9, lag: 0, vx: 0, M: [] }, o);
+      const s = Object.assign({ f, key, pose: P.zero(), clip: null, over: [], t: 0, uhr: 0, plan: P.stand(), ph: (n++ * 1.7) % 6.28, dir: o.side === 0 ? 1 : -1, face: o.side === 0 ? 1 : -1, alpha: 1, flash: -9, lag: 0, vx: 0, M: [] }, o);
       s.pose.lean = s.pose.head = s.pose.run = s.pose.rear = 0;
       list.set(key, s); place(s); s.el.classList.add('gl');
     };
@@ -186,17 +223,28 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
     api.reach = (k, thrust) => {
       const { f } = list.get(k), r = f.rig; if (!r) return f.W * 0.38;
       const w = r.t && r.k !== 'haende' ? Math.hypot(r.t[0] - r.A[2][0], r.t[1] - r.A[2][1]) : 0;
+      if (r.q) return Math.max(34, r.A[0][0] - f.W / 2 + r.al * 1.06 + w * (thrust ? 0.9 : 0.8) + 9); // mit dem vorderen Drittel der Klinge treffen, nicht mit dem Griff
       return r.A[0][0] - f.W / 2 + r.al * (thrust ? 1.05 : 0.92) + w * (thrust ? 0.85 : 0.62) + 8;
     };
-    api.off = (k) => { const s = list.get(k); return s ? [s.dir * s.pose.mx * s.k, s.pose.my * s.k] : [0, 0]; };
+    api.off = (k) => { const s = list.get(k); return s ? [s.dir * s.pose.mx * s.k, (s.pose.my + s.pose.mz) * s.k] : [0, 0]; };
+    // Wo steht der Kämpfer gerade (Einheiten vom Heimatplatz), und wo wird er nach der laufenden Schrittfolge stehen (Pixel, wie auf der Bühne)
+    const beine = (s) => !!(s && s.f.rig && s.f.rig.q);
+    api.stand = (k) => { const s = list.get(k), q = P.lage(s.plan, s.uhr - s.plan.t0); q.X = s.plan.X; q.Y = s.plan.Y; return q; };
+    api.ziel = (k) => { const s = list.get(k); return beine(s) ? [s.dir * s.plan.X * s.k, s.plan.Y * s.k] : [0, 0]; };
+    const plane = (s, make, v) => { const q = P.lage(s.plan, s.uhr - s.plan.t0); q.X = s.plan.X; q.Y = s.plan.Y; const pl = make(q, v); pl.t0 = s.uhr; s.vor = s.plan; s.plan = pl; };
+    // zurück auf den Heimatplatz, rückwärts und mit Blick zum Gegner; v = Zeitmaß
+    api.heim = (k, v) => { const s = list.get(k); if (!beine(s) || s.dead) return; plane(s, (q) => P.gang(q, 0, 0, (0.26 + Math.hypot(q.x, q.y) * 0.0075) * v, { v }), v); };
 
     // Bewegung starten; d = Dauer in ms. Liefert die Zeit bis zum Treffer in ms.
-    api.play = (k, clip, d, o) => { const s = list.get(k); if (!s || s.dead) return 0; s.from = Object.assign({}, s.pose); s.clip = clip; s.ct = 0; s.cd = d; s.opt = o || {}; return d * (clip.hit || 0.5); };
-    api.over = (k, clip, d) => { const s = list.get(k); if (!s || s.dead) return; s.over = s.over.filter((q) => q.t < q.d * 0.5).slice(-1); s.over.push({ clip, t: 0, d }); };
+    api.play = (k, clip, d, o) => { const s = list.get(k); if (!s || s.dead) return 0; s.from = beine(s) ? posed(s, 0, P.zero(), true) : Object.assign({}, s.pose); if (clip.weg && beine(s)) plane(s, clip.weg, d / clip.d); s.clip = clip; s.ct = 0; s.cd = d; s.opt = o || {}; return d * (clip.hit || 0.5); };
+    api.over = (k, clip, d) => { const s = list.get(k); if (!s || s.dead) return; s.over = s.over.filter((q) => q.t < q.d * 0.5).slice(-1); s.over.push({ clip, t: 0, d }); if (clip.weg && beine(s) && !s.clip && s.uhr > s.plan.t0 + s.plan.d) plane(s, clip.weg, d / clip.d); };
     api.flash = (k, c, a = 0.7) => { const s = list.get(k); if (s) { s.flash = 1; s.fa = a; s.fc = c || [1, 1, 1]; } };
     api.freeze = (k, d) => { const s = list.get(k); if (s) s.stop = Math.max(s.stop || 0, d / 1000); };
     api.die = (k, clip, d) => { const s = list.get(k); if (!s || s.dead) return; api.play(k, clip, d); s.dead = true; s.over = []; };
-    api.walk = (k, px, d) => { const s = list.get(k); if (s) s.walk = { px, t: 0, d }; };
+    api.walk = (k, px, d) => {
+      const s = list.get(k); if (!s) return; if (!beine(s)) { s.walk = { px, t: 0, d }; return; }
+      const x = -px / s.k; s.plan = P.gang({ x, y: 0, l: [x, 0, 0], r: [x, 0, 0] }, 0, 0, d / 1000, { max: s.f.rig.robe >= 0.6 ? 44 : 66, an: 0.02, ab: 0.4 }); s.plan.t0 = s.uhr; s.vor = null;
+    };
     // Millisekunden bis zum Treffer der laufenden Bewegung (0 = schon vorbei)
     api.toHit = (k) => { const s = list.get(k); return s && s.clip ? Math.max(0, s.cd * (s.clip.hit || 0) - s.ct * 1000) : 0; };
     let rate = 1, rateT = 0; // kurze Zeitlupe
@@ -204,43 +252,45 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
     api.busy = (k) => { const s = list.get(k); return !!(s && s.clip); };
     // Ort der Waffenspitze (oder der Handfläche) in Bühnen-Pixeln
     api.tip = (k) => { const s = list.get(k), r = s && s.f.rig; if (!s) return null; if (!r) return toPx(s, app(root(s, s.pose), ...beast(s.f, s.pose, s.f.W * 0.8, 38, s.t, s.ph))); if (!s.R) return toPx(s, r.t || r.A[2]); const q = r.t || r.A[2]; return toPx(s, app(mul(s.R, s.M[B.wp]), q[0], q[1])); };
-    api.root = (k) => { const s = list.get(k); return s ? [s.x + s.dir * (s.pose.mx || 0) * s.k, s.y + (s.pose.my || 0) * s.k] : null; };
+    api.root = (k) => { const s = list.get(k); return s ? [s.x + s.dir * (s.pose.mx || 0) * s.k, s.y + ((s.pose.my || 0) + s.pose.mz) * s.k] : null; };
 
     const toPx = (s, q) => [s.x + s.face * (q[0] - s.f.W / 2) * s.k, s.y + (q[1] - 100) * s.k];
-    const root = (s, p) => { const px = s.f.rig ? s.f.rig.pv[0] : s.f.W / 2, m = s.face === s.dir ? 1 : -1; return turn(p.rr * m, px, 98, px + p.mx * m, 98 + p.my, 1 + p.sx, 1 + p.sy); };
+    const root = (s, p) => { const px = s.f.rig ? s.f.rig.pv[0] : s.f.W / 2, m = s.face === s.dir ? 1 : -1; return turn(p.rr * m, px, 98, px + p.mx * m, 98 + p.my + (p.mz || 0), 1 + p.sx, 1 + p.sy); };
 
     // Pose eines Kämpfers zum Zeitpunkt dt Sekunden vor jetzt
-    function posed(s, back, p) {
+    function posed(s, back, p, roh) { // roh: nur die Haltung aus dem Ablauf, ohne Schritte und Atmen
       for (const c in p) p[c] = 0;
       const t = s.t - back, r = s.f.rig, q = s.ph;
       let idle = s.dead ? 0 : 1;
       if (s.clip) {
         const k = clamp((s.ct - back) / (s.cd / 1000), 0, 1); P.sample(s.clip.tr, k, p);
         idle *= 1 - sm(0, 0.12, k) * (1 - sm(0.9, 1, s.clip.stay ? 0 : k)) * 0.8;
-        const f = s.from && !s.clip.stay || s.from ? 1 - sm(0, 0.09, s.ct - back) : 0;
+        const f = s.from ? 1 - sm(0, 0.11, s.ct - back) : 0;
         if (f > 0) for (const c in s.from) if (c !== 'mx' && c !== 'my') p[c] = mix(p[c] || 0, s.from[c], f);
-        const f2 = s.from ? 1 - sm(0, 0.42, k) : 0; if (f2 > 0) { p.mx = mix(p.mx, s.from.mx, f2); p.my = mix(p.my, s.from.my, f2); }
+        const f2 = s.from && !beine(s) ? 1 - sm(0, 0.42, k) : 0; if (f2 > 0) { p.mx = mix(p.mx, s.from.mx, f2); p.my = mix(p.my, s.from.my, f2); }
       }
+      if (roh) return p;
       if (idle) {
         const b = Math.sin(t * 2.3 + q), b2 = Math.sin(t * 1.15 + q);
         if (r) { p.breath += 0.011 * b * idle; p.py += 0.55 * b * idle; p.cr += (0.9 * b2 + 0.4) * idle; p.hd += (0.8 * Math.sin(t * 1.3 + q + 1) - 0.9 * b2) * idle; p.ha += 1.6 * Math.sin(t * 2.3 + q - 0.7) * idle; p.wa += 1.4 * Math.sin(t * 2.3 + q - 1.1) * idle; p.ba += 1.6 * b * idle; p.gy += 0.5 * b * idle; p.gr += 0.6 * b2 * idle; }
         else { p.sy += 0.016 * b * idle; p.sx -= 0.01 * b * idle; p.head = (p.head || 0) + 1.4 * b2 * idle; }
       }
       for (const o of s.over) { const a = P.sample(o.clip.tr, clamp(o.t / (o.d / 1000), 0, 1), {}); for (const c in a) p[c] = (p[c] || 0) + a[c]; }
+      if (beine(s)) { const c = s.uhr - back, pl = c < s.plan.t0 && s.vor ? s.vor : s.plan; P.lauf(pl, c - pl.t0, p); }
       if (s.walk) { // Einmarsch
         const w = s.walk, k = clamp(w.t / (w.d / 1000), 0, 1), e = 1 - (1 - k) ** 1.7, go = 1 - sm(0.82, 1, k), a = w.t * 15 + q;
         p.mx -= (w.px / s.k) * (1 - e);
-        if (r) { const st = Math.sin(a), c = Math.cos(a), l = 9 * go; p.lx += st * l; p.rx -= st * l; p.ly -= Math.max(0, c) * 7 * go; p.ry -= Math.max(0, -c) * 7 * go; p.py += (1 - Math.abs(st)) * 2 * go; p.cr += (5 + st * 2) * go; p.hd -= 3 * go; p.ha += st * 6 * go; p.ba -= st * 9 * go; p.my -= Math.abs(c) * 2.5 * go; } else { p.run = Math.sin(a) * go; p.my -= Math.abs(Math.cos(a)) * 6 * go; p.lean = 5 * go; }
+        if (r) { const st = Math.sin(a), c = Math.cos(a), l = 9 * go; p.lx += st * l; p.rx -= st * l; p.ly -= Math.max(0, c) * 7 * go; p.ry -= Math.max(0, -c) * 7 * go; p.cr += (5 + st * 2) * go; p.ba -= st * 9 * go; } else { p.run = Math.sin(a) * go; p.my -= Math.abs(Math.cos(a)) * 6 * go; p.lean = 5 * go; }
       }
       return p;
     }
 
-    // Eckpunkte eines Netzes verformen und zeichnen
+    // Eckpunkte eines Netzes verformen und zeichnen. nr: laufende Nummer der gezeichneten Figur, damit Leuchtrand und Bild dieselbe Verformung nutzen
+    let nr = 0;
     function skin(s, m, mode, pt, R, M, o) {
-      const cnt = m.tri.length; if (cnt * N > data.length) data = new Float32Array(cnt * N * 2);
-      const f = s.f, k = s.k, fx = s.face * k, ox = s.x - s.face * (f.W / 2) * k, oy = s.y - 100 * k, X = m.X || (m.X = new Float32Array(m.pts.length * 2)), t = s.t;
+      const f = s.f, k = s.k, fx = s.face * k, ox = s.x - s.face * (f.W / 2) * k, oy = s.y - 100 * k, X = m.wie ? m.wie.X : m.X || (m.X = new Float32Array(m.pts.length * 2)), t = s.t;
       const T = o.rigid ? mul(R, o.rigid) : null;
-      for (let i = 0; i < m.pts.length; i++) {
+      if (!m.wie && m.nr !== nr) for (let i = 0; i < m.pts.length; i++) {
         const [x, y] = m.pts[i]; let a, b;
         if (T) { a = T[0] * x + T[2] * y + T[4]; b = T[1] * x + T[3] * y + T[5]; } else {
           let u, v;
@@ -253,6 +303,19 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
         }
         X[i * 2] = ox + a * fx; X[i * 2 + 1] = oy + b * k;
       }
+      m.nr = nr; raus(m, X, mode, pt);
+    }
+    // Ein Bein: Oberschenkel und Unterschenkel starr, nur im Knie und im Knöchel gebogen
+    function bein(s, m, q, mode, R) {
+      const f = s.f, k = s.k, fx = s.face * k, ox = s.x - s.face * (f.W / 2) * k, oy = s.y - 100 * k, X = m.X || (m.X = new Float32Array(m.pts.length * 2)), g = m.leg, rad = Math.PI / 180, [kx, ky] = q.K;
+      if (m.nr !== nr) for (let i = 0, j = 0; i < m.pts.length; i++, j += 6) {
+        const w1 = g[j], w2 = g[j + 1], an = (w2 > 0 ? mix(q.s, q.f, w2) : mix(q.t, q.s, w1)) * rad, c = Math.cos(an), n2 = Math.sin(an), x = w2 > 0 ? g[j + 4] : g[j + 2], y = w2 > 0 ? g[j + 5] : g[j + 3], a = (w2 > 0 ? q.x : kx) + c * x - n2 * y, b = (w2 > 0 ? q.y : ky) + n2 * x + c * y;
+        X[i * 2] = ox + (R[0] * a + R[2] * b + R[4]) * fx; X[i * 2 + 1] = oy + (R[1] * a + R[3] * b + R[5]) * k;
+      }
+      m.nr = nr; raus(m, X, mode, 0);
+    }
+    function raus(m, X, mode, pt) {
+      const cnt = m.tri.length; if (cnt * N > data.length) data = new Float32Array(cnt * N * 2);
       let d = 0;
       for (let i = 0; i < cnt; i++) { const j = m.tri[i]; data[d++] = X[j * 2]; data[d++] = X[j * 2 + 1]; data[d++] = m.uv[j][0]; data[d++] = m.uv[j][1]; data[d++] = m.pts[j][0]; data[d++] = m.pts[j][1]; }
       gl.uniform1f(U.mode, mode); gl.uniform1f(U.pt, pt); send(cnt, gl.TRIANGLES);
@@ -274,7 +337,7 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
     }
 
     function figureDraw(s, R, M, al, tint, glow) {
-      const f = s.f, r = f.rig; gl.bindTexture(gl.TEXTURE_2D, f.tex);
+      const f = s.f, r = f.rig; nr++; gl.bindTexture(gl.TEXTURE_2D, f.tex);
       if (f.lines) { ['a0', 'a1', 'a2', 'b0', 'b1', 'b2', 'w0', 'w1'].forEach((n2, i) => gl.uniform2fv(U[n2], f.lines[i])); gl.uniform1f(U.two, r.k === 'koloss' ? 2 : r.two && !r.nurhand ? 1 : 0); gl.uniform1f(U.sr, r.k === 'stich' && !r.two ? 1.9 : 0); } // Lanze läuft dicht am Arm entlang: nur der Schaft selbst gehört zur Waffe
       const k = s.clip ? s.ct / (s.cd / 1000) : 0, fr = s.clip && s.clip.front, behind = r && r.back && (r.immerback || !fr || k < fr[0] || k > fr[1]), gone = s.pose.hide > 0.5;
       const pass = (mode) => {
@@ -282,6 +345,10 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
         const arms = () => { if (!f.weapon && !f.armB || g && behind) return; if (f.armB) skin(s, f.armB, mode, 2, R, M, {}); if (!gone && f.weapon) skin(s, f.weapon, mode, f.armA ? 3 : 0, R, M, { rigid: M[B.wp] }); if (f.armA) skin(s, f.armA, mode, 1, R, M, {}); };
         if (behind) arms();
         skin(s, f.body, mode, 0, R, M, {});
+        if (f.legs) { // hinteres Bein im Schatten, vorderes Bein, dann Rock und Gürtel darüber
+          if (!g && !tint[3]) gl.uniform4fv(U.tint, [0.02, 0.02, 0.07, 0.24]); bein(s, f.legs[1], M.F[1], mode, R); if (!g && !tint[3]) gl.uniform4fv(U.tint, tint);
+          bein(s, f.legs[0], M.F[0], mode, R); if (f.front && !g) skin(s, f.front, mode, 0, R, M, {});
+        }
         if (f.shield) skin(s, f.shield, mode, 0, R, M, { rigid: M[B.sh] });
         if (!behind) arms();
       };
@@ -290,23 +357,24 @@ vec4 c=texture2D(tx,vt,-.7);if(pt>.5)c*=teil();if(c.a<.004)discard;c.rgb=mix(c.r
     }
 
     function shadow(s) {
-      const p = s.pose, g = s.ground || 0, w = Math.max(14, (s.f.foot[1] - s.f.foot[0]) * 0.72 + 10) * s.k * (1 + p.my * 0.004) * (s.dead ? 1.3 : 1), h = w * 0.2, x = s.x + s.dir * (p.mx + (s.f.rig ? s.face * s.dir * ((s.f.foot[0] + s.f.foot[1]) / 2 - s.f.W / 2) : 0)) * s.k, y = s.y - 1.5 * s.k + g * s.k;
+      const p = s.pose, g = s.ground || 0, q = beine(s), up = q ? p.mz : p.my, weit = q ? Math.abs(p.rx - p.lx) * 0.36 : 0, lieg = q ? Math.max(0, Math.sin(-p.rr * Math.PI / 180)) : 0, // liegt er, wandert der Schatten unter den Körper
+        w = (Math.max(14, (s.f.foot[1] - s.f.foot[0]) * 0.72 + 10) + weit) * s.k * (1 + up * 0.004) * (s.dead ? 1.3 : 1) * (1 + 0.5 * lieg), h = Math.min(w * 0.2, 9 * s.k), x = s.x + s.dir * (p.mx - lieg * 40 + (q ? (p.lx + p.rx) * 0.5 : 0) + (s.f.rig ? s.face * s.dir * ((s.f.foot[0] + s.f.foot[1]) / 2 - s.f.W / 2) : 0)) * s.k, y = s.y - 1.5 * s.k + g * s.k;
       const c = s.shadow || [0, 0, 0, 0]; data.set([x - w, y - h, 0, 0, -1, -1, x + w, y - h, 0, 0, 1, -1, x - w, y + h, 0, 0, -1, 1, x + w, y + h, 0, 0, 1, 1]);
-      gl.uniform1f(U.mode, 4); gl.uniform1f(U.al, 0.6 * s.alpha * clamp(1 + p.my * 0.006, 0.3, 1)); gl.uniform4fv(U.tint, [c[0], c[1], c[2], s.dead ? 0 : c[3] * (0.75 + 0.25 * Math.sin(s.t * 3.6 + s.ph))]); send(4, gl.TRIANGLE_STRIP);
+      gl.uniform1f(U.mode, 4); gl.uniform1f(U.al, 0.6 * s.alpha * clamp(1 + up * 0.006, 0.3, 1)); gl.uniform4fv(U.tint, [c[0], c[1], c[2], s.dead ? 0 : c[3] * (0.75 + 0.25 * Math.sin(s.t * 3.6 + s.ph))]); send(4, gl.TRIANGLE_STRIP);
     }
 
     function step(dt) {
       for (const s of list.values()) {
         const hold = s.stop > 0; if (hold) s.stop -= dt; const e = hold ? 0 : dt;
-        s.t += dt; if (s.walk) { s.walk.t += dt; if (s.walk.t > s.walk.d / 1000) s.walk = null; }
+        s.t += dt; s.uhr += e; if (s.walk) { s.walk.t += dt; if (s.walk.t > s.walk.d / 1000) s.walk = null; }
         if (s.clip) { s.ct += e; if (s.ct * 1000 >= s.cd && !s.clip.stay) { s.clip = null; s.from = null; } }
         for (const o of s.over) o.t += e; s.over = s.over.filter((o) => o.t * 1000 < o.d);
         const x0 = s.pose.mx; posed(s, 0, s.pose);
         const v = dt > 0 ? clamp((s.pose.mx - x0) / dt, -900, 900) : 0; s.lag += (clamp(v * 0.022, -11, 11) - s.lag) * Math.min(1, dt * 11);
         s.flash = Math.max(-1, s.flash - dt * 7); if (s.dead) s.alpha = mix(1, 0.5, sm(0.7, 1.4, s.ct));
-        const dy = s.opt && s.opt.dy, dx = s.opt && s.opt.dx; s.ground = s.clip && dx ? dy * clamp(s.pose.mx / dx, 0, 1) : 0;
+        const dy = s.opt && s.opt.dy, dx = s.opt && s.opt.dx; s.ground = beine(s) ? s.pose.my : s.clip && dx ? dy * clamp(s.pose.mx / dx, 0, 1) : 0;
         // Lebensleiste und Schutzblase laufen mit
-        const X = Math.round(s.dir * s.pose.mx * s.k), Y = Math.round(s.pose.my * s.k), tr = X || Y ? `translate(${X}px,${Y}px)` : ''; if (tr !== s.tr) { s.tr = tr; s.mv.style.transform = tr; }
+        const X = Math.round(s.dir * s.pose.mx * s.k), Y = Math.round((s.pose.my + s.pose.mz) * s.k), tr = X || Y ? `translate(${X}px,${Y}px)` : ''; if (tr !== s.tr) { s.tr = tr; s.mv.style.transform = tr; }
       }
     }
     function paint() {
