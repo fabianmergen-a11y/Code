@@ -1,3 +1,6 @@
+/* Schriften liegen im Spiel (Lizenz: fonts/OFL.txt), damit keine Daten der Spieler an fremde Server gehen */
+@font-face{font-family:"Cinzel";font-weight:400 900;font-display:swap;src:url(fonts/cinzel.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url(fonts/nunito.woff2) format("woff2")}
 :root{color-scheme:dark;--bg:#0b0810;--panel:#1a121c;--panel2:#261a28;--ink:#f6ecd9;--soft:#bfae9c;--gold:#f1c75b;--gold-hi:#fff0b8;--gold-lo:#a8741c;--rim:rgba(241,199,91,.34);--red:#d9483b;--green:#57c26b;--blue:#5aa8f0;--nav:#120c15;--muted:#bfae9c;--press:cubic-bezier(.2,.8,.3,1)}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}

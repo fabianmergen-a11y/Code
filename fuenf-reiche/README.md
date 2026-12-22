@@ -196,6 +196,7 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 - `js/i18n.js`, `js/lang_en.js` – Sprachumschalter und englisches Wörterbuch
 - `js/art.js` – Symbole, Bild-Einbindung und gezeichnete Ersatzgrafiken
 - `js/stage.js` – animierte Kampfbühne
+- `fonts/` – Cinzel und Nunito (SIL Open Font License). Das Spiel ruft keine fremden Server auf
 - `js/vfx.js` – Effekte (Geschosse, Treffer, Fähigkeiten) auf einem Partikel-Canvas
 - `js/feel.js` – Spielgefühl: Vibration, fliegende Belohnungen, zählende Zahlen, Wischen, Vorladen, Neuzeichnen ohne Flackern
 - `js/ui.js`, `style.css`, `index.html` – Oberfläche
