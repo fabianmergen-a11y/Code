@@ -41,9 +41,11 @@
   const now = () => FR.now(S);
   const NOSAVE = 'Achtung: Dein Browser speichert den Fortschritt nicht.';
   let saves = null; // speichert der Browser überhaupt?
-  const save = () => { const good = FR.save(S); if (saves && !good) toast(NOSAVE); saves = good; };
+  // S.rev zählt jede Aktion. So erkennt ein Fenster, wenn das andere mit einem älteren Stand darüber gespeichert hat, und stellt den neueren wieder her
+  const save = (tick) => { if (!tick) S.rev = (S.rev || 0) + 1; const good = FR.save(S); if (saves && !good) toast(NOSAVE); saves = good; };
   // Hat inzwischen ein anderes Fenster gespeichert, gilt dessen Stand
-  const adopt = () => { const s = FR.foreign() && FR.load(); if (!s) return false; S = s; return true; };
+  const older = (s) => !!s && (s.rev || 0) < (S.rev || 0);
+  const adopt = () => { const s = FR.foreign() && FR.load(); if (!s || older(s)) return false; S = s; return true; };
 
   function toast(text) {
     const t = document.createElement('div');
@@ -1568,7 +1570,7 @@
     testgold: () => { S.gold += 9999e9; toast('+9.999 Mrd Gold (Test)'); },
     testkronen: () => { S.kronen += 99999; toast("+99.999 Kronen (Test)"); },
     reset: () => settingsSheet(true),
-    reset2: () => { stopAutoForge(); autoFight = false; S = FR.newState(); FR.tick(S); lastLoss = false; tab = 'kampf'; closeSheet(); toast('Neues Spiel gestartet'); },
+    reset2: () => { stopAutoForge(); autoFight = false; const rev = S.rev; S = FR.newState(); S.rev = rev; FR.tick(S); lastLoss = false; tab = 'kampf'; closeSheet(); toast('Neues Spiel gestartet'); },
     close: closeSheet,
     lockinfo: (d) => unlockSheet(d.u),
   };
@@ -1672,7 +1674,7 @@
       updateTimers();
       showAway();
     }
-    save();
+    save(true);
   }
 
   // ---------- Start ----------
@@ -1688,6 +1690,7 @@
     render();
     motes();
     titleScreen(() => { renderTop(); if (!saves) toast(NOSAVE); setTimeout(() => { if (!showAway() && !S.login.claimed && !$('#sheet') && !battleOpen) questSheet(); }, 300); });
+    window.addEventListener('storage', (e) => { if (e.key === FR.KEY && e.newValue && older(FR.load())) save(true); });
     setInterval(tickNow, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tickNow(); });
   }

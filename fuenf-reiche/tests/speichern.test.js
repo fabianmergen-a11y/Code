@@ -46,3 +46,12 @@ exports['Speichern: derselbe Kampf in zwei Fenstern zählt nur einmal'] = async 
   await a.tap('#bskip'); await a.waitForSelector('.rbox'); ok((await read(a)).stage === 34, 'erster Sieg zählt'); const gold = (await read(a)).gold;
   await b.tap('#bskip'); await b.waitForSelector('.rbox'); ok(/Schon gewertet/.test(await b.innerText('.rbox')), 'zweites Fenster sagt Bescheid'); const S = await read(b); ok(S.stage === 34, 'keine Stufe übersprungen'); ok(S.gold < gold * 1.01, 'keine doppelte Belohnung');
 };
+
+exports['Speichern: ein älterer Stand aus einem zweiten Fenster verdrängt den neueren nicht'] = async ({ open, ok }) => {
+  const g = await open(); await g.start(strong, 33); const a = g.p, b = await boot(g.ctx, a.url());
+  const old = await b.evaluate((k) => localStorage.getItem(k), KEY);
+  await a.tap('[data-act=fight]'); await a.waitForTimeout(300); await a.tap('#bskip'); await a.waitForSelector('.rbox'); ok((await read(a)).stage === 34, 'Sieg gespeichert');
+  await b.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem(k + '.von', 'anderes'); }, [KEY, old]); // ausgelastetes Fenster speichert verspätet
+  ok(await a.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).stage === 34, KEY).then(() => true, () => false), 'neuer Stand ist wieder da');
+  await a.waitForTimeout(1500); ok((await read(b)).stage === 34, 'auch das zweite Fenster hat ihn');
+};

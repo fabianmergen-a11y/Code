@@ -4,7 +4,7 @@
   const FR = window.FR, P = FR.PUPPE, { B, NB, CH, app, mul, turn, sm, mix, clamp } = P;
   const VS = 'attribute vec2 p;attribute vec2 t;attribute vec2 r;uniform vec2 res;varying vec2 vt;varying vec2 vr;void main(){vt=t;vr=r;gl_Position=vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0.,1.);}';
   // mode: 0 Bild, 4 Schatten, 5 Spur, 6 Leuchtrand; pt: 0 alles, 1 nur Waffenarm, 2 nur zweiter Arm, 3 nur Waffe mit Hand
-  const FS = `precision highp float;varying vec2 vt;varying vec2 vr;uniform sampler2D tx;uniform float mode;uniform float pt;uniform float al;uniform vec4 tint;uniform vec2 rad;uniform vec2 a0;uniform vec2 a1;uniform vec2 a2;uniform vec2 b0;uniform vec2 b1;uniform vec2 b2;uniform vec2 w0;uniform vec2 w1;uniform float two;uniform float sr;
+  const FS = `precision highp float;varying vec2 vt;varying vec2 vr;uniform sampler2D tx;uniform float mode;uniform float pt;uniform float al;uniform vec4 tint;uniform vec2 rad;uniform vec4 kp;uniform vec2 a0;uniform vec2 a1;uniform vec2 a2;uniform vec2 b0;uniform vec2 b1;uniform vec2 b2;uniform vec2 w0;uniform vec2 w1;uniform float two;uniform float sr;
 float seg(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/max(dot(d,d),.01),0.,1.));}
 float teil(){float dA=min(seg(vr,a0,a1),seg(vr,a1,a2));if(sr>0.&&dA<7.&&length(vr-a2)>3.6){float e=smoothstep(sr-.3,sr+.3,seg(vr,w0,w1));return pt<1.5?e:1.-e;}float dB=two>.5?min(seg(vr,b0,b1),seg(vr,b1,b2)):99.,dW=min(min(seg(vr,w0,a2),seg(vr,a2,w1))*.9,length(vr-a2)-3.6);if(two>.5)dW=min(dW,length(vr-b2)-3.6);if(two>1.5)dW=99.;
 float m=pt<1.5?min(dB,dW)-dA:pt<2.5?min(dA,dW)-dB:min(dA,dB)-dW;return clamp((m+1.3)*1.6,0.,1.);}
@@ -12,7 +12,7 @@ void main(){
 if(mode>5.5){float q=pt>.5?teil():texture2D(tx,vt).a>.985?0.:1.;float s=0.;if(q>.004)for(int i=0;i<12;i++){float w=float(i)*.5236;vec2 d=vec2(cos(w),sin(w))*rad;s+=texture2D(tx,vt+d).a+texture2D(tx,vt+d*.55).a*1.3;}s=min(1.,s/15.)*q;gl_FragColor=vec4(tint.rgb*s*al,0.);return;}
 if(mode>4.5){float k=vr.x;gl_FragColor=vec4(mix(tint.rgb,vec3(1.),vr.y*vr.y*vr.y*.9)*al*k*k*smoothstep(0.,.5,vr.y),0.);return;}
 if(mode>3.5){float d=length(vr);float s=1.-smoothstep(0.,1.,d);s*=s;float g=smoothstep(.35,.7,d)*(1.-smoothstep(.7,1.,d));gl_FragColor=vec4(tint.rgb*g*tint.a,s*al);return;}
-vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.rgb,tint.rgb*c.a,tint.a);gl_FragColor=c*al;}`;
+vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();if(kp.z>0.)c*=1.-smoothstep(.8,1.,length((vt-kp.xy)/kp.zw));c.rgb=mix(c.rgb,tint.rgb*c.a,tint.a);gl_FragColor=c*al;}`;
   let gl, cv, U, buf, broken = false;
   const figs = new Map(), files = new Map(); // geladene Figuren und Atlanten
   const N = 6; // Zahlen je Eckpunkt: x, y, u, v, Ruhelage x, y
@@ -28,7 +28,7 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
     gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); ['p', 't', 'r'].forEach((n, i) => gl.bindAttribLocation(pr, i, n)); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = null; broken = true; return false; }
     gl.useProgram(pr); U = {};
-    for (const n of ['res', 'tx', 'mode', 'pt', 'al', 'tint', 'rad', 'a0', 'a1', 'a2', 'b0', 'b1', 'b2', 'w0', 'w1', 'two', 'sr']) U[n] = gl.getUniformLocation(pr, n);
+    for (const n of ['res', 'tx', 'mode', 'pt', 'al', 'tint', 'rad', 'kp', 'a0', 'a1', 'a2', 'b0', 'b1', 'b2', 'w0', 'w1', 'two', 'sr']) U[n] = gl.getUniformLocation(pr, n);
     buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 2, gl.FLOAT, false, N * 4, i * 8); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -92,6 +92,15 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
     m.uv = m.pts.map(([x, y]) => uv(x, y)); return m;
   }
 
+  // Netz eines Arms: wie das Bein knickt er nur im Gelenk. Ober- und Unterarm dürfen sich der Länge nach verkürzen (Perspektive)
+  function armnetz(N, q, u, uv, keep) {
+    const [, , pw, ph, dx, dy] = q, G = 3, m = grid(dx / u - G, dy / u - G, (dx + pw) / u + G, (dy + ph) / u + G, 2.4, keep), [S, E, H] = N, nrm = (x, y) => { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
+    const d1 = nrm(E[0] - S[0], E[1] - S[1]), d2 = nrm(H[0] - E[0], H[1] - E[1]); let bs = nrm(d1[0] + d2[0], d1[1] + d2[1]); const k = d1[0] * d2[0] + d1[1] * d2[1], b = k < 0 ? 2.4 : 3.2; if (k < -0.8) { bs = nrm(-(d2[1] - d1[1]), d2[0] - d1[0]); if (bs[0] * d2[0] + bs[1] * d2[1] < 0) bs = [-bs[0], -bs[1]]; }
+    m.arm = new Float32Array(m.pts.length * 6); m.d = [...d1, ...d2];
+    m.pts.forEach(([x, y], i) => { const kx = x - E[0], ky = y - E[1], s1 = kx * d1[0] + ky * d1[1], s2 = kx * d2[0] + ky * d2[1]; m.arm.set([sm(-b, b, kx * bs[0] + ky * bs[1]), kx, ky, s1, s2, 1 - 0.22 * (1 - sm(-3, 7, (x - S[0]) * d1[0] + (y - S[1]) * d1[1]))], i * 6); });
+    m.uv = m.pts.map(([x, y]) => uv(x, y)); return m;
+  }
+
   // Bild + Ausschnitte laden, zu einer Textur zusammensetzen, Netze bauen
   const loading = new Map();
   function figure(id, src, rig, flip) { // dieselbe Figur nie zweimal gleichzeitig bauen
@@ -104,7 +113,7 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
     if (!gl) throw new Error('kein WebGL');
     const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height, u = H / 100, M = Math.ceil(5 * u), p = (rig && rig.p) || [0, 0, 0], arm = p[1], shd = p[2];
     // Aufbau der Textur: Körper oben links, alle anderen Teile in Reihen rechts daneben
-    const all = rig && rig.q ? [...p, ...rig.q] : p, parts = all.map((q, i) => ({ q, i })).filter((e) => e.i && e.q).sort((a, b) => b.q[3] - a.q[3]), colW = Math.max(0, ...parts.map((e) => e.q[2]), parts.length > 2 ? Math.round(W * 0.75) : 0) + 2 * M, spot = []; let cx = 0, cy = 0, row = 0;
+    const all = rig && rig.q ? [...p, ...rig.q, ...(rig.w || [])] : p, parts = all.map((q, i) => ({ q, i })).filter((e) => e.i && e.q).sort((a, b) => b.q[3] - a.q[3]), colW = Math.max(0, ...parts.map((e) => e.q[2]), parts.length > 2 ? Math.round(W * 0.75) : 0) + 2 * M, spot = []; let cx = 0, cy = 0, row = 0;
     for (const { q, i } of parts) { const pw = q[2] + 2 * M, ph = q[3] + 2 * M; if (cx + pw > colW) { cx = 0; cy += row; row = 0; } spot[i] = [W + 2 * M + cx + M, cy + M]; cx += pw; row = Math.max(row, ph); }
     const w = W + 2 * M + (parts.length ? colW : 0), h = Math.max(H + 2 * M, cy + row);
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h;
@@ -133,7 +142,7 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
       if (!r.q) bones.push([B.tl, r.L[0], r.L[1], 3], [B.sl, r.L[1], r.L[2], 3], [B.fl, r.L[2], toe(r.L), 2], [B.tr, r.R[0], r.R[1], 3], [B.sr, r.R[1], r.R[2], 3], [B.fr, r.R[2], toe(r.R), 2]);
       if (own) bones.push([B.ua, r.A[0], r.A[1], 2], [B.fa, r.A[1], r.A[2], 2], [B.wp, r.A[2], hand(r.A), 2]);
       if (own || !(r.two || kol)) bones.push([B.ub, r.B[0], r.B[1], 2], [B.fb, r.B[1], r.B[2], 2], [B.hb, r.B[2], hand(r.B), 2]);
-      if (shd && r.sc) bones.push([B.sh, r.sc, r.sc, Math.min(shd[2], shd[3]) / u * 0.42]); // was hinter dem Schild liegt, wandert mit ihm
+      if (shd && r.sc && !r.fest) bones.push([B.sh, r.sc, r.sc, Math.min(shd[2], shd[3]) / u * 0.42]); // was hinter dem Schild liegt, wandert mit ihm
       Object.assign(body, weights(mask, gw, gh, bones, body.pts));
       if (r.q) {
         const hy = (r.L[0][1] + r.R[0][1]) / 2, xl = r.L[0][0], xr = Math.max(xl + 4, r.R[0][0]);
@@ -145,14 +154,17 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
           body.bi[j + 2] = B.tl; body.bw[j + 2] = k * (1 - q); body.bi[j + 3] = B.tr; body.bw[j + 3] = k * q;
         });
         // Was am Rand des Schilds noch vom Schild stammt, hängt ganz an ihm
-        if (shd && r.sc) {
+        if (shd && r.sc && !r.fest) {
           const d = karte((mg) => mg.drawImage(pack, shd[0], shd[1], shd[2], shd[3], shd[4] / u, shd[5] / u, shd[2] / u, shd[3] / u)), rand = (x, y) => { let m = 9; for (let j = Math.max(0, Math.floor(y - 5)); j <= Math.min(gh - 1, y + 5); j++) for (let i = Math.max(0, Math.floor(x - 5)); i <= Math.min(gw - 1, x + 5); i++) if (d[(j * gw + i) * 4 + 3] > 120) m = Math.min(m, Math.hypot(i + 0.5 - x, j + 0.5 - y)); return m; };
           body.pts.forEach(([x, y], i) => { const k = 1 - sm(2.5, 5, rand(x, y)), j = i * 4; if (k <= 0) return; let n = 0; for (let q = 1; q < 4; q++) if (body.bw[j + q] < body.bw[j + n]) n = q; for (let q = 0; q < 4; q++) body.bw[j + q] *= 1 - k; body.bi[j + n] = B.sh; body.bw[j + n] = k; let sum = 0; for (let q = 0; q < 4; q++) sum += body.bw[j + q]; for (let q = 0; q < 4; q++) body.bw[j + q] /= sum || 1; });
         }
         if (vorn) { const tri = []; for (let i = 0; i < body.tri.length; i += 6) { const a = body.pts[body.tri[i]], e = body.pts[body.tri[i + 5]], d = body.pts[body.tri[i + 4]]; if (vorn(a[0], a[1], d[0], d[1])) for (let n = 0; n < 6; n++) tri.push(body.tri[i + n]); } const uv = uvP(3); f.front = { pts: body.pts, tri, uv: body.pts.map(([x, y]) => uv(x, y)), wie: body }; }
         f.legs = r.bein.map((b) => beinnetz(b, all[4 + b.von], u, uvP(4 + b.von), sicht(all[4 + b.von], 3)));
       }
-      if (arm) {
+      if (arm && rig.w) { // Arme und Waffe einzeln
+        f.glied = [[r.an || r.A, 1, 'AA'], [r.ab || r.B, 7, 'AB']].filter((g) => all[g[1]]).map(([n, i, w]) => { const m = armnetz(n, all[i], u, uvP(i), sicht(all[i], 3)); m.wer = w; return m; }).reverse(); f.weapon = starr(all[6], 6, 4);
+        const kr = r.kr || Math.hypot(r.hd[0] - r.nk[0], r.hd[1] - r.nk[1]) * 1.2, [kx, ky] = uvB(...(r.kp || r.hd)); f.kopf = [kx, ky, (kr * 0.9 * u) / w, (kr * u) / h]; // Kopfoval im Bild
+      } else if (arm) {
         const [, , pw, ph, dx, dy] = arm, uv = uvP(1), x0 = dx / u, y0 = dy / u, x1 = (dx + pw) / u, y1 = (dy + ph) / u;
         const seg = (x, y, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1), 0, 1); return Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t); };
         const lim = kol ? 24 : 13, limb = (q, bu, bf) => { const m = grid(x0, y0, x1, y1, 3, (a, b, c2, d) => { const x = (a + c2) / 2, y = (b + d) / 2; return Math.min(seg(x, y, q[0], q[1]), seg(x, y, q[1], q[2])) < lim; }); m.uv = m.pts.map(([x, y]) => uv(x, y)); m.bi = []; m.bw = []; m.loose = m.pts.map(() => 0); for (const [x, y] of m.pts) { const a = 1 / (seg(x, y, q[0], q[1]) + 0.8) ** 4, b = 1 / (seg(x, y, q[1], q[2]) + 0.8) ** 4; m.bi.push(bu, bf, 0, 0); m.bw.push(a / (a + b), b / (a + b), 0, 0); } return m; };
@@ -191,6 +203,7 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
     return [X, Y];
   }
 
+  const DAMPF = { cr: 0.35, hd: 0.5, px: 0.4, py: 0.4 };
   let cur = null; // die laufende Bühne
   FR.puppen = function (arena, units, seed) {
     if (!init()) return null;
@@ -275,7 +288,7 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
         if (r) { p.breath += 0.011 * b * idle; p.py += 0.55 * b * idle; p.cr += (0.9 * b2 + 0.4) * idle; p.hd += (0.8 * Math.sin(t * 1.3 + q + 1) - 0.9 * b2) * idle; p.ha += 1.6 * Math.sin(t * 2.3 + q - 0.7) * idle; p.wa += 1.4 * Math.sin(t * 2.3 + q - 1.1) * idle; p.ba += 1.6 * b * idle; p.gy += 0.5 * b * idle; p.gr += 0.6 * b2 * idle; }
         else { p.sy += 0.016 * b * idle; p.sx -= 0.01 * b * idle; p.head = (p.head || 0) + 1.4 * b2 * idle; }
       }
-      for (const o of s.over) { const a = P.sample(o.clip.tr, clamp(o.t / (o.d / 1000), 0, 1), {}); for (const c in a) p[c] = (p[c] || 0) + a[c]; }
+      for (const o of s.over) { const a = P.sample(o.clip.tr, clamp(o.t / (o.d / 1000), 0, 1), {}); const mitten = s.clip && s.clip.weg && s.clip !== o.clip; for (const c in a) p[c] = (p[c] || 0) + a[c] * (mitten ? DAMPF[c] || 0 : 1); } // wer gerade zuschlägt, zuckt nur kurz: sein Hieb läuft sauber weiter
       if (beine(s)) { const c = s.uhr - back, pl = c < s.plan.t0 && s.vor ? s.vor : s.plan; P.lauf(pl, c - pl.t0, p); }
       if (s.walk) { // Einmarsch
         const w = s.walk, k = clamp(w.t / (w.d / 1000), 0, 1), e = 1 - (1 - k) ** 1.7, go = 1 - sm(0.82, 1, k), a = w.t * 15 + q;
@@ -314,6 +327,15 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
       }
       m.nr = nr; raus(m, X, mode, 0);
     }
+    function glied(s, m, q, mode, R, Tc) {
+      const f = s.f, k = s.k, fx = s.face * k, ox = s.x - s.face * (f.W / 2) * k, oy = s.y - 100 * k, X = m.X || (m.X = new Float32Array(m.pts.length * 2)), g = m.arm, rad = Math.PI / 180, T = mul(R, Tc), [d0, d1, d2, d3] = m.d, [kx, ky] = q.K, k1 = q.k1 - 1, k2 = q.k2 - 1;
+      if (m.nr !== nr) for (let i = 0, j = 0; i < m.pts.length; i++, j += 6) {
+        const w = g[j], px = g[j + 1] + mix(d0 * g[j + 3] * k1, d2 * g[j + 4] * k2, w), py = g[j + 2] + mix(d1 * g[j + 3] * k1, d3 * g[j + 4] * k2, w), an = mix(q.t, q.s, w) * rad, sch = g[j + 5]; let c = Math.cos(an), n = Math.sin(an), a = kx + c * px - n * py, b = ky + n * px + c * py;
+        if (sch < 1) { const S = q.S, h = -q.t * (1 - sch) * rad; c = Math.cos(h); n = Math.sin(h); const x = a - S[0], y = b - S[1]; a = S[0] + c * x - n * y; b = S[1] + n * x + c * y; } // die Schulterplatte dreht sich nicht ganz mit
+        X[i * 2] = ox + (T[0] * a + T[2] * b + T[4]) * fx; X[i * 2 + 1] = oy + (T[1] * a + T[3] * b + T[5]) * k;
+      }
+      m.nr = nr; raus(m, X, mode, 0);
+    }
     function raus(m, X, mode, pt) {
       const cnt = m.tri.length; if (cnt * N > data.length) data = new Float32Array(cnt * N * 2);
       let d = 0;
@@ -339,21 +361,26 @@ vec4 c=texture2D(tx,vt,-.7);if(c.a<.004)discard;if(pt>.5)c*=teil();c.rgb=mix(c.r
     function figureDraw(s, R, M, al, tint, glow) {
       const f = s.f, r = f.rig; nr++; gl.bindTexture(gl.TEXTURE_2D, f.tex);
       if (f.lines) { ['a0', 'a1', 'a2', 'b0', 'b1', 'b2', 'w0', 'w1'].forEach((n2, i) => gl.uniform2fv(U[n2], f.lines[i])); gl.uniform1f(U.two, r.k === 'koloss' ? 2 : r.two && !r.nurhand ? 1 : 0); gl.uniform1f(U.sr, r.k === 'stich' && !r.two ? 1.9 : 0); } // Lanze läuft dicht am Arm entlang: nur der Schaft selbst gehört zur Waffe
-      const k = s.clip ? s.ct / (s.cd / 1000) : 0, fr = s.clip && s.clip.front, behind = r && r.back && (r.immerback || !fr || k < fr[0] || k > fr[1]), gone = s.pose.hide > 0.5;
+      const k = s.clip ? s.ct / (s.cd / 1000) : 0, fr = s.clip && s.clip.front, behind = r && r.back && (f.glied ? !s.dead && Math.abs(P.near(s.pose.wa, 0)) < 38 && Math.abs(P.near(s.pose.ha, 0)) < 45 : r.immerback || !fr || k < fr[0] || k > fr[1]), gone = s.pose.hide > 0.5;
       const pass = (mode) => {
         const g = mode === 6; gl.uniform1f(U.al, al * (g ? glow[3] : 1)); // auch der Leuchtrand ist in Arm und Waffe geteilt
-        const arms = () => { if (!f.weapon && !f.armB || g && behind) return; if (f.armB) skin(s, f.armB, mode, 2, R, M, {}); if (!gone && f.weapon) skin(s, f.weapon, mode, f.armA ? 3 : 0, R, M, { rigid: M[B.wp] }); if (f.armA) skin(s, f.armA, mode, 1, R, M, {}); };
-        if (behind) arms();
+        const arms = () => { if (f.glied) { for (const m of f.glied) glied(s, m, M[m.wer], mode, R, M[B.chest]); return; } if (!f.weapon && !f.armB || g && behind) return; if (f.armB) skin(s, f.armB, mode, 2, R, M, {}); if (!gone && f.weapon) skin(s, f.weapon, mode, f.armA ? 3 : 0, R, M, { rigid: M[B.wp] }); if (f.armA) skin(s, f.armA, mode, 1, R, M, {}); };
+        const waffe = () => { if (f.glied && !gone && !(g && behind)) skin(s, f.weapon, mode, 0, R, M, { rigid: M[B.wp] }); };
+        const hint = f.glied && r.hinten; if (behind || hint) { waffe(); if (!f.glied || hint) arms(); }
         skin(s, f.body, mode, 0, R, M, {});
         if (f.legs) { // hinteres Bein im Schatten, vorderes Bein, dann Rock und Gürtel darüber
           if (!g && !tint[3]) gl.uniform4fv(U.tint, [0.02, 0.02, 0.07, 0.24]); bein(s, f.legs[1], M.F[1], mode, R); if (!g && !tint[3]) gl.uniform4fv(U.tint, tint);
           bein(s, f.legs[0], M.F[0], mode, R); if (f.front && !g) skin(s, f.front, mode, 0, R, M, {});
         }
         if (f.shield) skin(s, f.shield, mode, 0, R, M, { rigid: M[B.sh] });
-        if (!behind) arms();
+        if (!hint) { if (!behind || f.glied) arms(); if (!behind) waffe(); }
       };
       if (glow) { gl.uniform4fv(U.tint, [glow[0], glow[1], glow[2], 0]); gl.uniform2f(U.rad, (glow[4] / s.k) * f.u / f.tw, (glow[4] / s.k) * f.u / f.th); pass(6); }
       gl.uniform4fv(U.tint, tint); pass(0);
+      if (f.glied && !s.dead && f.kopf) { // schwingt der Arm über die Schulter, geht er am Kopf vorbei: das Gesicht bleibt immer frei
+        const h = (((r.a0 + s.pose.ha) % 360) + 360) % 360, st = r.kopfvorn ? 1 : clamp(Math.min((h - 236) / 10, (354 - h) / 8), 0, 1);
+        if (st > 0.02) { gl.uniform4fv(U.kp, f.kopf); gl.uniform1f(U.al, al * st); skin(s, f.body, 0, 0, R, M, {}); gl.uniform4f(U.kp, 0, 0, 0, 0); }
+      }
     }
 
     function shadow(s) {

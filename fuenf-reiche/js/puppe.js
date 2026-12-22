@@ -30,10 +30,14 @@
     return [sx + Math.cos(a) * l1, sy + Math.sin(a) * l1];
   }
 
+  const len0 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  // Wo gehört der Ellbogen hin? Vor dem Körper zeigt er nach unten und hinten, hinter dem Körper nach unten: 1 oder −1, dazwischen dreht er sich herum
+  const ellbogen = (a) => { a -= 360 * Math.floor(a / 360); return a < 180 ? 1 - 2 * sm(100, 132, a) : 2 * sm(252, 288, a) - 1; };
+
   // ---------- Knochen ----------
   const B = { pelvis: 0, chest: 1, head: 2, tl: 3, sl: 4, fl: 5, tr: 6, sr: 7, fr: 8, ua: 9, fa: 10, wp: 11, ub: 12, fb: 13, hb: 14, sh: 15 }, NB = 16;
   // Kanäle einer Pose; 0 = genau wie gemalt
-  const CH = ['px', 'py', 'pr', 'cr', 'hd', 'lx', 'ly', 'rx', 'ry', 'ha', 'hr', 'wa', 'ba', 'br', 'gx', 'gy', 'gr', 'mx', 'my', 'mz', 'rr', 'sx', 'sy', 'breath', 'hide', 'tw', 'zeh', 'eng', 'lz', 'rz', 'lp', 'rp'];
+  const CH = ['px', 'py', 'pr', 'cr', 'hd', 'lx', 'ly', 'rx', 'ry', 'ha', 'hr', 'wa', 'ba', 'br', 'gx', 'gy', 'gr', 'mx', 'my', 'mz', 'rr', 'sx', 'sy', 'breath', 'hide', 'tw', 'zeh', 'eng', 'lz', 'rz', 'lp', 'rp', 'el', 'eb'];
   const zero = () => { const p = {}; for (const c of CH) p[c] = 0; return p; };
 
   const KNIE = 0.988; // ganz durchgedrückt wird ein Knie nie
@@ -44,8 +48,8 @@
     const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), side = (a, b, c, d) => { const k = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); return Math.abs(k) < 6 ? d : k > 0 ? -1 : 1; };
     r.ch = [mix(r.pv[0], r.nk[0], 0.15), mix(r.pv[1], r.nk[1], 0.15)];
     for (const k of ['A', 'B', 'L', 'R']) { const [s, e, h] = r[k]; r[k + 'l'] = [len(s, e), len(e, h)]; r[k + 's'] = side(s, e, h, k === 'L' || k === 'R' ? -1 : 1); }
-    r.a0 = ang(r.A[2][0] - r.A[0][0], r.A[2][1] - r.A[0][1]); r.ar = len(r.A[0], r.A[2]); r.al = r.Al[0] + r.Al[1];
-    r.b0 = ang(r.B[2][0] - r.B[0][0], r.B[2][1] - r.B[0][1]); r.brr = len(r.B[0], r.B[2]); r.bl = r.Bl[0] + r.Bl[1];
+    r.a0 = ang(r.A[2][0] - r.A[0][0], r.A[2][1] - r.A[0][1]); r.ar = len(r.A[0], r.A[2]); const n = r.an; if (n) r.Al = [len(n[0], n[1]), len(n[1], n[2])]; r.al = r.Al[0] + r.Al[1];
+    r.b0 = ang(r.B[2][0] - r.B[0][0], r.B[2][1] - r.B[0][1]); r.brr = len(r.B[0], r.B[2]); const n2 = r.ab; if (n2) r.Bl = [len(n2[0], n2[1]), len(n2[1], n2[2])]; r.bl = r.Bl[0] + r.Bl[1]; r.fb = r.frei == null ? (r.k === 'haende' || r.two || !r.q ? 1 : 0.12) : r.frei; // fb: wie frei sich der andere Arm vom Körper lösen kann
     r.w0 = r.t ? ang(r.t[0] - r.A[2][0], r.t[1] - r.A[2][1]) : 0;
     r.leg = 1 - (r.robe || 0) * 0.65;
     if (r.q) { // eigene Beine: echte, unveränderliche Längen; q: Rock davor, linkes, rechtes Bein; gy: Höhe der Sohlen im Bild, fp: Neigung der Sohle im Ausschnitt
@@ -101,12 +105,14 @@
     const Tc = mul(Tp, turn(p.cr, r.ch[0], r.ch[1], r.ch[0], r.ch[1], 1, 1 + p.breath));
     M[B.pelvis] = Tp; M[B.chest] = Tc; M[B.head] = mul(Tc, turn(p.hd, r.nk[0], r.nk[1], r.nk[0], r.nk[1]));
     // Arme: im Bild verkürzt gemalte Arme dürfen sich beim Ausstrecken bis zu ihrer wahren Länge zeigen, mehr nicht
-    const LANG = 1.22, arm = (q, l, s, sx, sy, hx, hy, u, f) => {
-      const [S, E, H] = q, k = clamp(Math.hypot(hx - sx, hy - sy) / ((l[0] + l[1]) * 0.97), 1, LANG), K = joint(sx, sy, hx, hy, l[0] * k, l[1] * k, s);
+    const LANG = 1.22, arm = (q, l, s, sx, sy, hx, hy, u, f, N, g) => {
+      const [S, E, H] = q, k = clamp(Math.hypot(hx - sx, hy - sy) / ((l[0] + l[1]) * 0.97), 1, LANG), a = l[0] * k, b = l[1] * k; let K = joint(sx, sy, hx, hy, a, b, s < 0 ? -1 : 1);
+      if (s !== 1 && s !== -1) { const d = Math.hypot(hx - sx, hy - sy) || 1, ex = (hx - sx) / d, ey = (hy - sy) / d, t = (K[0] - sx) * ex + (K[1] - sy) * ey, w = Math.abs(s); K = [mix(sx + ex * t, K[0], w), mix(sy + ey * t, K[1], w)]; } // Ellbogen dreht sich zum Betrachter: der Arm erscheint verkürzt
+      if (r.w) { const v = N || q, G = M['A' + g] || (M['A' + g] = {}), a1 = ang(v[1][0] - v[0][0], v[1][1] - v[0][1]), a2 = ang(v[2][0] - v[1][0], v[2][1] - v[1][1]); G.S = [sx, sy]; G.K = K; G.t = near(ang(K[0] - sx, K[1] - sy) - a1, 0); G.s = near(ang(hx - K[0], hy - K[1]) - a2, G.t); G.k1 = Math.max(0.55, Math.hypot(K[0] - sx, K[1] - sy) / len0(v[0], v[1])); G.k2 = Math.max(0.55, Math.hypot(hx - K[0], hy - K[1]) / len0(v[1], v[2])); }
       M[u] = mul(Tc, bone(S[0], S[1], E[0], E[1], sx, sy, K[0], K[1])); M[f] = mul(Tc, bone(E[0], E[1], H[0], H[1], K[0], K[1], hx, hy));
     };
     const zu = (x, y, sx, sy, max) => { const d = Math.hypot(x - sx, y - sy); return d > max ? [((sx - x) * (d - max)) / d, ((sy - y) * (d - max)) / d] : [0, 0]; };
-    const [As, , Ah] = r.A, [Bs, , Bh] = r.B, a = (r.a0 + p.ha) * RAD, R = Math.max(1, r.ar + p.hr), tb = -p.tw * 0.7;
+    const [As, , Ah] = r.A, [Bs, , Bh] = r.B, a = (r.a0 + p.ha) * RAD, R = Math.max(1, r.ar + p.hr), tb = -p.tw * 0.7 * Math.max(0.3, r.fb), fa = r.fb;
     // Hebt sich die Hand über die Schulter, geht das Schulterblatt mit: nach oben und zum Hals hin
     const auf = r.q ? sm(-0.1, 0.85, (-Math.sin(a) * R) / r.al) * sm(4, 40, Math.abs(p.ha)) : 0, ax = mix(As[0], r.nk[0], 0.34 * auf) + p.tw * (p.tw < 0 ? 0.6 : 1), ay = As[1] - 1.5 * auf; let hx = ax + Math.cos(a) * R, hy = ay + Math.sin(a) * R, bx, by, W;
     const la = Math.max(r.al * LANG, r.ar), lb = Math.max(r.bl * LANG, r.brr);
@@ -114,10 +120,10 @@
       let q = zu(hx, hy, ax, ay, la); hx += q[0]; hy += q[1]; W = turn(p.wa, Ah[0], Ah[1], hx, hy); if (!r.two) break;
       [bx, by] = app(W, Bh[0], Bh[1]); q = zu(bx, by, Bs[0] + tb, Bs[1], lb); if (!q[0] && !q[1]) break; hx += q[0]; hy += q[1]; W = turn(p.wa, Ah[0], Ah[1], hx, hy); [bx, by] = app(W, Bh[0], Bh[1]);
     }
-    arm(r.A, r.Al, r.As, ax, ay, hx, hy, B.ua, B.fa); M[B.wp] = mul(Tc, W);
+    arm(r.A, r.Al, clamp(mix(r.As, ellbogen(ang(hx - ax, hy - ay)), p.el) + p.eb, -1, 1), ax, ay, hx, hy, B.ua, B.fa, r.an, 'A'); M[B.wp] = mul(Tc, W);
     if (r.two) M[B.hb] = mul(Tc, turn(p.wa, Bh[0], Bh[1], bx, by));
-    else { const b = (r.b0 + p.ba) * RAD, Q = clamp(r.brr + p.br, 1, lb); bx = Bs[0] + tb + Math.cos(b) * Q; by = Bs[1] + Math.sin(b) * Q; M[B.hb] = mul(Tc, turn(p.ba, Bh[0], Bh[1], bx, by)); }
-    arm(r.B, r.Bl, r.Bs, Bs[0] + tb, Bs[1], bx, by, B.ub, B.fb);
+    else { const b = (r.b0 + p.ba * fa) * RAD, Q = clamp(r.brr + p.br * fa, 1, lb); bx = Bs[0] + tb + Math.cos(b) * Q; by = Bs[1] + Math.sin(b) * Q; M[B.hb] = mul(Tc, turn(p.ba * fa, Bh[0], Bh[1], bx, by)); }
+    arm(r.B, r.Bl, r.two ? mix(r.Bs, ellbogen(ang(bx - Bs[0] - tb, by - Bs[1])), p.el) : r.Bs, Bs[0] + tb, Bs[1], bx, by, B.ub, B.fb, r.ab, 'B');
     M[B.sh] = r.sc ? mul(Tc, turn(p.gr, r.sc[0], r.sc[1], r.sc[0] + p.gx, r.sc[1] + p.gy)) : Tc;
     return M;
   }
@@ -229,37 +235,39 @@
     return { T, H, E, weg, leap, z: (s) => clamp((H + s) / E, 0, 1), a0: Math.max(0, H - 0.44) / E };
   }
   // Schlag mit Schwert, Axt, Hammer: art = 'hoch' (über die Schulter), 'unten' (von unten herauf), 'sprung' (mit Anlauf)
-  // Die Kraft läuft von unten nach oben: Fuß → Hüfte → Rumpf → Schulter → Arm → Klinge, jedes Glied einen Wimpernschlag später
+  // Die Kraft läuft von unten nach oben: Fuß → Hüfte → Rumpf → Schulter → Arm → Klinge, jedes Glied einen Wimpernschlag später.
+  // Zurück geht es nicht durchs Gesicht, sondern unten herum: Hand an die Hüfte ziehen, dann in die Grundhaltung heben
   function hieb(r, st, X, Y, art) {
     const up = art === 'unten', W = angriff(r, st, X, Y, art, 5), { z, a0 } = W, L = r.al * 1.02, wide = r.grip > 14, back = (v) => 360 * Math.round(v / 360), R = (f) => L * f - r.ar;
-    const h0 = near(r.a0, up ? 110 : 150), w0 = near(r.w0, up ? 150 : 190);
-    const hw = (up ? 142 : wide ? 218 : 236) - h0, hs = (up ? -8 : 352) - h0, ww = (up ? 168 : wide ? 236 : 200) - w0, ws = (up ? -14 : 350) - w0, q = up ? -1 : 1;
+    const h0 = near(r.a0, up ? 110 : 150), w0 = near(r.w0, up ? 150 : 190), q = up ? -1 : 1, hoch = Math.sin(r.a0 * RAD) < 0.35 && Math.cos(r.a0 * RAD) < 0 && !up; // hoch: die Hand ruht an der Schulter
+    const hw = (up ? 142 : wide ? 218 : 240) - h0, hs = (up ? -8 : wide ? 372 : 354) - h0, ww = (up ? 168 : wide ? 236 : 226) - w0, ws = (up ? -14 : wide ? 346 : 354) - w0, nh = wide ? 0.4 : 1, nw = wide ? 0.45 : 1, he = up || r.two ? back(hs) : 360, unten = wide && r.two && !up && Math.cos(r.w0 * RAD) < -0.5, we = unten ? 360 : back(ws), m = 0.62; // unten: die lange Axt sinkt nach dem Schlag und wird unten herum zurückgezogen, nicht vor dem Gesicht vorbei
     const tr = {
-      ha: [[0, 0], [a0, 0], [z(-0.19), hw - q * 6], [z(-0.13), hw], [z(-0.05), mix(hw, hs, 0.42)], [z(0), hs], [z(0.07), hs + q * 38], [z(0.16), hs + q * 48], [1, back(hs)]],
-      wa: [[0, 0], [a0, 0], [z(-0.19), ww - q * 4], [z(-0.11), ww - q * 14], [z(-0.05), mix(ww, ws, 0.2)], [z(0), ws], [z(0.06), ws + q * 52], [z(0.17), ws + q * 74], [1, back(ws)]],
-      hr: [[0, 0], [a0, 0], [z(-0.16), R(up ? 0.74 : 0.8)], [z(0), R(1.06)], [z(0.1), R(1)], [z(0.26), R(0.9)], [1, 0]],
-      cr: [[0, 0], [a0, 0], [z(-0.19), up ? 13 : -14], [z(-0.12), up ? 14 : -15], [z(-0.01), up ? -7 : 17], [z(0.08), up ? -11 : 22], [z(0.2), up ? -6 : 15], [1, 0]],
-      pr: [[0, 0], [a0, 0], [z(-0.24), up ? 3 : -4], [z(-0.17), up ? 3 : -4], [z(-0.04), up ? -3 : 6], [z(0.09), up ? -3 : 6], [1, 0]],
-      hd: [[0, 0], [a0, 0], [z(-0.15), up ? -9 : 11], [z(0), up ? 7 : -13], [z(0.09), up ? 9 : -17], [z(0.24), up ? 4 : -9], [1, 0]],
+      ha: [[0, 0], [a0, 0], [z(-0.19), hw - q * 5], [z(-0.13), hw], [z(-0.05), mix(hw, hs, 0.42)], [z(0), hs], [z(0.07), hs + q * 30 * nh], [z(0.15), hs + q * 40 * nh], ...(hoch && !r.two ? [[z(0.3), 88 + 360 - h0], [z(0.4), 178 + 360 - h0]] : []), [1, he]],
+      wa: [[0, 0], [a0, 0], [z(-0.19), ww + q * 4], [z(-0.11), ww - q * 12], [z(-0.05), mix(ww, ws, 0.2)], [z(0), ws], [z(0.06), ws + q * 44 * nw], [z(0.16), ws + q * 60 * nw], ...(hoch && !r.two ? [[z(0.3), near(-20, ws) - w0 + (near(-20, ws + w0) - near(-20, ws))], [z(0.4), near(-78, ws + w0) - w0]] : []), [1, we]],
+      hr: [[0, 0], [a0, 0], [z(-0.16), R(up ? 0.74 : 0.84)], [z(0), R(1.04)], [z(0.1), R(0.98)], [z(0.28), r.two ? R(0.86) : R(m)], ...(hoch && !r.two ? [[z(0.4), R(m)]] : []), [1, 0]],
+      el: [[0, 0], [a0, 0], [z(-0.16), 1], [z(0.3), 1], [1, 0]],
+      cr: [[0, 0], [a0, 0], [z(-0.19), up ? 9 : -9], [z(-0.12), up ? 10 : -10], [z(-0.01), up ? -5 : 10], [z(0.08), up ? -8 : 13], [z(0.2), up ? -4 : 8], [1, 0]],
+      pr: [[0, 0], [a0, 0], [z(-0.24), up ? 2 : -2.5], [z(-0.17), up ? 2 : -2.5], [z(-0.04), up ? -2 : 3.5], [z(0.09), up ? -2 : 3.5], [1, 0]],
+      hd: [[0, 0], [a0, 0], [z(-0.15), up ? -6 : 7], [z(0), up ? 5 : -8], [z(0.09), up ? 7 : -10], [z(0.24), up ? 3 : -6], [1, 0]],
       tw: [[0, 0], [a0, 0], [z(-0.15), -3.4], [z(-0.01), 4], [z(0.1), 4.4], [z(0.26), 2.4], [1, 0]],
-      px: [[0, 0], [a0, 0], [z(-0.22), -3.5], [z(-0.03), 3], [z(0.08), 5.5], [z(0.2), 4.5], [1, 0]],
-      py: [[0, 0], [a0, 0], [z(-0.24), up ? 4.5 : 1], [z(-0.12), up ? 5 : -0.5], [z(0.04), up ? 1.5 : 5.5], [z(0.12), up ? 0.5 : 6.5], [z(0.28), 2.5], [1, 0]],
+      px: [[0, 0], [a0, 0], [z(-0.22), -3], [z(-0.03), 2.5], [z(0.08), 4.5], [z(0.2), 3.5], [1, 0]],
+      py: [[0, 0], [a0, 0], [z(-0.24), up ? 3 : 0.5], [z(-0.12), up ? 3.4 : -0.5], [z(0.04), up ? 1 : 2.6], [z(0.12), up ? 0.5 : 3], [z(0.28), 1.2], [1, 0]],
       gx: [[0, 0], [a0, 0], [z(-0.15), 2], [z(0.03), -3], [z(0.2), -2], [1, 0]], gr: [[0, 0], [a0, 0], [z(-0.15), 4], [z(0.04), -8], [1, 0]],
-      ba: [[0, 0], [a0, 0], [z(-0.17), -24], [z(0.02), 26], [z(0.12), 30], [1, 0]],
+      ba: [[0, 0], [a0, 0], [z(-0.17), -20], [z(0.02), 22], [z(0.12), 24], [1, 0]],
     };
     if (W.leap) { const a = (W.T * 0.46) / W.E; tr.mz = [[0, 0], [a, 0], [(W.T * 0.74) / W.E, -13], [W.T / W.E, 0]]; }
     return { tr, d: W.E * 1000, hit: W.H / W.E, cut: [z(-0.085), z(0.12)], front: [a0, z(0.38)], weg: W.weg, X, Y };
   }
   // Stich mit Speer oder Harpune: aus der Hüfte, mit langem Ausfallschritt
   function stich(r, st, X, Y, art) {
-    const W = angriff(r, st, X, Y, art, 10), { z, a0 } = W, h0 = near(r.a0, 120), w0 = near(r.w0, 0), L = r.al, R = (f) => L * f - r.ar;
+    const W = angriff(r, st, X, Y, art, 9), { z, a0 } = W, h0 = near(r.a0, 100), w0 = near(r.w0, 0), L = r.al, R = (f) => L * f - r.ar;
     const tr = {
-      ha: [[0, 0], [a0, 0], [z(-0.2), 168 - h0], [z(-0.12), 172 - h0], [z(-0.05), 110 - h0], [z(0), 14 - h0], [z(0.05), 6 - h0], [z(0.16), 10 - h0], [1, 0]],
-      wa: [[0, 0], [Math.min(a0, z(-0.4)), 0], [z(-0.2), -6 - w0], [z(-0.08), -4 - w0], [z(0.02), 2 - w0], [z(0.16), 3 - w0], [1, 0]],
-      hr: [[0, 0], [a0, 0], [z(-0.18), R(0.62)], [z(-0.08), R(0.55)], [z(0.01), R(1.12)], [z(0.08), R(1.14)], [z(0.18), R(0.86)], [1, 0]],
-      cr: [[0, 0], [a0, 0], [z(-0.18), -11], [z(-0.11), -11], [z(0), 15], [z(0.07), 18], [z(0.2), 9], [1, 0]], pr: [[0, 0], [a0, 0], [z(-0.2), -3], [z(-0.02), 6], [z(0.1), 6], [1, 0]],
-      hd: [[0, 0], [a0, 0], [z(-0.15), 8], [z(0.02), -13], [z(0.12), -11], [1, 0]], tw: [[0, 0], [a0, 0], [z(-0.15), -4], [z(0), 5], [z(0.12), 5], [1, 0]],
-      px: [[0, 0], [a0, 0], [z(-0.2), -4.5], [z(0), 5], [z(0.08), 7], [z(0.2), 4], [1, 0]], py: [[0, 0], [a0, 0], [z(-0.18), 2.5], [z(0.02), 5.5], [z(0.1), 6.5], [z(0.26), 2.5], [1, 0]],
+      ha: [[0, 0], [a0, 0], [z(-0.2), 132 - h0], [z(-0.12), 136 - h0], [z(-0.05), 92 - h0], [z(0), 2 - h0], [z(0.05), -4 - h0], [z(0.15), 2 - h0], [z(0.3), 74 - h0], [1, 0]],
+      wa: [[0, 0], [Math.min(a0, z(-0.4)), 0], [z(-0.2), 6 - w0], [z(-0.08), 3 - w0], [z(0.02), -11 - w0], [z(0.16), -9 - w0], [1, 0]],
+      hr: [[0, 0], [a0, 0], [z(-0.18), R(0.8)], [z(-0.07), R(0.66)], [z(0.01), R(1.12)], [z(0.08), R(1.14)], [z(0.2), R(0.8)], [z(0.3), R(0.7)], [1, 0]], eb: [[0, 0], [a0, 0], [z(-0.18), 2], [z(0.26), 2], [1, 0]],
+      cr: [[0, 0], [a0, 0], [z(-0.18), -8], [z(-0.11), -8], [z(0), 10], [z(0.07), 12], [z(0.2), 6], [1, 0]], pr: [[0, 0], [a0, 0], [z(-0.2), -2], [z(-0.02), 4], [z(0.1), 4], [1, 0]],
+      hd: [[0, 0], [a0, 0], [z(-0.15), 6], [z(0.02), -9], [z(0.12), -8], [1, 0]], tw: [[0, 0], [a0, 0], [z(-0.15), -4], [z(0), 5], [z(0.12), 5], [1, 0]],
+      px: [[0, 0], [a0, 0], [z(-0.2), -3.5], [z(0), 4], [z(0.08), 5.5], [z(0.2), 3], [1, 0]], py: [[0, 0], [a0, 0], [z(-0.18), 1.6], [z(0.02), 3], [z(0.1), 3.6], [z(0.26), 1.4], [1, 0]],
       gx: [[0, 0], [a0, 0], [z(-0.15), 5], [z(0.02), -6], [1, 0]], gr: [[0, 0], [a0, 0], [z(-0.15), 4], [z(0.02), -8], [1, 0]], ba: [[0, 0], [a0, 0], [z(-0.15), -15], [z(0.03), 25], [1, 0]],
     };
     if (W.leap) tr.mz = [[0, 0], [(W.T * 0.46) / W.E, 0], [(W.T * 0.74) / W.E, -9], [W.T / W.E, 0]];
@@ -337,10 +345,10 @@
         cr: [[0, 0], [hi * 0.7, -9], [hi, heal ? -4 : 13, 'q'], [hi + 0.14, heal ? -3 : 10], [1, 0]], hd: [[0, 0], [hi * 0.7, 3], [hi, heal ? -4 : -8, 'q'], [1, 0]], px: [[0, 0], [hi * 0.7, -3], [hi, heal ? 0 : 4, 'q'], [1, 0]],
         py: [[0, 0], [hi * 0.4, 2], [hi * 0.8, up ? -3 : -1], [hi, 2, 'q'], [1, 0]], my: up ? [[0, 0], [hi * 0.8, -20, 'o'], [hi, -4, 'q'], [hi + 0.1, 0], [1, 0]] : [[0, 0]], sy: [[0, 0], [hi * 0.8, 0.03], [hi, -0.03, 'q'], [hi + 0.1, 0]] } };
     }
-    const h0 = near(r.a0, 0), b0 = near(r.b0, r.B[2][0] < r.B[0][0] ? 180 : 0), bl = r.B[2][0] < r.B[0][0];
+    const h0 = near(r.a0, 0), b0 = near(r.b0, r.B[2][0] < r.B[0][0] ? 180 : 0), bl = r.B[2][0] < r.B[0][0], tf = r.tief || 1; // tief: beide Hände nah am Gesicht gemalt, sie holen nur wenig aus
     return { d: up ? 980 : 680, hit: hi, front: [0, 1], tr: {
-      ha: [[0, 0], [hi * 0.65, (up ? -72 : -52) - h0], [hi * 0.85, (up ? -78 : -58) - h0], [hi, (heal ? -64 : -6) - h0, 'q'], [hi + 0.16, (heal ? -60 : -8) - h0], [1, 0]], hr: [[0, 0], [hi * 0.65, R(0.9)], [hi, R(1.1), 'q'], [hi + 0.16, R(1.05)], [1, 0]],
-      ba: [[0, 0], [hi * 0.65, (bl ? 236 : -70) - b0], [hi, (heal ? (bl ? 244 : -70) : bl ? 170 : 0) - b0, 'q'], [hi + 0.16, (heal ? (bl ? 240 : -66) : bl ? 168 : 2) - b0], [1, 0]], br: [[0, 0], [hi * 0.65, r.bl * 0.92 - r.brr], [hi, r.bl - r.brr, 'q'], [1, 0]],
+      ha: [[0, 0], [hi * 0.65, ((up ? -72 : -52) - h0) * tf], [hi * 0.85, ((up ? -78 : -58) - h0) * tf], [hi, (heal ? -64 : -6) - h0, 'q'], [hi + 0.16, (heal ? -60 : -8) - h0], [1, 0]], hr: [[0, 0], [hi * 0.65, R(0.9)], [hi, R(1.1), 'q'], [hi + 0.16, R(1.05)], [1, 0]],
+      ba: [[0, 0], [hi * 0.65, ((bl ? 236 : -70) - b0) * tf], [hi, (heal ? (bl ? 244 : -70) : bl ? 170 : 0) - b0, 'q'], [hi + 0.16, (heal ? (bl ? 240 : -66) : bl ? 168 : 2) - b0], [1, 0]], br: [[0, 0], [hi * 0.65, r.bl * 0.92 - r.brr], [hi, r.bl - r.brr, 'q'], [1, 0]],
       cr: [[0, 0], [hi * 0.7, -10], [hi, heal ? -4 : 13, 'q'], [hi + 0.16, heal ? -3 : 9], [1, 0]], hd: [[0, 0], [hi * 0.7, 3], [hi, -8, 'q'], [1, 0]], px: [[0, 0], [hi * 0.7, -3], [hi, heal ? 0 : 5, 'q'], [1, 0]], py: [[0, 0], [hi * 0.4, 2], [hi * 0.8, -2], [hi, 2, 'q'], [1, 0]],
       my: up ? [[0, 0], [hi * 0.8, -26, 'o'], [hi, -6, 'q'], [hi + 0.12, 0], [1, 0]] : [[0, 0], [hi * 0.8, -7, 'o'], [hi, 0, 'q']] } };
   }
@@ -391,5 +399,5 @@
   // Der Fuchs schaut in den unteren Stufen nach links, alle anderen Tiere nach rechts
   FR.petLeft = (sp, tier) => sp === 'nebel' && !(tier && FR.tierIdx(tier) >= 4);
 
-  FR.PUPPE = { B, NB, CH, zero, prep, solve, sample, stand, lauf, lage, gang, folge, near, ang, app, mul, turn, sm, mix, clamp, clips: { hieb, stich, schuss, zauber, block, treffer, ausweichen, sturz, jubel, stampf, biss, speien, tierTreffer, tierSturz, sinken, tierJubel } };
+  FR.PUPPE = { B, NB, CH, zero, prep, solve, sample, stand, lauf, lage, gang, folge, near, ang, app, mul, turn, sm, mix, clamp, len: len0, clips: { hieb, stich, schuss, zauber, block, treffer, ausweichen, sturz, jubel, stampf, biss, speien, tierTreffer, tierSturz, sinken, tierJubel } };
 }
