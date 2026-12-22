@@ -22,7 +22,7 @@ const PARALLEL = 4;
     const log = [], fails = [], t0 = Date.now(), pages = [];
     const ok = (c, m) => { checks++; if (!c) fails.push(m); return !!c; };
     const open = async (o) => { const g = await require('./lib').game(browser, url, o); pages.push(g); return g; };
-    try { await t.fn({ open, ok, note: (x) => log.push(x) }); } catch (e) { fails.push('Abbruch: ' + e.message.split('\n').slice(0, 2).join(' ')); }
+    try { await t.fn({ open, ok, note: (x) => log.push(x) }); } catch (e) { fails.push('Abbruch: ' + e.message.split('\n').slice(0, 14).join(' ')); }
     for (const g of pages) { g.errs.forEach((e) => fails.push('Seitenfehler: ' + e)); await g.ctx.close(); }
     if (fails.length) bad++;
     console.log(`${fails.length ? '✗' : '✓'} ${t.name} (${((Date.now() - t0) / 1000).toFixed(1)} s)${log.length ? ' – ' + log.join(' · ') : ''}${fails.map((f) => '\n    ' + f).join('')}`);

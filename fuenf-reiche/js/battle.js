@@ -70,7 +70,7 @@
       const dodge = src.role === 'schuetze' ? tgt.dodge * 0.25 : tgt.dodge;
       const dr = src.role === 'magier' || src.role === 'krieger' ? tgt.dr * 0.3 : tgt.dr;
       if (this.rand() < dodge) {
-        this.events.push({ type: 'miss', target: tgt.key });
+        this.events.push({ type: 'miss', target: tgt.key, src: src.key });
         return 0;
       }
       let dmg = this.atkOf(src) * mult * (0.9 + this.rand() * 0.2) * this.rage();

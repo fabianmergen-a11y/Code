@@ -175,6 +175,15 @@
     renderTop();
     renderNav();
     paint();
+    warm();
+  }
+  // Figuren des nächsten Kampfs in Ruhe vorladen, damit er sofort losgehen kann
+  let warmed = '';
+  function warm() {
+    const k = [S.stage, S.champ, champLook(), S.pet].join();
+    if (k === warmed || !FR.puppenVor) return;
+    warmed = k;
+    (window.requestIdleCallback || setTimeout)(() => FR.puppenVor(FR.fightStage(S).all()), window.requestIdleCallback ? { timeout: 1500 } : 400);
   }
   // Ansicht zeichnen. Im selben Reiter wird nur Geändertes ersetzt, beim Wechsel gleitet die neue Seite herein.
   let shown = '';
@@ -1219,6 +1228,7 @@
     const lead = kind === 'stage' && FR.isBossStage(S.stage) ? FR.stageEnemies(S.stage) : null;
     FR.music.set(boss || lead ? 'boss' : 'kampf', bgN);
     const view = FR.battleStage($('.arena', el), battle);
+    const lazy = (ms) => { if (view.puppen) view.puppen.lazy = ms; }; // verdeckte Kämpfer seltener zeichnen: Mindestabstand zweier Bilder
     const pts = {};
     mine.forEach((u) => (pts[u.key] = el.querySelector(`.pt[data-k="${u.key}"]`)));
     let speed = battleSpeed, last = 0, acc = 0, finished = false, raf = 0;
@@ -1237,14 +1247,15 @@
 
     // Gesamtleben beider Seiten oben, wie bei einem Tauziehen
     const tug = [...el.querySelectorAll('.tug b')];
-    const share = (side) => { const l = battle.sides[side]; return Math.max(0, (l.reduce((a, u) => a + Math.max(0, u.hp), 0) / l.reduce((a, u) => a + u.maxHp, 0)) * 100); };
+    const share = (side) => { const l = battle.sides[side]; return Math.max(0, (l.reduce((a, u) => a + view.life(u), 0) / l.reduce((a, u) => a + u.maxHp, 0)) * 100); };
     function draw() {
       view.draw();
       tug.forEach((b, i) => (b.style.width = share(i) + '%'));
       for (const u of mine) {
         const p = pts[u.key];
-        p.querySelector('.hp b').style.width = Math.max(0, (u.hp / u.maxHp) * 100) + '%';
-        p.querySelector('.hp em').textContent = fmt(Math.max(0, u.hp));
+        const hp = view.life(u);
+        p.querySelector('.hp b').style.width = (hp / u.maxHp) * 100 + '%';
+        p.querySelector('.hp em').textContent = fmt(hp);
         p.querySelector('.en b').style.width = u.energy + '%';
         p.classList.toggle('full', u.energy >= 100 && u.alive);
         p.classList.toggle('down', !u.alive);
@@ -1274,8 +1285,12 @@
       draw();
       if (battle.done) {
         const won = kind === 'boss' || kind === 'daily' || battle.winner === 0;
-        setTimeout(() => { if (!finished) view.cheer(won); }, 330 / Math.min(speed, 2));
-        setTimeout(end, 1050 / Math.min(speed, 2.5));
+        // Erst den letzten Schlag und den Sturz zeigen, dann jubeln, dann das Ergebnis
+        const rest = view.rest(), t0 = performance.now();
+        setTimeout(() => { if (!finished) view.cheer(won); }, rest + 480 / Math.min(speed, 2));
+        setTimeout(end, rest + 1500 / Math.min(speed, 2.5));
+        const tail = () => { if (finished || !el.isConnected) return; draw(); if (performance.now() - t0 < rest + 400) requestAnimationFrame(tail); };
+        tail();
         return;
       }
       raf = requestAnimationFrame(frame);
@@ -1287,10 +1302,12 @@
       adopt();
       const res = onEnd(battle);
       save();
+      warm();
       setTimeout(() => showResult(res), 350);
     }
     function showResult(res) {
       const win = res.win;
+      lazy(48);
       const box = document.createElement('div');
       box.className = 'result ' + (win ? 'win' : 'lose');
       const score = (u) => { const st = view.stats[u.key] || { dmg: 0, heal: 0 }; return st.dmg + st.heal; };
@@ -1338,7 +1355,7 @@
     }
     draw();
     const go = () => { if (!finished) view.intro(() => { if (!finished) raf = requestAnimationFrame(frame); }); };
-    if (lead) leaderIntro($('.arena', el), lead, speed, go); else go();
+    if (lead) { lazy(300); leaderIntro($('.arena', el), lead, speed, () => { lazy(0); go(); }); } else go();
   }
   // Auftritt eines Anführers: großes Bild, Name, Eigenschaft und Konter. Antippen überspringt ihn.
   function leaderIntro(arena, side, speed, done) {

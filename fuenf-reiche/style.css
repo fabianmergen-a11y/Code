@@ -392,6 +392,10 @@ button{transition:transform .12s var(--press)}
 .ft.boss .body img{transform:none}
 .ft .body.hit img{filter:brightness(2.4) saturate(.2)}
 .ft.walk .body{animation:walk .38s ease-in-out infinite}
+/* Puppen: alle Kämpfer auf einer gemeinsamen WebGL-Leinwand, die Leisten bleiben normale Elemente darüber */
+.puppen{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.ft.gl .body{visibility:hidden;animation:none}
+.ft.gl .shadow{display:none}
 .ft .shadow{position:absolute;left:50%;bottom:-5%;width:78%;height:12%;translate:-50% 0;background:radial-gradient(ellipse at center,rgba(0,0,0,.6),transparent 70%)}
 .ft .hud{position:absolute;left:50%;top:-12px;translate:-50% 0;width:70%;min-width:46px;display:flex;align-items:center;gap:3px}
 .ft .tg{flex:none;display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;border-radius:5px;background:var(--tc);color:#120a0a;font-weight:900;font-size:9px;line-height:1}

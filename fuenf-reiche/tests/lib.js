@@ -2,7 +2,7 @@
 exports.game = async (browser, url, o = {}) => {
   const ctx = await browser.newContext({ viewport: { width: o.w || 390, height: o.h || 760 }, hasTouch: true, isMobile: true });
   const p = await ctx.newPage(), errs = [];
-  p.setDefaultTimeout(5000);
+  p.setDefaultTimeout(12000); // ohne Grafikkarte rechnet der Prozessor die Kampfbilder, mehrere Seiten zugleich brauchen dann länger
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('response', (r) => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
   // Meldungen verschwinden nach gut zwei Sekunden: mitschreiben, damit ein langsamer Rechner sie nicht verpasst

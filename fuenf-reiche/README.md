@@ -83,7 +83,18 @@ Hinweise in der unteren Leiste erscheinen nur für Neues: Held bei neuen Helden,
 
 ## Kampfbühne
 
-`js/stage.js` zeigt jeden Kampf animiert: Beide Seiten marschieren von links und rechts ein, Tanks und Krieger stürmen zum Gegner und schlagen zu, Schützen schießen Pfeile (Sturmküste: Kugeln), Magier und Heiler werfen Zauber in ihrer Reichsfarbe, Fähigkeiten zeigen ihren Namen und einen Lichtring, Schilde erscheinen als Blase, besiegte Helden fallen um. Die Kampflogik (`js/battle.js`) bleibt davon unberührt.
+`js/stage.js` inszeniert jeden Kampf: Beide Seiten marschieren ein, Tanks und Krieger rennen zum Gegner, holen aus, schlagen zu und springen zurück. Schützen spannen, zielen und schießen mit Rückstoß, Magier laden den Zauber in der Hand auf und schleudern ihn, Heiler heben den Stab, Tanks gehen in Deckung. Getroffene zucken zurück, Ausweicher springen weg, Besiegte brechen zusammen, Sieger jubeln. Das Leben sinkt erst in dem Augenblick, in dem der Schlag oder das Geschoss ankommt. Die Kampflogik (`js/battle.js`) bleibt davon unberührt.
+
+### Bewegliche Figuren (`js/puppe.js`, `js/puppengl.js`, `js/rigs.js`)
+
+Die Bewegungen entstehen aus den vorhandenen Einzelbildern, es gibt keine zusätzlichen Bildfolgen:
+
+- **Gelenke (`js/rigs.js`, erzeugt):** Für jeden Helden, jeden Look und jeden Anführer stehen Schultern, Ellbogen, Hände, Hüften, Knie, Knöchel, Waffenspitze und Waffenende in 1/100 der Bildhöhe. `k` ist die Kampfart (`hieb`, `stich`, `bogen`, `armbrust`, `stab`, `haende` …).
+- **Ausschnitte (`art/rig/*.webp`):** Waffenarm und Schild liegen als eigene Ebenen vor, dazu der Körper mit aufgefüllter Stelle dahinter. So kann ein Schwert wirklich ausholen, ohne dass der Körper mitgezogen wird. Je Reich ein Atlas für die Grundbilder, je Champion einer für seine sechs Looks, einer für die beiden Koloss-Bosse.
+- **Bewegungen (`js/puppe.js`):** Haltungen aus Winkeln und Verschiebungen mit weichen Übergängen, für jede Figur an ihre Maße angepasst: `hieb` (von oben, von unten, im Sprung), `stich`, `schuss`, `zauber`, `block`, `treffer`, `ausweichen`, `sturz`, `jubel`. Bosse und Tiere ohne Gelenke werden gebogen und gestaucht (`biss`, `speien`), Kolosse stampfen mit beiden Armen.
+- **Zeichnen (`js/puppengl.js`):** Eine einzige WebGL-Fläche zeichnet alle Kämpfer als verformte Netze, mit Schwungspur der Klinge, Aufblitzen, Leuchtrand, Schatten und kurzem Stillstand beim Treffer. Die Figuren des nächsten Kampfs werden im Menü vorgeladen (`FR.puppenVor`).
+- **Tempo:** Bilder werden abseits des Hauptfadens entpackt, das Zeichenprogramm wird beim Vorladen übersetzt, verdeckte Kämpfer (Auftritt, Ergebnis) werden seltener gezeichnet. Fällt die Bildrate unter 30, sinkt die Auflösung der Kampf-Ebenen in zwei Schritten (`FR.fein`).
+- **Rückfall:** Ohne WebGL, bei „weniger Bewegung“ oder solange ein Bild noch lädt, laufen die einfachen Bilder wie früher.
 
 ### Effekte nach Stufe und Element (`js/vfx.js`)
 
@@ -194,10 +205,13 @@ Anführer jeder 10. Stufe: ×1,3 Leben, ×1,05 Angriff plus Eigenschaft (Rüstun
 - `js/i18n.js`, `js/lang_en.js` – Sprachumschalter und englisches Wörterbuch
 - `js/art.js` – Symbole, Bild-Einbindung und gezeichnete Ersatzgrafiken
 - `js/stage.js` – animierte Kampfbühne
+- `js/puppe.js`, `js/puppengl.js`, `js/rigs.js` – bewegliche Figuren: Haltungen und Bewegungen, Zeichnen mit WebGL, erzeugte Gelenkdaten
+- `js/vfx.js` – Effekte (Geschosse, Treffer, Fähigkeiten) auf einem Partikel-Canvas
 - `js/feel.js` – Spielgefühl: Vibration, fliegende Belohnungen, zählende Zahlen, Wischen, Vorladen, Neuzeichnen ohne Flackern
 - `js/ui.js`, `style.css`, `index.html` – Oberfläche
 - `art/thumbs/` – die 35 Grundbilder klein (320 px breit) für Listen und Karten; bei neuen Helden mit erzeugen. Ein Artefakt fasst höchstens 512 Dateien, deshalb nicht für die Rüstungs-Looks
 - `art/heroes/` – Heldenbilder (Ganzkörper), `art/sprites/` – freigestellte Helden für den Kampf
+- `art/rig/` – 21 Atlanten mit ausgeschnittenen Waffenarmen, Schilden und aufgefüllten Körperstellen für die beweglichen Figuren. Wird ein Bild in `art/sprites/` ausgetauscht, müssen Ausschnitt und Gelenke dazu neu erzeugt werden
 - `art/bg/` – Kampfschauplätze je Kapitel und Titelbild, `art/bosses/`, `art/chests/`, `art/buildings/`
 - `art/items/` – 56 Gegenstandsbilder (8 Plätze × 7 Seltenheiten), `art/ui/` – Amboss und Ei, `art/sprites/pet_*` – Begleiter-Tiere
 - `art/sprites/pet_<art>_<0..6>.webp` – je Tier ein eigenes Bild pro Seltenheit (C bis Elite: Rüstung, Aura, Heiligenschein); fehlt eins, gilt `pet_<art>.webp`
